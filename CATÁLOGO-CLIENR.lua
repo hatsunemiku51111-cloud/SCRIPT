@@ -1,5 +1,5 @@
 --[[
-  CATALAGO v3.10 (COMPRAR: toque na etiqueta de preco abre o prompt oficial) / v3.9 (PRECO nos cards) / v3.8b (TUTORIAL na primeira vez: ver ou pular, destaque em cada funcao, botao Proximo apos 2s, flag em writefile) / v3.7 (pilula VERTICAL em LEFT/RIGHT, horizontal em TOP/BOTTOM; removido o botao hide duplicado) / v3.6 (botao MINIMIZAR: janela vira uma pilula pequena, 4 posicoes fixas) / v3.5 (EDIT mostra o nome real do item) / v3.4 (EDIT: edicoes salvas no preset, passo fino, miniatura 3D + busca) / v3.3 (EDIT com sliders) / v3.2 (interruptor animacao do rosto) / v3.1 (so cabeca dinamica) / v3.0 (bundle fiel: tipo/proporcao + cores do outfit) / v2.8 - 3D Flat + animacoes + preview ao vivo + favoritos + filtros + bundle completa  (Luau, executor)
+  CATALAGO v4.1 (botao COMPRAR dentro do menu de bundle/pack + tutorial atualizado: passos novos e 'novidades' para quem ja viu o tutorial) / v4.0 (menu de bundle/pack REFEITO: cabecalho com miniatura, linhas com interruptor, grupos com marcar/limpar, estado equipado, carregando animado, rodape com status) / v3.11 (removida a opcao 'Cores do corpo' do menu de bundle/pack) / v3.10 (COMPRAR: toque na etiqueta de preco abre o prompt oficial) / v3.9 (PRECO nos cards) / v3.8b (TUTORIAL na primeira vez: ver ou pular, destaque em cada funcao, botao Proximo apos 2s, flag em writefile) / v3.7 (pilula VERTICAL em LEFT/RIGHT, horizontal em TOP/BOTTOM; removido o botao hide duplicado) / v3.6 (botao MINIMIZAR: janela vira uma pilula pequena, 4 posicoes fixas) / v3.5 (EDIT mostra o nome real do item) / v3.4 (EDIT: edicoes salvas no preset, passo fino, miniatura 3D + busca) / v3.3 (EDIT com sliders) / v3.2 (interruptor animacao do rosto) / v3.1 (so cabeca dinamica) / v3.0 (bundle fiel: tipo/proporcao + cores do outfit) / v2.8 - 3D Flat + animacoes + preview ao vivo + favoritos + filtros + bundle completa  (Luau, executor)
   Cliente apenas (visual local). Tecla RightControl esconde/mostra.
   Pasta de dados no workspace do executor: CATALAGO/presets/<nome>.json
   NAO testado em executor real: ver status na conversa.
@@ -2886,19 +2886,28 @@ myAvBtn.MouseButton1Click:Connect(function()
     notify("Voltando ao seu avatar base.")
 end)
 
----------------------------------------------------------------- modal pack de animação
+---------------------------------------------------------------- menu de bundle / pack de animação (v4.0: refeito)
+-- Mesmo modal para "Avatar" (bundle de corpo) e "Packs de Animação". A logica de equipar/remover e a mesma da v3.11;
+-- mudou so a interface. Os locals ficam dentro do bloco `do` / na tabela P (limite de 200 locals do Luau).
 local backdrop = mk("TextButton", {
     Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.new(0, 0, 0), BackgroundTransparency = 1, Text = "",
     Visible = false, ZIndex = 49, AutoButtonColor = false,
 }, gui)
 local modal = mk("Frame", {
-    Size = UDim2.fromOffset(440, 480), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5),
+    Size = UDim2.fromOffset(460, 560), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5),
     BackgroundColor3 = C.side, Visible = false, ZIndex = 50,
-}, gui) corner(modal, 14) lip(modal, 8)
+}, gui) corner(modal, 16) lip(modal, 8)
+mk("UIStroke", { Color = C.accent, Thickness = 1.5, Transparency = 0.6, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, modal)
 local modalScale = mk("UIScale", { Scale = 0.8 }, modal)
 local modalToken = 0
 local function showModal()
     modalToken += 1
+    -- cabe em telas pequenas (celular): 460x560 no maximo, 24 px de folga
+    local cam = workspace.CurrentCamera
+    if cam then
+        local vp = cam.ViewportSize
+        modal.Size = UDim2.fromOffset(math.clamp(vp.X - 24, 300, 460), math.clamp(vp.Y - 24, 380, 560))
+    end
     backdrop.Visible, modal.Visible = true, true
     backdrop.BackgroundTransparency = 1
     modalScale.Scale = 0.8
@@ -2908,32 +2917,79 @@ end
 local function closeModal()
     modalToken += 1
     local my = modalToken
+    if XT.packUI then XT.packUI.clearSkeleton() end   -- para o pulso do "carregando" se fechar no meio
     tw(backdrop, 0.22, { BackgroundTransparency = 1 })
     local t = tw(modalScale, 0.22, { Scale = 0.85 }, Enum.EasingStyle.Quint, Enum.EasingDirection.In)
     t.Completed:Connect(function() if my == modalToken then modal.Visible, backdrop.Visible = false, false end end)
 end
 backdrop.MouseButton1Click:Connect(closeModal)
-local modalTitle = label("", modal, UDim2.new(1, -24, 0, 30), UDim2.fromOffset(12, 8), 18, C.accent)
-modalTitle.ZIndex = 51
-local modalList = mk("ScrollingFrame", {
-    Size = UDim2.new(1, -24, 1, -130), Position = UDim2.fromOffset(12, 44), BackgroundTransparency = 1, BorderSizePixel = 0,
-    CanvasSize = UDim2.new(), AutomaticCanvasSize = Enum.AutomaticSize.Y, ScrollBarThickness = 5, ZIndex = 51,
-}, modal)
-mk("UIListLayout", { Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder }, modalList)
-do
-    -- v2.8: modal unico para qualquer bundle, lista agrupada (Corpo, Cabeça, Rosto, Animações).
-    -- Os locals ficam dentro deste bloco (o arquivo esta no limite de 200 locals do Luau).
-    local GROUPS = {
-        { key = "body", title = "CORPO" },
-        { key = "head", title = "CABEÇA" },
-        { key = "face", title = "ROSTO DINÂMICO" },
-        { key = "anim", title = "ANIMAÇÕES" },
-    }
-    local packSel, packRows, order = {}, {}, 0
-    local function nextOrder() order += 1 return order end
 
+do
+    local P = {
+        GROUPS = {
+            { key = "body", title = "CORPO",          color = Color3.fromRGB(120, 130, 255) },
+            { key = "head", title = "CABEÇA",         color = Color3.fromRGB(255, 172, 72) },
+            { key = "face", title = "ROSTO DINÂMICO", color = Color3.fromRGB(255, 112, 178) },
+            { key = "anim", title = "ANIMAÇÕES",      color = Color3.fromRGB(72, 188, 255) },
+        },
+        sel = {}, rows = {}, hdrs = {}, skel = {}, order = 0, stoken = 0,
+    }
+    XT.packUI = P
+    P.GOLD = Color3.fromRGB(255, 205, 60)
+
+    ------------------------------------------------ cabecalho
+    P.thumb = mk("ImageLabel", {
+        Size = UDim2.fromOffset(56, 56), Position = UDim2.fromOffset(16, 14), BackgroundColor3 = C.card,
+        Image = "", ScaleType = Enum.ScaleType.Fit, ZIndex = 51,
+    }, modal)
+    corner(P.thumb, 12)
+    mk("UIStroke", { Color = C.rim, Thickness = 1.2, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, P.thumb)
+
+    P.title = label("", modal, UDim2.new(1, -150, 0, 24), UDim2.fromOffset(84, 16), 18, C.text)
+    P.title.Font = Enum.Font.GothamBold
+    P.title.ZIndex = 51
+    P.title.TextWrapped = false
+    P.title.TextTruncate = Enum.TextTruncate.AtEnd
+
+    P.sub = label("", modal, UDim2.new(1, -150, 0, 18), UDim2.fromOffset(84, 44), 12, C.dim)
+    P.sub.ZIndex = 51
+    P.sub.TextWrapped = false
+    P.sub.TextTruncate = Enum.TextTruncate.AtEnd
+
+    P.closeBtn = button("", modal, UDim2.fromOffset(34, 34), UDim2.new(1, -50, 0, 16), C.btn, closeModal)
+    P.closeBtn.ZIndex = 52
+    icon("close", P.closeBtn, 16, C.text)
+
+    mk("Frame", {
+        Size = UDim2.new(1, -32, 0, 1), Position = UDim2.fromOffset(16, 82), BackgroundColor3 = C.rim,
+        BackgroundTransparency = 0.4, BorderSizePixel = 0, ZIndex = 51,
+    }, modal)
+
+    ------------------------------------------------ lista
+    P.list = mk("ScrollingFrame", {
+        Size = UDim2.new(1, -24, 1, -(90 + 136)), Position = UDim2.fromOffset(12, 90),
+        BackgroundTransparency = 1, BorderSizePixel = 0, CanvasSize = UDim2.new(),
+        AutomaticCanvasSize = Enum.AutomaticSize.Y, ScrollBarThickness = 4, ScrollBarImageColor3 = C.accent, ZIndex = 51,
+    }, modal)
+    mk("UIListLayout", { Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder }, P.list)
+    mk("UIPadding", { PaddingRight = UDim.new(0, 6), PaddingBottom = UDim.new(0, 6) }, P.list)
+
+    ------------------------------------------------ rodape
+    P.foot = mk("Frame", {
+        Size = UDim2.new(1, 0, 0, 132), Position = UDim2.new(0, 0, 1, -132), BackgroundColor3 = C.bg,
+        BorderSizePixel = 0, ZIndex = 51,
+    }, modal)
+    corner(P.foot, 16)
+    mk("Frame", { Size = UDim2.new(1, 0, 0, 20), BackgroundColor3 = C.bg, BorderSizePixel = 0, ZIndex = 51 }, P.foot)   -- esquadra o topo do rodape
+
+    P.status = label("", P.foot, UDim2.new(1, -32, 0, 16), UDim2.fromOffset(16, 10), 12, C.dim)
+    P.status.ZIndex = 52
+    P.status.TextWrapped = false
+    P.status.TextTruncate = Enum.TextTruncate.AtEnd
+
+    ------------------------------------------------ logica
     -- AssetTypeId -> grupo, slot (chave em state.prop) e rotulo
-    local function classify(typeId)
+    P.classify = function(typeId)
         if typeId == 17 or typeId == 79 then return "head", "Head", BODY_LABEL.Head end
         if XT.MOOD_TYPE and typeId == XT.MOOD_TYPE then return "face", "MoodAnimation", "Animação facial" end
         local bslot = BODY_TYPE[typeId]
@@ -2942,23 +2998,68 @@ do
         if aslot then return "anim", aslot, ANIM_LABEL[aslot] end
     end
 
-    local function refreshRow(r)
-        local on = packSel[r.slot] and true or false
-        r.ic.Visible = on
-        r.ip.Visible = not on
-        r.btn.BackgroundColor3 = on and C.good or C.btn
+    -- esta linha ja esta equipada (no state) ou so marcada?
+    P.isApplied = function(r)
+        if r.kind == "scale" then return XT.sameScale(state.scale, r.scale) end
+        if r.kind == "colors" then return XT.sameColors(state.colors, r.colors) end
+        return state.prop[r.slot] == r.id
     end
 
-    local function applyRows()
+    -- visual de uma linha: desligado (cinza), marcado mas ainda nao aplicado (roxo), marcado e equipado (verde)
+    P.paint = function(r)
+        local on = P.sel[r.slot] and true or false
+        local applied = P.isApplied(r) and true or false
+        local base = on and C.card:Lerp(C.accent, 0.16) or C.card
+        if r.hover then base = base:Lerp(Color3.new(1, 1, 1), 0.06) end
+        tw(r.row, 0.15, { BackgroundColor3 = base })
+        tw(r.stroke, 0.18, { Transparency = on and 0.25 or 1 })
+        tw(r.track, 0.18, { BackgroundColor3 = on and (applied and C.good or C.accent) or C.btn })
+        tw(r.knob, 0.2, { Position = on and UDim2.fromOffset(25, 3) or UDim2.fromOffset(3, 3) }, Enum.EasingStyle.Back)
+        r.slotLbl.Text = r.label .. (applied and "  ·  equipado" or "")
+    end
+
+    P.refreshAll = function()
+        local total, on = #P.rows, 0
+        for _, r in ipairs(P.rows) do
+            if P.sel[r.slot] then on += 1 end
+            P.paint(r)
+        end
+        for _, h in ipairs(P.hdrs) do
+            local n, m = 0, 0
+            for _, r in ipairs(P.rows) do
+                if r.group == h.key then
+                    m += 1
+                    if P.sel[r.slot] then n += 1 end
+                end
+            end
+            h.count.Text = n .. "/" .. m
+            h.btn.Text = (m > 0 and n == m) and "Limpar" or "Marcar todos"
+        end
+        P.status.TextColor3 = C.dim
+        P.status.Text = (total == 0) and "Carregando componentes..." or (on .. " de " .. total .. " marcados")
+    end
+
+    -- mensagem curta no rodape (o toast global vem desligado por padrao, entao o retorno visual fica aqui)
+    P.flash = function(text, color)
+        P.stoken += 1
+        local my = P.stoken
+        P.status.Text = text
+        P.status.TextColor3 = color or C.good
+        task.delay(2.2, function()
+            if my == P.stoken and P.status.Parent then P.refreshAll() end
+        end)
+    end
+
+    P.applyRows = function()
         state.scale = state.scale or {}
-        for _, r in ipairs(packRows) do
+        for _, r in ipairs(P.rows) do
             if r.kind == "scale" then
-                if packSel[r.slot] then state.scale = deepcopy(r.scale)
+                if P.sel[r.slot] then state.scale = deepcopy(r.scale)
                 elseif XT.sameScale(state.scale, r.scale) then state.scale = {} end
             elseif r.kind == "colors" then
-                if packSel[r.slot] then state.colors = deepcopy(r.colors)
+                if P.sel[r.slot] then state.colors = deepcopy(r.colors)
                 elseif XT.sameColors(state.colors, r.colors) then state.colors = {} end
-            elseif packSel[r.slot] then
+            elseif P.sel[r.slot] then
                 state.prop[r.slot] = r.id
             elseif state.prop[r.slot] == r.id then
                 state.prop[r.slot] = nil
@@ -2968,64 +3069,184 @@ do
         scheduleApply()
     end
 
-    local function addHeader(text)
-        local h = label(text, modalList, UDim2.new(1, -8, 0, 22), nil, 13, C.accent)
-        h.Font = Enum.Font.GothamBold
-        h.ZIndex = 52
-        h.LayoutOrder = nextOrder()
+    ------------------------------------------------ pecas da lista
+    P.addHeader = function(g)
+        P.order += 1
+        local h = mk("Frame", { Size = UDim2.new(1, 0, 0, 30), BackgroundTransparency = 1, ZIndex = 52, LayoutOrder = P.order }, P.list)
+        local dot = mk("Frame", {
+            Size = UDim2.fromOffset(8, 8), Position = UDim2.new(0, 4, 0.5, -4), BackgroundColor3 = g.color, BorderSizePixel = 0, ZIndex = 53,
+        }, h)
+        corner(dot, 4)
+        local t = label(g.title, h, UDim2.new(1, -200, 1, 0), UDim2.fromOffset(20, 0), 12, g.color)
+        t.Font = Enum.Font.GothamBold
+        t.ZIndex = 53
+        t.TextWrapped = false
+        local cnt = label("", h, UDim2.fromOffset(44, 30), UDim2.new(1, -144, 0, 0), 12, C.dim, Enum.TextXAlignment.Right)
+        cnt.ZIndex = 53
+        cnt.TextWrapped = false
+        local b = button("Marcar todos", h, UDim2.fromOffset(92, 24), UDim2.new(1, -92, 0.5, -12), C.btn, function()
+            local n, m = 0, 0
+            for _, r in ipairs(P.rows) do
+                if r.group == g.key then
+                    m += 1
+                    if P.sel[r.slot] then n += 1 end
+                end
+            end
+            local setTo = (n < m) and true or nil
+            for _, r in ipairs(P.rows) do
+                if r.group == g.key then P.sel[r.slot] = setTo end
+            end
+            P.refreshAll()
+        end)
+        b.TextSize = 11
+        b.ZIndex = 53
+        P.hdrs[#P.hdrs + 1] = { key = g.key, count = cnt, btn = b }
     end
 
-    local function addInfo(text, color)
-        local l = label(text, modalList, UDim2.new(1, -8, 0, 20), nil, 12, color or C.dim)
+    P.addNote = function(text, color, bold)
+        P.order += 1
+        local l = label(text, P.list, UDim2.new(1, 0, 0, 20), nil, 12, color or C.dim)
         l.ZIndex = 52
+        l.LayoutOrder = P.order
         l.TextTruncate = Enum.TextTruncate.AtEnd
-        l.LayoutOrder = nextOrder()
+        if bold then l.Font = Enum.Font.GothamBold end
     end
 
-    local function addRow(text, slot, kind, id, scale, colors)
-        local row = mk("Frame", { Size = UDim2.new(1, -8, 0, 40), BackgroundColor3 = C.card, ZIndex = 52, LayoutOrder = nextOrder() }, modalList)
-        corner(row, 10) lip(row, 4)
-        local pp = mk("UIScale", { Scale = 0 }, row)
-        tw(pp, 0.35, { Scale = 1 }, Enum.EasingStyle.Back, Enum.EasingDirection.Out, #packRows * 0.04)
-        local l = label(text, row, UDim2.new(1, -60, 1, 0), UDim2.fromOffset(10, 0), (kind ~= "asset") and 12 or 14)
-        l.ZIndex = 53
-        l.TextTruncate = Enum.TextTruncate.AtEnd
-        local btn = button("", row, UDim2.fromOffset(40, 28), UDim2.new(1, -46, 0.5, -14))
-        local ip, ic = icon("plus", btn, 16, C.text), icon("check", btn, 18, C.text)
-        btn.ZIndex = 53
-        local r = { kind = kind, slot = slot, id = id, scale = scale, colors = colors, btn = btn, ip = ip, ic = ic }
-        packRows[#packRows + 1] = r
-        if kind == "scale" then packSel[slot] = XT.sameScale(state.scale, scale) or nil
-        elseif kind == "colors" then packSel[slot] = XT.sameColors(state.colors, colors) or nil
-        else packSel[slot] = (state.prop[slot] == id) or nil end
-        refreshRow(r)
-        btn.MouseButton1Click:Connect(function()
-            packSel[slot] = not packSel[slot] or nil
-            refreshRow(r)
+    P.addRow = function(g, labelText, nameText, slot, kind, id, scale, colors)
+        P.order += 1
+        local row = mk("TextButton", {
+            Size = UDim2.new(1, 0, 0, 52), BackgroundColor3 = C.card, Text = "", AutoButtonColor = false,
+            ZIndex = 52, LayoutOrder = P.order,
+        }, P.list)
+        corner(row, 11) lip(row, 4)
+        local pop = mk("UIScale", { Scale = 0 }, row)
+        tw(pop, 0.35, { Scale = 1 }, Enum.EasingStyle.Back, Enum.EasingDirection.Out, math.min(#P.rows, 12) * 0.03)
+        local stroke = mk("UIStroke", { Color = C.accent, Thickness = 1.5, Transparency = 1, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, row)
+
+        local bar = mk("Frame", {
+            Size = UDim2.new(0, 4, 1, -20), Position = UDim2.fromOffset(10, 10), BackgroundColor3 = g.color, BorderSizePixel = 0, ZIndex = 53,
+        }, row)
+        corner(bar, 2)
+
+        local slotLbl = label(labelText, row, UDim2.new(1, -96, 0, 16), UDim2.fromOffset(24, 8), 11, g.color)
+        slotLbl.Font = Enum.Font.GothamBold
+        slotLbl.ZIndex = 53
+        slotLbl.TextWrapped = false
+        slotLbl.TextTruncate = Enum.TextTruncate.AtEnd
+
+        local nameLbl = label(nameText, row, UDim2.new(1, -96, 0, 20), UDim2.fromOffset(24, 25), 14, C.text)
+        nameLbl.ZIndex = 53
+        nameLbl.TextWrapped = false
+        nameLbl.TextTruncate = Enum.TextTruncate.AtEnd
+
+        local track = mk("Frame", {
+            Size = UDim2.fromOffset(46, 24), Position = UDim2.new(1, -58, 0.5, -12), BackgroundColor3 = C.btn, BorderSizePixel = 0, ZIndex = 53,
+        }, row)
+        corner(track, 12)
+        local knob = mk("Frame", {
+            Size = UDim2.fromOffset(18, 18), Position = UDim2.fromOffset(3, 3), BackgroundColor3 = C.text, BorderSizePixel = 0, ZIndex = 54,
+        }, track)
+        corner(knob, 9)
+
+        local r = {
+            kind = kind, slot = slot, id = id, scale = scale, colors = colors, group = g.key, label = labelText,
+            row = row, track = track, knob = knob, stroke = stroke, slotLbl = slotLbl, hover = false,
+        }
+        P.rows[#P.rows + 1] = r
+        if kind == "scale" then P.sel[slot] = XT.sameScale(state.scale, scale) or nil
+        elseif kind == "colors" then P.sel[slot] = XT.sameColors(state.colors, colors) or nil
+        else P.sel[slot] = (state.prop[slot] == id) or nil end
+
+        row.MouseEnter:Connect(function() r.hover = true P.paint(r) end)
+        row.MouseLeave:Connect(function() r.hover = false P.paint(r) end)
+        row.MouseButton1Click:Connect(function()
+            P.sel[slot] = (not P.sel[slot]) or nil
+            P.refreshAll()   -- repinta todas: duas linhas podem dividir o mesmo slot
         end)
     end
 
+    -- "carregando": cartoes que pulsam (repeticao finita, nao fica rodando para sempre)
+    P.showSkeleton = function()
+        for i = 1, 5 do
+            local f = mk("Frame", { Size = UDim2.new(1, 0, 0, 52), BackgroundColor3 = C.card, ZIndex = 52, LayoutOrder = i }, P.list)
+            corner(f, 11)
+            local tr = TweenService:Create(f, TweenInfo.new(0.7 + i * 0.08, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, 30, true), { BackgroundTransparency = 0.65 })
+            tr:Play()
+            P.skel[#P.skel + 1] = { f = f, tr = tr }
+        end
+    end
+    P.clearSkeleton = function()
+        for _, s in ipairs(P.skel) do
+            pcall(function() s.tr:Cancel() end)
+            s.f:Destroy()
+        end
+        P.skel = {}
+    end
+
+    P.showMessage = function(text, color, retry)
+        P.clearSkeleton()
+        P.order += 1
+        local box = mk("Frame", {
+            Size = UDim2.new(1, 0, 0, retry and 100 or 64), BackgroundColor3 = C.card, ZIndex = 52, LayoutOrder = P.order,
+        }, P.list)
+        corner(box, 11)
+        local l = label(text, box, UDim2.new(1, -24, 0, 38), UDim2.fromOffset(12, 10), 13, color or C.dim)
+        l.ZIndex = 53
+        if retry then
+            local b = button("Tentar de novo", box, UDim2.fromOffset(140, 32), UDim2.fromOffset(12, 56), C.accent, retry)
+            b.ZIndex = 53
+        end
+    end
+
+    ------------------------------------------------ abrir
     openPack = function(it)   -- 2o argumento antigo ("body"/"anim") e ignorado: o modal e o mesmo para tudo
         showModal()
         local my = modalToken
-        modalTitle.Text = it.name
-        for _, c in ipairs(modalList:GetChildren()) do if c:IsA("GuiObject") then c:Destroy() end end
-        packSel, packRows, order = {}, {}, 0
-        local ld = label("Carregando componentes...", modalList, UDim2.new(1, 0, 0, 24), nil, 14, C.dim)
-        ld.ZIndex = 52
+        P.stoken += 1
+        P.title.Text = tostring(it.name or "Bundle")
+        P.priceTxt, P.buyOk = nil, false
+        P.buyId = (type(it.id) == "number") and it.id or nil
+        P.buyName = tostring(it.name or "")
+        P.setSub("Carregando componentes...")
+        P.layoutFoot(false)
+        P.thumb.Image = it.id and ("rbxthumb://type=BundleThumbnail&id=" .. tostring(it.id) .. "&w=150&h=150") or ""
+        P.clearSkeleton()
+        for _, c in ipairs(P.list:GetChildren()) do if c:IsA("GuiObject") then c:Destroy() end end
+        P.sel, P.rows, P.hdrs, P.order = {}, {}, {}, 0
+        P.showSkeleton()
+        P.refreshAll()
+
+        -- preco: o card do catalogo ja traz (ptxt/pkind/pbuy); vindo dos favoritos nao traz, entao busca aqui
+        if it.ptxt then
+            P.applyPrice(it.ptxt, it.pkind, it.pbuy)
+        elseif P.buyId then
+            local bid = P.buyId
+            task.spawn(function()
+                local _, bi = details({ bid }, Enum.AvatarItemType.Bundle)
+                if my ~= modalToken then return end
+                local txt, kind, buy = XT.priceText(bi[bid])
+                if txt then P.applyPrice(txt, kind, buy) end
+            end)
+        end
+
         task.spawn(function()
             local items = bundleItems(it.id)
             if my ~= modalToken then return end  -- modal fechado ou reaberto com outro item enquanto carregava
-            if not items or #items == 0 then ld:Destroy() notify("Não consegui ler o pack.") closeModal() return end
+            if not items or #items == 0 then
+                P.setSub("Falha ao carregar")
+                P.showMessage("Não consegui ler este pack. Verifique a conexão e tente de novo.", C.bad, function() openPack(it) end)
+                P.status.Text = "Nenhum componente carregado"
+                return
+            end
             local sc, outfitMood, outfitNote = XT.bundleOutfit(it.id)
             if my ~= modalToken then return end
-            ld:Destroy()
+            P.clearSkeleton()
 
             -- classifica; dois itens no mesmo slot do corpo: vale o ultimo (cabeca: prefere a dinamica, tipo 79)
             local entries, seen, others = {}, {}, {}
             for _, c in ipairs(items) do
                 local group, slot, lbl = nil, nil, nil
-                if c.typeId ~= 18 then group, slot, lbl = classify(c.typeId) end   -- v3.1: Face classic nao existe mais
+                if c.typeId ~= 18 then group, slot, lbl = P.classify(c.typeId) end   -- v3.1: Face classic nao existe mais
                 if c.typeId == 18 then
                 elseif group then
                     local prev = seen[slot]
@@ -3046,68 +3267,73 @@ do
                     c = { id = outfitMood, name = "(do outfit da bundle)" } }
             end
             local gi = {}
-            for i, g in ipairs(GROUPS) do gi[g.key] = i end
+            for i, g in ipairs(P.GROUPS) do gi[g.key] = i end
             table.sort(entries, function(x, y)
                 if x.group ~= y.group then return gi[x.group] < gi[y.group] end
                 if x.label ~= y.label then return x.label < y.label end
                 return x.c.id < y.c.id
             end)
 
-            local shown, bodyShown = 0, false
-            for _, g in ipairs(GROUPS) do
+            local shown, bodyShown, hasAnim, hasBody = 0, false, false, false
+            for _, g in ipairs(P.GROUPS) do
                 local has = {}
                 for _, e in ipairs(entries) do if e.group == g.key then has[#has + 1] = e end end
                 local withScale = (g.key == "body" and sc ~= nil)
-                local oc = (g.key == "body") and XT.bundleColors(it.id) or nil
-                if #has > 0 or withScale or oc then
-                    addHeader(g.title)
+                if #has > 0 or withScale then
+                    P.addHeader(g)
                     for _, e in ipairs(has) do
-                        addRow(e.label .. ": " .. e.c.name, e.slot, "asset", e.c.id)
+                        P.addRow(g, e.label, tostring(e.c.name or ("ID " .. tostring(e.c.id))), e.slot, "asset", e.c.id)
                         shown += 1
                     end
                     if withScale then
-                        addRow("Proporções: " .. XT.scaleText(sc), "Scale", "scale", nil, sc)
+                        P.addRow(g, "Proporções", XT.scaleText(sc), "Scale", "scale", nil, sc)
                         shown += 1
                     end
-                    if oc then
-                        addRow("Cores do corpo (do outfit da bundle)", "Colors", "colors", nil, nil, oc)
-                        shown += 1
-                    end
+                    if g.key == "anim" then hasAnim = true else hasBody = true end
                 end
                 if g.key == "body" or g.key == "head" then bodyShown = bodyShown or #has > 0 end
             end
-            if not sc and bodyShown then addInfo("Proporções: " .. tostring(outfitNote)) end
+            if not sc and bodyShown then P.addNote("Proporções: " .. tostring(outfitNote)) end
             if #others > 0 then
-                addHeader("OUTROS (não aplicados aqui)")
+                P.addNote("OUTROS (não aplicados aqui)", C.dim, true)
                 for i, c in ipairs(others) do
-                    if i > 8 then addInfo("... +" .. (#others - 8) .. " itens") break end
-                    addInfo(tostring(c.name) .. " (tipo " .. tostring(c.typeId) .. ")")
+                    if i > 8 then P.addNote("... +" .. (#others - 8) .. " itens") break end
+                    P.addNote(tostring(c.name) .. " (tipo " .. tostring(c.typeId) .. ")")
                 end
             end
-            if items.failed and items.failed > 0 then addInfo(items.failed .. " item(ns) não puderam ser lidos", C.bad) end
-            if shown == 0 and #others == 0 then notify("Nenhum componente reconhecido neste item.") closeModal() end
+            if items.failed and items.failed > 0 then P.addNote(items.failed .. " item(ns) não puderam ser lidos", C.bad) end
+            if shown == 0 and #others == 0 then P.showMessage("Nenhum componente reconhecido neste item.", C.dim) end
+
+            local kindTxt = (hasAnim and not hasBody) and "Pack de animação" or (hasBody and "Bundle de avatar" or "Bundle")
+            P.setSub(kindTxt .. " · " .. shown .. (shown == 1 and " componente" or " componentes"))
+            P.refreshAll()
         end)
     end
 
-    local function modalBtn(text, x, w, color, cb)
-        local btn = button(text, modal, UDim2.fromOffset(w, 36), UDim2.new(0, x, 1, -84), color, cb)
-        btn.ZIndex = 52
-        return btn
-    end
-    modalBtn("Equipar tudo", 12, 130, C.accent, function()
-        if #packRows == 0 then notify("Aguarde os componentes carregarem.") return end
-        for _, r in ipairs(packRows) do packSel[r.slot] = true refreshRow(r) end
-        applyRows()
+    ------------------------------------------------ botoes do rodape
+    P.equipAll = function()
+        if #P.rows == 0 then P.flash("Aguarde os componentes carregarem.", C.dim) return end
+        for _, r in ipairs(P.rows) do P.sel[r.slot] = true end
+        P.applyRows()
+        P.refreshAll()
+        P.flash("Tudo equipado.", C.good)
         notify("Bundle inteira equipada.")
-    end)
-    modalBtn("Só as marcadas", 150, 140, C.good, function()
-        applyRows()
+    end
+
+    P.applySel = function()
+        if #P.rows == 0 then P.flash("Aguarde os componentes carregarem.", C.dim) return end
+        P.applyRows()
+        P.refreshAll()
+        P.flash("Seleção aplicada.", C.good)
         notify("Seleção aplicada.")
-    end)
-    modalBtn("Remover marcadas", 298, 130, C.bad, function()
+    end
+
+    P.removeSel = function()
+        if #P.rows == 0 then P.flash("Aguarde os componentes carregarem.", C.dim) return end
         state.scale = state.scale or {}
-        for _, r in ipairs(packRows) do
-            if packSel[r.slot] then
+        local removed = 0
+        for _, r in ipairs(P.rows) do
+            if P.sel[r.slot] then
                 if r.kind == "scale" then
                     if XT.sameScale(state.scale, r.scale) then state.scale = {} end
                 elseif r.kind == "colors" then
@@ -3115,16 +3341,69 @@ do
                 elseif state.prop[r.slot] == r.id then
                     state.prop[r.slot] = nil
                 end
+                removed += 1
             end
-            packSel[r.slot] = nil
-            refreshRow(r)
+            P.sel[r.slot] = nil
         end
         scheduleApply()
+        P.refreshAll()
+        P.flash(removed > 0 and "Marcadas removidas." or "Nada estava marcado.", removed > 0 and C.text or C.dim)
+    end
+
+    ------------------------------------------------ COMPRAR (v4.1)
+    -- o botao so aparece quando o preco diz que o bundle e comprável (mesma regra da etiqueta dos cards: XT.priceText)
+    P.setSub = function(text)
+        if text then P.subBase = text end
+        P.sub.Text = (P.subBase or "") .. (P.priceTxt and ("  ·  " .. P.priceTxt) or "")
+    end
+
+    P.layoutFoot = function(showBuy)
+        P.buyBtn.Visible = showBuy
+        if showBuy then
+            P.mainBtn.Size = UDim2.new(0.62, -20, 0, 40)
+            P.mainBtn.Position = UDim2.new(0.38, 4, 0, 32)
+        else
+            P.mainBtn.Size = UDim2.new(1, -32, 0, 40)
+            P.mainBtn.Position = UDim2.fromOffset(16, 32)
+        end
+    end
+
+    P.applyPrice = function(txt, kind, buy)
+        P.priceTxt = txt
+        P.buyOk = (buy == true) and P.buyId ~= nil
+        if txt then P.buyBtn.Text = ((kind == "free") and "Obter\n" or "Comprar\n") .. txt end
+        P.layoutFoot(P.buyOk)
+        P.setSub()
+    end
+
+    -- abre o prompt OFICIAL do Roblox (XT.buyItem); quem confirma e voce
+    P.buy = function()
+        if not (P.buyOk and P.buyId) then return end
+        P.flash("Abrindo a compra no Roblox...", P.GOLD)
+        if XT.buyItem then XT.buyItem({ id = P.buyId, name = P.buyName, bundle = true }) end
+    end
+
+    P.mainBtn = button("Equipar tudo", P.foot, UDim2.new(1, -32, 0, 40), UDim2.fromOffset(16, 32), C.accent, P.equipAll)
+    P.mainBtn.TextSize = 15
+    P.mainBtn.ZIndex = 52
+    P.buyBtn = button("Comprar", P.foot, UDim2.new(0.38, -20, 0, 40), UDim2.fromOffset(16, 32), P.GOLD, P.buy)
+    P.buyBtn.TextSize = 12
+    P.buyBtn.TextColor3 = Color3.fromRGB(35, 26, 0)
+    P.buyBtn.ZIndex = 52
+    P.buyBtn.Visible = false
+    local applyBtn = button("Aplicar seleção", P.foot, UDim2.new(0.5, -20, 0, 34), UDim2.fromOffset(16, 80), C.good, P.applySel)
+    applyBtn.ZIndex = 52
+    local removeBtn = button("Remover marcadas", P.foot, UDim2.new(0.5, -20, 0, 34), UDim2.new(0.5, 4, 0, 80), C.bad, P.removeSel)
+    removeBtn.ZIndex = 52
+
+    -- resultado da compra no rodape (best effort: no cliente esse evento nem sempre dispara)
+    pcall(function()
+        track(MPS.PromptBundlePurchaseFinished:Connect(function(plr, id, bought)
+            if plr == LP and id == P.buyId and modal.Visible then
+                P.flash(bought and "Compra concluída." or "Compra cancelada.", bought and C.good or C.dim)
+            end
+        end))
     end)
-end
-do
-    local b = button("Fechar", modal, UDim2.new(1, -24, 0, 32), UDim2.new(0, 12, 1, -42), C.btn, closeModal)
-    b.ZIndex = 52
 end
 
 ---------------------------------------------------------------- PRESETS
@@ -5253,32 +5532,42 @@ end)
 -- depois de 2 s aparece o botao "Proximo". Tudo dentro de funcoes em XT (limite de 200 locals do arquivo).
 XT.tutFile = ROOT .. "/tutorial_done.txt"
 
-XT.tutSeen = function()
-    if genv.__CATALAGO_TUT_SEEN == true then return true end   -- so existe se o writefile falhou ou nao existe
-    local f = XT.tutFile
+XT.tutVer = "2"   -- sobe quando o tutorial ganha passos novos: quem ja viu uma versao antiga recebe so as "novidades"
+
+-- nil = nunca viu; senao o texto gravado no arquivo ("1" = tutorial antigo, XT.tutVer = atual)
+XT.tutState = function()
+    if genv.__CATALAGO_TUT_SEEN == XT.tutVer then return XT.tutVer end   -- so existe se o writefile falhou ou nao existe
+    local exists = nil
     if type(isfile) == "function" then
-        local ok, r = pcall(isfile, f)
-        return ok and r == true
+        local ok, r = pcall(isfile, XT.tutFile)
+        exists = ok and r == true
+        if not exists then return nil end
     end
     if type(readfile) == "function" then
-        local ok, r = pcall(readfile, f)
-        return ok and type(r) == "string" and r ~= ""
+        local ok, r = pcall(readfile, XT.tutFile)
+        if ok and type(r) == "string" then
+            local v = r:gsub("%s+", "")
+            if v ~= "" then return v end
+        end
+        return exists and XT.tutVer or nil   -- existe mas nao deu para ler: nao insiste
     end
-    return false
+    return exists and XT.tutVer or nil
 end
+
+XT.tutSeen = function() return XT.tutState() ~= nil end
 
 XT.tutMark = function()
     local ok = false
     if type(writefile) == "function" then
         ok = pcall(function()
             if type(isfolder) == "function" and type(makefolder) == "function" and not isfolder(ROOT) then makefolder(ROOT) end
-            writefile(XT.tutFile, "1")
+            writefile(XT.tutFile, XT.tutVer)
         end)
     end
-    if not ok then genv.__CATALAGO_TUT_SEEN = true end   -- sem arquivo: lembra so ate fechar o executor
+    if not ok then genv.__CATALAGO_TUT_SEEN = XT.tutVer end   -- sem arquivo: lembra so ate fechar o executor
 end
 
-XT.runTutorial = function()
+XT.runTutorial = function(mode)   -- mode = "new": so as novidades (para quem ja viu o tutorial antigo)
     if XT.tutOn or not gui.Parent then return end
     XT.tutOn = true
     local GOLD = Color3.fromRGB(255, 205, 60)
@@ -5326,6 +5615,25 @@ XT.runTutorial = function()
         for _, c in ipairs(grid:GetChildren()) do
             if c:IsA("Frame") and shown(c) then return c end
         end
+    end
+
+    -- abre o menu do pack com o 1o card de "Packs de Animação" (a lista chega pela rede: espera ate ~10 s)
+    local function demoPack()
+        if modal.Visible then return end
+        selCat("emotes", "Packs de Animação")
+        local at = XT.tutStep
+        task.spawn(function()
+            local waited = 0
+            while XT.tutOn and XT.tutStep == at and waited < 10 and not modal.Visible do
+                local e = cardRefs[1]
+                if e and e.it and e.it.bundle and e.card and e.card.Parent then
+                    openPack(e.it)
+                    return
+                end
+                task.wait(0.3)
+                waited += 0.3
+            end
+        end)
     end
 
     ------------------------------------------------------------ passos
@@ -5403,7 +5711,7 @@ XT.runTutorial = function()
           target = function() return skinFrame end },
 
         { title = "Avatar",
-          body = "Digite o nome de um [[usuário do Roblox]] e toque no botão de copiar: o avatar dele é aplicado em você. O botão [[Meu]] volta ao seu avatar base.\n\nAbaixo ficam os bundles de corpo: ao tocar em um, abre uma janela com as partes para equipar.",
+          body = "Digite o nome de um [[usuário do Roblox]] e toque no botão de copiar: o avatar dele é aplicado em você. O botão [[Meu]] volta ao seu avatar base.\n\nAbaixo ficam os bundles de corpo: ao tocar em um, abre um menu com as partes para equipar e, se o bundle for vendido, o botão [[Comprar]].",
           prep = function() selCat("body", "Avatar") end,
           target = function() return avatarBar end },
 
@@ -5418,9 +5726,25 @@ XT.runTutorial = function()
           target = function() return catBar end },
 
         { title = "Emotes / Packs",
-          body = "[[Emotes]]: toque no card (ou no botão de play) para tocar a animação; toque de novo para parar. Ela também para sozinha se você andar ou pular.\n\n[[Packs de Animação]]: abre uma janela com as animações do pack (parado, andar, correr, pular...) para equipar.",
+          body = "[[Emotes]]: toque no card (ou no botão de play) para tocar a animação; toque de novo para parar. Ela também para sozinha se você andar ou pular.\n\n[[Packs de Animação]]: abre um menu com as animações do pack (parado, andar, correr, pular...) para marcar e equipar, com o botão [[Comprar]] quando o pack é vendido.",
           prep = function() selTab("emotes") end,
           target = function() return catBar end },
+
+        { new = true, modal = true, title = "Menu do pack / bundle",
+          body = "Ao tocar num card de [[Packs de Animação]] (ou de um bundle na aba Avatar), abre este menu com as partes do item, separadas em grupos.\n\nToque numa [[linha]] para marcar ou desmarcar. O interruptor fica [[roxo]] quando está marcado mas ainda não aplicado e [[verde]] quando já está equipado. Em cada grupo, [[Marcar todos]] e [[Limpar]] mexem no grupo inteiro.",
+          prep = function() demoPack() end,
+          target = function()
+              if modal.Visible and XT.packUI then return XT.packUI.list end
+              return grid
+          end },
+
+        { new = true, modal = true, title = "Equipar, remover e comprar",
+          body = "[[Equipar tudo]] marca e aplica tudo de uma vez. [[Aplicar seleção]] aplica só o que está marcado e tira o que você desmarcou. [[Remover marcadas]] tira as marcadas do seu avatar.\n\nSe o bundle for vendido, aparece o botão dourado [[Comprar]] com o preço: ele abre a janela oficial de compra do Roblox e quem confirma é você. Para fechar o menu, toque no [[X]] ou fora dele.",
+          prep = function() demoPack() end,
+          target = function()
+              if modal.Visible and XT.packUI then return XT.packUI.foot end
+              return grid
+          end },
 
         { title = "Favoritos",
           body = "Tudo que você marcou com a estrela, separado por grupo (Acessórios, Body, Roupas, Emotes/Packs) ou em [[Todos]]. Equipar funciona igual ao catálogo e a busca procura só nos favoritos.",
@@ -5445,6 +5769,17 @@ XT.runTutorial = function()
           body = "Agora você conhece o CATALAGO. Lembre: [[RightControl]] esconde e mostra a janela, e a [[pílula]] minimiza sem fechar.\n\nEste tutorial não aparece mais sozinho. Para ver de novo, apague o arquivo [[CATALAGO/tutorial_done.txt]] na pasta de workspace do seu executor.",
           prep = function() selTab("acc") end },
     }
+
+    -- modo "novidades": so o convite, os passos marcados com new e o ultimo
+    if mode == "new" then
+        local kept = {}
+        for i, st in ipairs(steps) do
+            if st.ask or st.new or i == #steps then kept[#kept + 1] = st end
+        end
+        steps = kept
+        steps[1] = { ask = true, title = "Novidades do CATALAGO",
+            body = "O menu dos [[Packs de Animação]] e dos [[bundles]] foi refeito e agora tem o botão [[Comprar]]. Quer ver as novidades em 2 passos rápidos?\n\nSe preferir, toque em [[Pular]]: o script grava essa escolha e não mostra de novo." }
+    end
 
     ------------------------------------------------------------ interface
     local layer = mk("Frame", {
@@ -5509,6 +5844,7 @@ XT.runTutorial = function()
 
     local function finish()
         XT.tutMark()
+        pcall(closeModal)
         if conn then conn:Disconnect() end
         XT.tutOn = false
         layer:Destroy()
@@ -5520,7 +5856,9 @@ XT.runTutorial = function()
         idx = i
         token += 1
         local my = token
+        XT.tutStep = my
         local s = steps[i]
+        if not s.modal and modal.Visible then pcall(closeModal) end   -- so os passos do menu deixam o menu aberto
         if s.prep then pcall(s.prep) end
         local last = i == #steps
         stepLbl.Text = s.ask and "BEM-VINDO" or ("PASSO " .. (i - 1) .. " DE " .. (#steps - 1))
@@ -5663,5 +6001,9 @@ task.spawn(function()
     track(LP.CharacterAdded:Connect(function(c) task.spawn(hookChar, c) end))
     -- v3.8: tutorial so na primeira vez (flag em CATALAGO/tutorial_done.txt)
     task.wait(1.2)
-    if gui.Parent and not XT.tutSeen() then XT.runTutorial() end
+    if gui.Parent then
+        local st = XT.tutState()
+        if st == nil then XT.runTutorial()
+        elseif st ~= XT.tutVer then XT.runTutorial("new") end
+    end
 end)

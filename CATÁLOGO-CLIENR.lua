@@ -1,5 +1,5 @@
 --[[
-  CATALAGO v3.9 (PRECO nos cards) / v3.8b (TUTORIAL na primeira vez: ver ou pular, destaque em cada funcao, botao Proximo apos 2s, flag em writefile) / v3.7 (pilula VERTICAL em LEFT/RIGHT, horizontal em TOP/BOTTOM; removido o botao hide duplicado) / v3.6 (botao MINIMIZAR: janela vira uma pilula pequena, 4 posicoes fixas) / v3.5 (EDIT mostra o nome real do item) / v3.4 (EDIT: edicoes salvas no preset, passo fino, miniatura 3D + busca) / v3.3 (EDIT com sliders) / v3.2 (interruptor animacao do rosto) / v3.1 (so cabeca dinamica) / v3.0 (bundle fiel: tipo/proporcao + cores do outfit) / v2.8 - 3D Flat + animacoes + preview ao vivo + favoritos + filtros + bundle completa  (Luau, executor)
+  CATALAGO v3.10 (COMPRAR: toque na etiqueta de preco abre o prompt oficial) / v3.9 (PRECO nos cards) / v3.8b (TUTORIAL na primeira vez: ver ou pular, destaque em cada funcao, botao Proximo apos 2s, flag em writefile) / v3.7 (pilula VERTICAL em LEFT/RIGHT, horizontal em TOP/BOTTOM; removido o botao hide duplicado) / v3.6 (botao MINIMIZAR: janela vira uma pilula pequena, 4 posicoes fixas) / v3.5 (EDIT mostra o nome real do item) / v3.4 (EDIT: edicoes salvas no preset, passo fino, miniatura 3D + busca) / v3.3 (EDIT com sliders) / v3.2 (interruptor animacao do rosto) / v3.1 (so cabeca dinamica) / v3.0 (bundle fiel: tipo/proporcao + cores do outfit) / v2.8 - 3D Flat + animacoes + preview ao vivo + favoritos + filtros + bundle completa  (Luau, executor)
   Cliente apenas (visual local). Tecla RightControl esconde/mostra.
   Pasta de dados no workspace do executor: CATALAGO/presets/<nome>.json
   NAO testado em executor real: ver status na conversa.
@@ -2378,14 +2378,24 @@ local function makeCard(cat, it)
     }, thumb)
     corner(priceChip, 6)
     mk("UIPadding", { PaddingLeft = UDim.new(0, 6), PaddingRight = UDim.new(0, 6) }, priceChip)
-    local function setPrice(txt, kind)
+    local buyStroke = mk("UIStroke", { Color = Color3.fromRGB(255, 205, 60), Thickness = 1.5, ApplyStrokeMode = Enum.ApplyStrokeMode.Border, Enabled = false }, priceChip)
+    -- v3.10: tocar na etiqueta de um item COMPRAVEL abre o prompt oficial de compra do Roblox (quem confirma e voce, la)
+    local buyHit = mk("TextButton", {
+        Text = "", Size = UDim2.new(1, 12, 1, 8), Position = UDim2.fromOffset(-6, -4), BackgroundTransparency = 1, AutoButtonColor = false, ZIndex = 4, Visible = false,
+    }, priceChip)
+    local function setPrice(txt, kind, buy)
         if not txt or not priceChip.Parent then return end
         priceChip.Text = txt
         priceChip.TextColor3 = (kind == "free" and C.good) or (kind == "paid" and Color3.fromRGB(255, 205, 60))
             or (kind == "resale" and Color3.fromRGB(150, 190, 255)) or C.dim
         priceChip.Visible = true
+        buyStroke.Enabled = buy == true
+        buyHit.Visible = buy == true
     end
-    setPrice(it.ptxt, it.pkind)
+    buyHit.MouseButton1Click:Connect(function()
+        if XT.buyItem then XT.buyItem(it) end
+    end)
+    setPrice(it.ptxt, it.pkind, it.pbuy)
     mk("TextLabel", {
         Text = it.name, Size = UDim2.new(1, -8, 0, 36), Position = UDim2.fromOffset(4, 120), BackgroundTransparency = 1,
         TextColor3 = C.text, Font = Enum.Font.GothamMedium, TextSize = 12, TextWrapped = true, TextTruncate = Enum.TextTruncate.AtEnd,
@@ -2454,14 +2464,37 @@ XT.priceText = function(d)
     if type(d) ~= "table" then return nil end
     local price, status = d.Price, d.PriceStatus
     local blocked = (status == "Off Sale" or status == "No Resellers")
-    if status == "Free" or (price == 0 and not blocked) then return "Grátis", "free" end
-    if type(price) == "number" and price > 0 then return "R$ " .. XT.fmtRobux(price), "paid" end
+    -- colecionavel (CollectibleItemId preenchido) NAO usa PromptPurchase: vende por outro fluxo, entao nao fica compravel aqui
+    local coll = type(d.CollectibleItemId) == "string" and d.CollectibleItemId ~= ""
+    if status == "Free" or (price == 0 and not blocked) then return "Grátis", "free", not coll end
+    if type(price) == "number" and price > 0 then return "R$ " .. XT.fmtRobux(price), "paid", not coll end
     local low = d.LowestResalePrice or d.LowestPrice
-    if type(low) == "number" and low > 0 then return "desde R$ " .. XT.fmtRobux(low), "resale" end
-    if status == "Off Sale" then return "Fora de venda", "off" end
-    if status == "No Resellers" then return "Sem revendedores", "off" end
+    if type(low) == "number" and low > 0 then return "desde R$ " .. XT.fmtRobux(low), "resale", false end
+    if status == "Off Sale" then return "Fora de venda", "off", false end
+    if status == "No Resellers" then return "Sem revendedores", "off", false end
     return nil
 end
+
+-- abre o prompt OFICIAL de compra (MarketplaceService:PromptPurchase / PromptBundlePurchase). O script nunca confirma nada:
+-- quem aceita ou cancela e voce, na janela do Roblox. equipIfPurchased = false (nao mexe no seu avatar real).
+XT.buyItem = function(it)
+    if type(it) ~= "table" or type(it.id) ~= "number" then return end
+    if os.clock() - (XT.buyAt or 0) < 1.5 then return end   -- evita empilhar prompts com toques repetidos
+    XT.buyAt = os.clock()
+    local ok, err = pcall(function()
+        if it.bundle then MPS:PromptBundlePurchase(LP, it.id) else MPS:PromptPurchase(LP, it.id, false) end
+    end)
+    notify(ok and ("Abrindo a compra: " .. tostring(it.name)) or ("Não consegui abrir a compra: " .. tostring(err)))
+end
+-- avisos de resultado (best effort: no cliente esses eventos nem sempre disparam)
+pcall(function()
+    track(MPS.PromptPurchaseFinished:Connect(function(plr, id, bought)
+        if plr == LP then notify(bought and ("Compra concluída (ID " .. tostring(id) .. ").") or "Compra cancelada.") end
+    end))
+    track(MPS.PromptBundlePurchaseFinished:Connect(function(plr, id, bought)
+        if plr == LP then notify(bought and ("Compra da bundle concluída (ID " .. tostring(id) .. ").") or "Compra da bundle cancelada.") end
+    end))
+end)
 
 -- favoritos nao carregam preco na busca: busca em segundo plano e preenche as etiquetas dos cards que ja existem
 XT.fillPrices = function(refs, token)
@@ -2524,8 +2557,8 @@ local function showPage(cat, token)
     for _, r in ipairs(raw) do
         local isB = itemIsBundle(r)
         local nm = (isB and bn[r.Id] or an[r.Id]) or ("ID " .. r.Id)
-        local ptxt, pkind = XT.priceText((isB and bi or ai)[r.Id])
-        makeCard(cat, { id = r.Id, name = nm, bundle = isB, ptxt = ptxt, pkind = pkind })
+        local ptxt, pkind, pbuy = XT.priceText((isB and bi or ai)[r.Id])
+        makeCard(cat, { id = r.Id, name = nm, bundle = isB, ptxt = ptxt, pkind = pkind, pbuy = pbuy })
     end
     refreshSelection()
     statusLbl.Text = ("%d itens carregados%s"):format(#cardRefs, pages.IsFinished and " (fim)" or "")
@@ -5322,7 +5355,7 @@ XT.runTutorial = function()
           target = function() return table.pack(idBox, idBtn) end },
 
         { title = "Cards dos itens",
-          body = "Cada card é um item do catálogo. Toque na [[imagem]] para equipar e toque de novo para tirar.\n\nO contorno [[verde]] marca o que está equipado agora. No canto de baixo da imagem aparece o [[preço]] em Robux (ou Grátis / Fora de venda). Tudo é aplicado só no seu cliente: apenas você vê.",
+          body = "Cada card é um item do catálogo. Toque na [[imagem]] para equipar e toque de novo para tirar.\n\nO contorno [[verde]] marca o que está equipado agora. No canto de baixo da imagem aparece o [[preço]] em Robux (ou Grátis / Fora de venda). Se a etiqueta tiver [[borda dourada]], toque nela para [[comprar]]: abre a janela oficial do Roblox e quem confirma é você. Tudo é aplicado só no seu cliente: apenas você vê.",
           target = function() return firstCard() or grid end },
 
         { title = "Favoritar",

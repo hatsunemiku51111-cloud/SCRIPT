@@ -1,5 +1,5 @@
 --[[
-  CATALAGO v3.7 (pilula VERTICAL em LEFT/RIGHT, horizontal em TOP/BOTTOM; removido o botao hide duplicado) / v3.6 (botao MINIMIZAR: janela vira uma pilula pequena, 4 posicoes fixas) / v3.5 (EDIT mostra o nome real do item) / v3.4 (EDIT: edicoes salvas no preset, passo fino, miniatura 3D + busca) / v3.3 (EDIT com sliders) / v3.2 (interruptor animacao do rosto) / v3.1 (so cabeca dinamica) / v3.0 (bundle fiel: tipo/proporcao + cores do outfit) / v2.8 - 3D Flat + animacoes + preview ao vivo + favoritos + filtros + bundle completa  (Luau, executor)
+  CATALAGO v3.9 (PRECO nos cards) / v3.8b (TUTORIAL na primeira vez: ver ou pular, destaque em cada funcao, botao Proximo apos 2s, flag em writefile) / v3.7 (pilula VERTICAL em LEFT/RIGHT, horizontal em TOP/BOTTOM; removido o botao hide duplicado) / v3.6 (botao MINIMIZAR: janela vira uma pilula pequena, 4 posicoes fixas) / v3.5 (EDIT mostra o nome real do item) / v3.4 (EDIT: edicoes salvas no preset, passo fino, miniatura 3D + busca) / v3.3 (EDIT com sliders) / v3.2 (interruptor animacao do rosto) / v3.1 (so cabeca dinamica) / v3.0 (bundle fiel: tipo/proporcao + cores do outfit) / v2.8 - 3D Flat + animacoes + preview ao vivo + favoritos + filtros + bundle completa  (Luau, executor)
   Cliente apenas (visual local). Tecla RightControl esconde/mostra.
   Pasta de dados no workspace do executor: CATALAGO/presets/<nome>.json
   NAO testado em executor real: ver status na conversa.
@@ -2369,6 +2369,23 @@ local function makeCard(cat, it)
     local hs = mk("UIScale", { Scale = 1 }, thumb)
     thumb.MouseEnter:Connect(function() tw(hs, 0.18, { Scale = 1.07 }) end)
     thumb.MouseLeave:Connect(function() tw(hs, 0.18, { Scale = 1 }) end)
+    -- v3.9: mini etiqueta de preco no canto de baixo da imagem (aparece so quando a API devolve o dado)
+    local priceChip = mk("TextLabel", {
+        Name = "PriceChip", Text = "", Visible = false, AutomaticSize = Enum.AutomaticSize.X, Size = UDim2.fromOffset(0, 18),
+        AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 4, 1, -4), BackgroundColor3 = Color3.new(0, 0, 0),
+        BackgroundTransparency = 0.3, BorderSizePixel = 0, TextColor3 = C.text, Font = Enum.Font.GothamBold, TextSize = 11,
+        ZIndex = 3, Active = false,
+    }, thumb)
+    corner(priceChip, 6)
+    mk("UIPadding", { PaddingLeft = UDim.new(0, 6), PaddingRight = UDim.new(0, 6) }, priceChip)
+    local function setPrice(txt, kind)
+        if not txt or not priceChip.Parent then return end
+        priceChip.Text = txt
+        priceChip.TextColor3 = (kind == "free" and C.good) or (kind == "paid" and Color3.fromRGB(255, 205, 60))
+            or (kind == "resale" and Color3.fromRGB(150, 190, 255)) or C.dim
+        priceChip.Visible = true
+    end
+    setPrice(it.ptxt, it.pkind)
     mk("TextLabel", {
         Text = it.name, Size = UDim2.new(1, -8, 0, 36), Position = UDim2.fromOffset(4, 120), BackgroundTransparency = 1,
         TextColor3 = C.text, Font = Enum.Font.GothamMedium, TextSize = 12, TextWrapped = true, TextTruncate = Enum.TextTruncate.AtEnd,
@@ -2391,7 +2408,7 @@ local function makeCard(cat, it)
     star.box.AnchorPoint = Vector2.new(0.5, 0.5)
     star.box.Position = UDim2.fromScale(0.5, 0.5)
     star.set(FAV.has(cat, it.id))
-    local entry = { cat = cat, it = it, stroke = stroke, sel = false, card = card }
+    local entry = { cat = cat, it = it, stroke = stroke, sel = false, card = card, setPrice = setPrice }
     starBtn.MouseButton1Click:Connect(function()
         local nowFav = FAV.toggle(cat, it)
         star.set(nowFav)
@@ -2407,14 +2424,65 @@ local function makeCard(cat, it)
     cardRefs[#cardRefs + 1] = entry
 end
 
+-- v3.9: campos usados do GetBatchItemDetails: Id, Name, Price (number), PriceStatus (string: "Free", "Off Sale", "No Resellers"),
+-- LowestPrice / LowestResalePrice (number). Fonte: referencia da API (robloxapi.github.io, "Item Details Response").
 local function details(ids, itemType)
-    local out = {}
-    if #ids == 0 then return out end
-    local ok, res = pcall(function() return AES:GetBatchItemDetails(ids, itemType) end)
-    if ok and type(res) == "table" then
-        for _, d in ipairs(res) do out[d.Id] = d.Name end
+    local out, info = {}, {}
+    for i = 1, #ids, 50 do
+        local chunk = {}
+        for j = i, math.min(i + 49, #ids) do chunk[#chunk + 1] = ids[j] end
+        local ok, res = pcall(function() return AES:GetBatchItemDetails(chunk, itemType) end)
+        if ok and type(res) == "table" then
+            for _, d in ipairs(res) do
+                out[d.Id] = d.Name
+                info[d.Id] = d
+            end
+        end
     end
-    return out
+    return out, info
+end
+
+XT.fmtRobux = function(n)
+    local s = tostring(math.floor(n))
+    s = s:reverse():gsub("(%d%d%d)", "%1."):reverse()
+    if s:sub(1, 1) == "." then s = s:sub(2) end
+    return s
+end
+
+-- texto + tipo da etiqueta de preco a partir dos detalhes do item (nil = sem etiqueta)
+XT.priceText = function(d)
+    if type(d) ~= "table" then return nil end
+    local price, status = d.Price, d.PriceStatus
+    local blocked = (status == "Off Sale" or status == "No Resellers")
+    if status == "Free" or (price == 0 and not blocked) then return "Grátis", "free" end
+    if type(price) == "number" and price > 0 then return "R$ " .. XT.fmtRobux(price), "paid" end
+    local low = d.LowestResalePrice or d.LowestPrice
+    if type(low) == "number" and low > 0 then return "desde R$ " .. XT.fmtRobux(low), "resale" end
+    if status == "Off Sale" then return "Fora de venda", "off" end
+    if status == "No Resellers" then return "Sem revendedores", "off" end
+    return nil
+end
+
+-- favoritos nao carregam preco na busca: busca em segundo plano e preenche as etiquetas dos cards que ja existem
+XT.fillPrices = function(refs, token)
+    local aIds, bIds, byKey = {}, {}, {}
+    for _, e in ipairs(refs) do
+        local id = e.it and e.it.id
+        if e.setPrice and type(id) == "number" then
+            byKey[(e.it.bundle and "b" or "a") .. id] = e
+            if e.it.bundle then bIds[#bIds + 1] = id else aIds[#aIds + 1] = id end
+        end
+    end
+    if #aIds + #bIds == 0 then return end
+    task.spawn(function()
+        local _, ai = details(aIds, Enum.AvatarItemType.Asset)
+        local _, bi = details(bIds, Enum.AvatarItemType.Bundle)
+        if token ~= loadToken then return end
+        for key, e in pairs(byKey) do
+            local d = ((key:sub(1, 1) == "b") and bi or ai)[e.it.id]
+            if e.card.Parent then e.setPrice(XT.priceText(d)) end
+        end
+    end)
 end
 
 local function clearGrid()
@@ -2437,6 +2505,7 @@ FAV.show = function(cat, keyword)
         end
     end
     refreshSelection()
+    XT.fillPrices(cardRefs, loadToken)
     statusLbl.Text = (n == 0) and "Nenhum favorito aqui. Toque na estrela de um item para favoritar."
         or ("%d favoritos"):format(n)
 end
@@ -2448,14 +2517,15 @@ local function showPage(cat, token)
     for _, r in ipairs(raw) do
         if itemIsBundle(r) then bIds[#bIds + 1] = r.Id else aIds[#aIds + 1] = r.Id end
     end
-    local an = details(aIds, Enum.AvatarItemType.Asset)
-    local bn = details(bIds, Enum.AvatarItemType.Bundle)
+    local an, ai = details(aIds, Enum.AvatarItemType.Asset)
+    local bn, bi = details(bIds, Enum.AvatarItemType.Bundle)
     if token ~= loadToken then return end
     cardIndex = 0
     for _, r in ipairs(raw) do
         local isB = itemIsBundle(r)
         local nm = (isB and bn[r.Id] or an[r.Id]) or ("ID " .. r.Id)
-        makeCard(cat, { id = r.Id, name = nm, bundle = isB })
+        local ptxt, pkind = XT.priceText((isB and bi or ai)[r.Id])
+        makeCard(cat, { id = r.Id, name = nm, bundle = isB, ptxt = ptxt, pkind = pkind })
     end
     refreshSelection()
     statusLbl.Text = ("%d itens carregados%s"):format(#cardRefs, pages.IsFinished and " (fim)" or "")
@@ -5144,6 +5214,391 @@ resetBtn.MouseButton1Click:Connect(function()
     notify("Avatar restaurado ao original.")
 end)
 
+---------------------------------------------------------------- TUTORIAL (v3.8)
+-- 1a vez: pergunta "Ver tutorial / Pular". "Pular" (ou terminar o tutorial) grava CATALAGO/tutorial_done.txt com writefile
+-- e nao pergunta mais. Cada passo escurece o resto da tela, destaca o elemento (contorno dourado pulsando) e explica a funcao;
+-- depois de 2 s aparece o botao "Proximo". Tudo dentro de funcoes em XT (limite de 200 locals do arquivo).
+XT.tutFile = ROOT .. "/tutorial_done.txt"
+
+XT.tutSeen = function()
+    if genv.__CATALAGO_TUT_SEEN == true then return true end   -- so existe se o writefile falhou ou nao existe
+    local f = XT.tutFile
+    if type(isfile) == "function" then
+        local ok, r = pcall(isfile, f)
+        return ok and r == true
+    end
+    if type(readfile) == "function" then
+        local ok, r = pcall(readfile, f)
+        return ok and type(r) == "string" and r ~= ""
+    end
+    return false
+end
+
+XT.tutMark = function()
+    local ok = false
+    if type(writefile) == "function" then
+        ok = pcall(function()
+            if type(isfolder) == "function" and type(makefolder) == "function" and not isfolder(ROOT) then makefolder(ROOT) end
+            writefile(XT.tutFile, "1")
+        end)
+    end
+    if not ok then genv.__CATALAGO_TUT_SEEN = true end   -- sem arquivo: lembra so ate fechar o executor
+end
+
+XT.runTutorial = function()
+    if XT.tutOn or not gui.Parent then return end
+    XT.tutOn = true
+    local GOLD = Color3.fromRGB(255, 205, 60)
+    local PAD = 6
+
+    -- [[texto]] vira destaque dourado em negrito
+    local function hl(s) return (s:gsub("%[%[(.-)%]%]", '<font color="rgb(255,205,60)"><b>%1</b></font>')) end
+
+    -- visivel de verdade = ele e todos os pais ate o gui estao com Visible ligado
+    local function shown(o)
+        local p = o
+        while p and p ~= gui do
+            if p:IsA("GuiObject") and not p.Visible then return false end
+            p = p.Parent
+        end
+        return p == gui
+    end
+    local function selTab(id)
+        if currentTab and currentTab.id == id then return end
+        for _, t in ipairs(TABS) do
+            if t.id == id then selectTab(t) return end
+        end
+    end
+    local function selCat(tabId, title)
+        selTab(tabId)
+        for _, t in ipairs(TABS) do
+            if t.id == tabId then
+                for _, c in ipairs(t.cats or {}) do
+                    if c.title == title and currentCat ~= c then selectCat(c) end
+                end
+            end
+        end
+    end
+    local function tabBtn(id)
+        for t, b in pairs(tabBtns) do
+            if t.id == id then return b end
+        end
+    end
+    local function findBtn(text)
+        for _, d in ipairs(presetFrame:GetDescendants()) do
+            if d:IsA("TextButton") and d.Text == text then return d end
+        end
+    end
+    local function firstCard()
+        for _, c in ipairs(grid:GetChildren()) do
+            if c:IsA("Frame") and shown(c) then return c end
+        end
+    end
+
+    ------------------------------------------------------------ passos
+    local steps = {
+        { ask = true, title = "Bem-vindo ao CATALAGO!",
+          body = "Parece que é a sua [[primeira vez]] por aqui. Quer ver um tutorial que mostra, uma coisa de cada vez, o que cada parte do menu faz?\n\nSe preferir, toque em [[Pular]]: o script grava essa escolha e não pergunta de novo." },
+
+        { title = "Abas (menu lateral)",
+          body = "Cada botão desta coluna é uma aba: [[Acessórios]], [[Body]], [[Roupas]], [[Emotes / Packs]], [[Favoritos]] e [[PRESETS]].\n\nA barrinha roxa mostra em qual aba você está. Ao trocar de aba, as categorias lá em cima mudam.",
+          prep = function() selTab("acc") end,
+          target = function() return side end },
+
+        { title = "Categorias",
+          body = "Cada aba tem as suas categorias aqui. Em Acessórios: [[Chapéu]], [[Rosto]], [[Pescoço]], [[Ombros]], [[Costas]], [[Frente]] e [[Cintura]].\n\nA categoria selecionada fica roxa. Se não couber tudo, deslize para o lado.",
+          target = function() return catBar end },
+
+        { title = "Busca",
+          body = "Digite o nome do que procura e aperte [[Enter]] ou toque na [[lupa]]. A busca acontece na categoria atual.\n\nNa aba Favoritos ela procura só entre os seus favoritos.",
+          target = function() return table.pack(searchBox, searchBtn) end },
+
+        { title = "Filtros",
+          body = "Abre o painel de filtros: [[Ordenar por]], período, tipo de venda, categoria, [[preço em Robux]] (mínimo e máximo), criador (usuário ou grupo) e \"Mostrar indisponíveis\".\n\nToque em [[Aplicar]] para refazer a busca. O botão fica roxo quando há filtro ativo e [[Limpar]] volta tudo ao padrão.",
+          target = function() return filtBtn end },
+
+        { title = "ID do item",
+          body = "Já sabe o ID do item? Digite aqui e toque no botão ao lado: o item é equipado direto na categoria atual, sem precisar procurar.",
+          target = function() return table.pack(idBox, idBtn) end },
+
+        { title = "Cards dos itens",
+          body = "Cada card é um item do catálogo. Toque na [[imagem]] para equipar e toque de novo para tirar.\n\nO contorno [[verde]] marca o que está equipado agora. No canto de baixo da imagem aparece o [[preço]] em Robux (ou Grátis / Fora de venda). Tudo é aplicado só no seu cliente: apenas você vê.",
+          target = function() return firstCard() or grid end },
+
+        { title = "Favoritar",
+          body = "A [[estrela]] no canto do card salva o item na aba Favoritos. Toque de novo para remover.\n\nOs favoritos ficam gravados em arquivo e continuam lá na próxima vez que você abrir o script.",
+          target = function()
+              local c = firstCard()
+              if c then
+                  for _, x in ipairs(c:GetChildren()) do
+                      if x:IsA("TextButton") then return x end
+                  end
+                  return c
+              end
+              return grid
+          end },
+
+        { title = "Meu avatar (preview ao vivo)",
+          body = "Esta janelinha mostra o seu boneco [[como está agora]], com a skin aplicada, em qualquer aba.\n\nArraste o [[cabeçalho]] para mover, arraste o [[boneco]] para girar, use a [[alça]] do canto de baixo para redimensionar. A setinha recolhe/expande e o botão de recarregar atualiza a imagem.",
+          target = function() return root:FindFirstChild("LivePreview") end },
+
+        { title = "Restaurar avatar",
+          body = "O botão vermelho com a seta circular devolve o avatar ao [[original]]: tira tudo que você equipou e zera os ajustes. Use quando quiser recomeçar do zero.",
+          target = function() return resetBtn end },
+
+        { title = "Minimizar",
+          body = "Transforma a janela inteira numa [[pílula]] pequena.\n\nNa pílula, [[segure 1,5 s parado]] e aparecem as 4 posições: TOP, BOTTOM, LEFT e RIGHT. Arraste até a mais próxima e solte. Em LEFT e RIGHT ela fica [[vertical]].\n\nUm toque rápido na pílula (ou no botão de expandir) abre a janela de novo.",
+          target = function() return minBtn end },
+
+        { title = "Sair",
+          body = "O botão vermelho fecha e [[descarrega o script]] por completo.\n\nPara só esconder ou mostrar a janela, sem fechar nada, use o atalho [[RightControl]] no teclado.",
+          target = function() return exitBtn end },
+
+        { title = "Aba Body",
+          body = "Aqui fica tudo do corpo: [[Rostos Dinâmicos]], [[Cabelos]], [[Pele]], [[Avatar]] e [[Construir]]. Vamos ver as que têm uma função própria.",
+          prep = function() selTab("body") end,
+          target = function() return catBar end },
+
+        { title = "Rostos Dinâmicos",
+          body = "Escolha uma cabeça dinâmica no catálogo. Este [[interruptor]] liga e desliga as [[animações do rosto]] (verde = ligado).\n\nA cabeça dinâmica troca só o rosto; o resto do corpo continua como está.",
+          prep = function() selCat("body", "Rostos Dinâmicos") end,
+          target = function() return XT.faceBtn end },
+
+        { title = "Pele",
+          body = "Escolha a [[parte do corpo]] (cabeça, braços, pernas, torso), depois uma cor da [[paleta]] ou ajuste no [[slider de cor]]. A prévia da cor aparece ao lado do slider.",
+          prep = function() selCat("body", "Pele") end,
+          target = function() return skinFrame end },
+
+        { title = "Avatar",
+          body = "Digite o nome de um [[usuário do Roblox]] e toque no botão de copiar: o avatar dele é aplicado em você. O botão [[Meu]] volta ao seu avatar base.\n\nAbaixo ficam os bundles de corpo: ao tocar em um, abre uma janela com as partes para equipar.",
+          prep = function() selCat("body", "Avatar") end,
+          target = function() return avatarBar end },
+
+        { title = "Construir",
+          body = "Funciona como o editor de avatar do Roblox: o [[triângulo]] controla o tipo de corpo (Clássico, Esguio, Normal), o [[quadrado]] controla largura e altura e a [[barra]] muda o tamanho da cabeça.\n\nO R6/R15 é só informativo (o cliente não consegue trocar o rig). O botão vermelho no fim redefine as proporções.",
+          prep = function() selCat("body", "Construir") end,
+          target = function() return XT.buildFrame end },
+
+        { title = "Roupas",
+          body = "Roupas [[Classic]] (camisa, t-shirt, calça) e roupas [[3D]] em camadas: camisa, t-shirt, calça, jaqueta, suéter, shorts, vestido/saia e sapatos.\n\nFuncionam como os acessórios: toque no card para equipar.",
+          prep = function() selTab("clothes") end,
+          target = function() return catBar end },
+
+        { title = "Emotes / Packs",
+          body = "[[Emotes]]: toque no card (ou no botão de play) para tocar a animação; toque de novo para parar. Ela também para sozinha se você andar ou pular.\n\n[[Packs de Animação]]: abre uma janela com as animações do pack (parado, andar, correr, pular...) para equipar.",
+          prep = function() selTab("emotes") end,
+          target = function() return catBar end },
+
+        { title = "Favoritos",
+          body = "Tudo que você marcou com a estrela, separado por grupo (Acessórios, Body, Roupas, Emotes/Packs) ou em [[Todos]]. Equipar funciona igual ao catálogo e a busca procura só nos favoritos.",
+          prep = function() selTab("favs") end,
+          target = function() return table.pack(tabBtn("favs"), catBar) end },
+
+        { title = "PRESETS: salvar skin",
+          body = "Digite um nome e toque no botão verde: a skin que você está usando agora vira um [[preset]], gravado em arquivo.\n\nNa lista logo abaixo, o botão [[Usar]] equipa o preset quando você quiser.",
+          prep = function() selTab("presets") end,
+          target = function() return table.pack(nameBox, saveBtn) end },
+
+        { title = "SKINS, ITENS e EDIT",
+          body = "[[SKINS]]: a lista dos presets salvos.\n\n[[ITENS]]: tudo que a skin tem agora (acessórios, roupas, partes do corpo, animações), com [[Remover]], [[Restaurar]] e [[Excluir]].\n\n[[EDIT]]: ajusta cada acessório em tempo real com sliders de [[Position]], [[Rotation]] e [[Size]], com passo fino. As edições entram no preset salvo.",
+          prep = function() selTab("presets") end,
+          target = function() return table.pack(findBtn("SKINS"), findBtn("ITENS"), findBtn("EDIT")) end },
+
+        { title = "Exportar e Importar",
+          body = "[[Exportar]] gera um código de texto (começa com CATv1:) da skin equipada agora, para você copiar e compartilhar. [[Importar]] cola um código e aplica a skin, validando tudo antes.\n\nPara exportar um preset salvo, toque em Usar nele primeiro.",
+          target = function() return table.pack(findBtn("Exportar"), findBtn("Importar")) end },
+
+        { title = "Pronto!",
+          body = "Agora você conhece o CATALAGO. Lembre: [[RightControl]] esconde e mostra a janela, e a [[pílula]] minimiza sem fechar.\n\nEste tutorial não aparece mais sozinho. Para ver de novo, apague o arquivo [[CATALAGO/tutorial_done.txt]] na pasta de workspace do seu executor.",
+          prep = function() selTab("acc") end },
+    }
+
+    ------------------------------------------------------------ interface
+    local layer = mk("Frame", {
+        Name = "CatalagoTutorial", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1,
+        BorderSizePixel = 0, ZIndex = 400, Active = false,
+    }, gui)
+
+    -- 4 faixas escuras em volta do alvo (bloqueiam toques) + tampa transparente em cima do alvo (tutorial so explica)
+    local function dimPart()
+        return mk("TextButton", {
+            Text = "", AutoButtonColor = false, BackgroundColor3 = Color3.new(0, 0, 0), BackgroundTransparency = 0.38,
+            BorderSizePixel = 0, Active = true, ZIndex = 1,
+        }, layer)
+    end
+    local dT, dB, dL, dR = dimPart(), dimPart(), dimPart(), dimPart()
+    local holeCap = mk("TextButton", {
+        Text = "", AutoButtonColor = false, BackgroundTransparency = 1, BorderSizePixel = 0, Active = true, ZIndex = 1,
+    }, layer)
+    local hi = mk("Frame", { BackgroundTransparency = 1, BorderSizePixel = 0, ZIndex = 2, Active = false, Visible = false }, layer)
+    corner(hi, 10)
+    local hiStroke = mk("UIStroke", { Color = GOLD, Thickness = 3, ApplyStrokeMode = Enum.ApplyStrokeMode.Border, Transparency = 0.05 }, hi)
+    TweenService:Create(hiStroke, TweenInfo.new(0.7, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true), { Transparency = 0.6 }):Play()
+
+    local card = mk("Frame", {
+        BackgroundColor3 = C.card, BorderSizePixel = 0, ZIndex = 3, Active = true,
+        AutomaticSize = Enum.AutomaticSize.Y, Size = UDim2.fromOffset(400, 0),
+    }, layer)
+    corner(card, 14)
+    mk("UIStroke", { Color = C.accent, Thickness = 1.5, ApplyStrokeMode = Enum.ApplyStrokeMode.Border, Transparency = 0.15 }, card)
+    mk("UIPadding", {
+        PaddingTop = UDim.new(0, 14), PaddingBottom = UDim.new(0, 14), PaddingLeft = UDim.new(0, 16), PaddingRight = UDim.new(0, 16),
+    }, card)
+    mk("UIListLayout", { Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder }, card)
+
+    local stepLbl = mk("TextLabel", {
+        Size = UDim2.new(1, 0, 0, 14), BackgroundTransparency = 1, TextColor3 = C.dim, Font = Enum.Font.GothamBold,
+        TextSize = 11, TextXAlignment = Enum.TextXAlignment.Left, LayoutOrder = 1,
+    }, card)
+    local titleLbl = mk("TextLabel", {
+        Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1, TextColor3 = C.accent,
+        Font = Enum.Font.GothamBlack, TextSize = 19, TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left, LayoutOrder = 2,
+    }, card)
+    local bodyLbl = mk("TextLabel", {
+        Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1, TextColor3 = C.text,
+        Font = Enum.Font.Gotham, TextSize = 14, TextWrapped = true, RichText = true, TextXAlignment = Enum.TextXAlignment.Left,
+        TextYAlignment = Enum.TextYAlignment.Top, LayoutOrder = 3,
+    }, card)
+
+    local barTrack = mk("Frame", { Size = UDim2.new(1, 0, 0, 4), BackgroundColor3 = C.btn, BorderSizePixel = 0, LayoutOrder = 4 }, card)
+    corner(barTrack, 2)
+    local fill = mk("Frame", { Size = UDim2.fromScale(0, 1), BackgroundColor3 = GOLD, BorderSizePixel = 0 }, barTrack)
+    corner(fill, 2)
+
+    local footer = mk("Frame", { Size = UDim2.new(1, 0, 0, 34), BackgroundTransparency = 1, LayoutOrder = 5 }, card)
+    local skipBtn = button("Pular tutorial", footer, UDim2.fromOffset(124, 34), UDim2.fromOffset(0, 0), C.bad)
+    local nextBtn = button("Próximo", footer, UDim2.fromOffset(116, 34), UDim2.new(1, -116, 0, 0), C.good)
+    nextBtn.Visible = false
+
+    ------------------------------------------------------------ controle
+    local idx, token = 1, 0
+    local conn
+
+    local function finish()
+        XT.tutMark()
+        if conn then conn:Disconnect() end
+        XT.tutOn = false
+        layer:Destroy()
+        pcall(function() selTab("acc") end)
+        notify("Tutorial encerrado.")
+    end
+
+    local function show(i)
+        idx = i
+        token += 1
+        local my = token
+        local s = steps[i]
+        if s.prep then pcall(s.prep) end
+        local last = i == #steps
+        stepLbl.Text = s.ask and "BEM-VINDO" or ("PASSO " .. (i - 1) .. " DE " .. (#steps - 1))
+        titleLbl.Text = s.title
+        bodyLbl.Text = hl(s.body)
+        skipBtn.Text = s.ask and "Pular" or "Pular tutorial"
+        skipBtn.Visible = not last
+        nextBtn.Text = s.ask and "Ver tutorial" or (last and "Concluir" or "Próximo")
+        local function reveal()
+            if my ~= token or not layer.Parent then return end
+            barTrack.Visible = false
+            nextBtn.Visible = true
+            local ps = nextBtn:FindFirstChild("Press")
+            if ps then
+                ps.Scale = 0
+                tw(ps, 0.4, { Scale = 1 }, Enum.EasingStyle.Back)
+            end
+        end
+        if s.ask then
+            reveal()   -- a pergunta inicial nao espera os 2 s
+        else
+            nextBtn.Visible = false
+            barTrack.Visible = true
+            fill.Size = UDim2.fromScale(0, 1)
+            tw(fill, 2, { Size = UDim2.fromScale(1, 1) }, Enum.EasingStyle.Linear)
+            task.delay(2, reveal)
+        end
+    end
+
+    nextBtn.MouseButton1Click:Connect(function()
+        if idx >= #steps then finish() else show(idx + 1) end
+    end)
+    skipBtn.MouseButton1Click:Connect(finish)
+
+    -- retangulo (com folga) que cobre um ou mais elementos visiveis; nil se nenhum estiver visivel
+    local function rectOf(t)
+        if not t then return nil end
+        local list = (typeof(t) == "Instance") and { t } or t
+        local x0, y0, x1, y1 = math.huge, math.huge, -math.huge, -math.huge
+        local any = false
+        for i = 1, (list.n or #list) do
+            local o = list[i]
+            if o and o.Parent and shown(o) then
+                local p, sz = o.AbsolutePosition, o.AbsoluteSize
+                if sz.X > 0 and sz.Y > 0 then
+                    any = true
+                    x0, y0 = math.min(x0, p.X), math.min(y0, p.Y)
+                    x1, y1 = math.max(x1, p.X + sz.X), math.max(y1, p.Y + sz.Y)
+                end
+            end
+        end
+        if not any then return nil end
+        -- coordenadas RELATIVAS a camada do tutorial (nao da tela): assim qualquer deslocamento do gui (inset, executor) cancela
+        local org, LS = layer.AbsolutePosition, layer.AbsoluteSize
+        local rx0, ry0 = math.max(x0 - PAD - org.X, 0), math.max(y0 - PAD - org.Y, 0)
+        local rx1, ry1 = math.min(x1 + PAD - org.X, LS.X), math.min(y1 + PAD - org.Y, LS.Y)
+        if rx1 - rx0 < 2 or ry1 - ry0 < 2 then return nil end   -- fora da tela: sem destaque, so o cartao
+        return { x = rx0, y = ry0, w = rx1 - rx0, h = ry1 - ry0 }
+    end
+
+    local cur, cpos, lastCw = nil, nil, nil
+    conn = track(RunService.RenderStepped:Connect(function(dt)
+        if not layer.Parent then return end
+        local S = layer.AbsoluteSize
+        if S.X < 2 or S.Y < 2 then return end
+        local s = steps[idx]
+        local want = s and s.target and rectOf(s.target())
+        local goal = want or { x = S.X / 2, y = S.Y / 2, w = 0, h = 0 }
+        cur = goal   -- sem deslize: o destaque fica sempre exatamente em cima do alvo
+        local x, y, w, h = cur.x, cur.y, cur.w, cur.h
+        dT.Position, dT.Size = UDim2.fromOffset(0, 0), UDim2.fromOffset(S.X, math.max(y, 0))
+        dB.Position, dB.Size = UDim2.fromOffset(0, y + h), UDim2.fromOffset(S.X, math.max(S.Y - y - h, 0))
+        dL.Position, dL.Size = UDim2.fromOffset(0, y), UDim2.fromOffset(math.max(x, 0), math.max(h, 0))
+        dR.Position, dR.Size = UDim2.fromOffset(x + w, y), UDim2.fromOffset(math.max(S.X - x - w, 0), math.max(h, 0))
+        holeCap.Position, holeCap.Size = UDim2.fromOffset(x, y), UDim2.fromOffset(math.max(w, 0), math.max(h, 0))
+        hi.Visible = want ~= nil
+        hi.Position, hi.Size = UDim2.fromOffset(x, y), UDim2.fromOffset(math.max(w, 0), math.max(h, 0))
+
+        -- cartao de texto: abaixo do alvo, senao acima, senao ao lado, senao sobre a tela; sem alvo = centro
+        local cw = math.min(400, S.X - 24)
+        if cw ~= lastCw then
+            lastCw = cw
+            card.Size = UDim2.fromOffset(cw, 0)
+        end
+        local ch = card.AbsoluteSize.Y
+        local px, py
+        if want then
+            if S.Y - (y + h) - 12 >= ch + 12 then
+                py = y + h + 12
+            elseif y - 12 >= ch + 12 then
+                py = y - ch - 12
+            elseif S.X - (x + w) >= cw + 24 then
+                px, py = x + w + 12, y
+            elseif x >= cw + 24 then
+                px, py = x - cw - 12, y
+            else
+                py = S.Y - ch - 12
+            end
+            px = px or (x + w / 2 - cw / 2)
+        else
+            px, py = (S.X - cw) / 2, (S.Y - ch) / 2
+        end
+        px = math.clamp(px, 12, math.max(S.X - cw - 12, 12))
+        py = math.clamp(py, 12, math.max(S.Y - ch - 12, 12))
+        cpos = Vector2.new(px, py)
+        card.Position = UDim2.fromOffset(math.round(cpos.X), math.round(cpos.Y))
+    end))
+
+    show(1)
+end
+
 ---------------------------------------------------------------- toggle / unload
 local function unload()
     active = false
@@ -5156,7 +5611,7 @@ genv.__CATALAGO_UNLOAD = unload
 
 exitBtn.MouseButton1Click:Connect(unload)
 track(UIS.InputBegan:Connect(function(input, gp)
-    if input.KeyCode == Enum.KeyCode.RightControl and not UIS:GetFocusedTextBox() then
+    if input.KeyCode == Enum.KeyCode.RightControl and not UIS:GetFocusedTextBox() and not XT.tutOn then
         toggleRoot()
     end
 end))
@@ -5173,4 +5628,7 @@ task.spawn(function()
     selectTab(TABS[1])
     if LP.Character then task.spawn(hookChar, LP.Character) end
     track(LP.CharacterAdded:Connect(function(c) task.spawn(hookChar, c) end))
+    -- v3.8: tutorial so na primeira vez (flag em CATALAGO/tutorial_done.txt)
+    task.wait(1.2)
+    if gui.Parent and not XT.tutSeen() then XT.runTutorial() end
 end)

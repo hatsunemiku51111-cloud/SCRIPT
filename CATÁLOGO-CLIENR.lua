@@ -1,5 +1,5 @@
 --[[
-  CATALAGO v4.1 (botao COMPRAR dentro do menu de bundle/pack + tutorial atualizado: passos novos e 'novidades' para quem ja viu o tutorial) / v4.0 (menu de bundle/pack REFEITO: cabecalho com miniatura, linhas com interruptor, grupos com marcar/limpar, estado equipado, carregando animado, rodape com status) / v3.11 (removida a opcao 'Cores do corpo' do menu de bundle/pack) / v3.10 (COMPRAR: toque na etiqueta de preco abre o prompt oficial) / v3.9 (PRECO nos cards) / v3.8b (TUTORIAL na primeira vez: ver ou pular, destaque em cada funcao, botao Proximo apos 2s, flag em writefile) / v3.7 (pilula VERTICAL em LEFT/RIGHT, horizontal em TOP/BOTTOM; removido o botao hide duplicado) / v3.6 (botao MINIMIZAR: janela vira uma pilula pequena, 4 posicoes fixas) / v3.5 (EDIT mostra o nome real do item) / v3.4 (EDIT: edicoes salvas no preset, passo fino, miniatura 3D + busca) / v3.3 (EDIT com sliders) / v3.2 (interruptor animacao do rosto) / v3.1 (so cabeca dinamica) / v3.0 (bundle fiel: tipo/proporcao + cores do outfit) / v2.8 - 3D Flat + animacoes + preview ao vivo + favoritos + filtros + bundle completa  (Luau, executor)
+  CATALAGO v5.5 (MINIMIZAR no modo 3D: a tela do mapa encolhe e VOA ate a pilula na tela) / v5.4 (transicao ANIMADA entre o modo 2D na tela e o modo 3D no mapa, nos dois sentidos) / v5.3 (engrenagem CONFIG: modo CATALAGO na tela OU 3D no mapa) / v4.1 (botao COMPRAR dentro do menu de bundle/pack + tutorial atualizado: passos novos e 'novidades' para quem ja viu o tutorial) / v4.0 (menu de bundle/pack REFEITO: cabecalho com miniatura, linhas com interruptor, grupos com marcar/limpar, estado equipado, carregando animado, rodape com status) / v3.11 (removida a opcao 'Cores do corpo' do menu de bundle/pack) / v3.10 (COMPRAR: toque na etiqueta de preco abre o prompt oficial) / v3.9 (PRECO nos cards) / v3.8b (TUTORIAL na primeira vez: ver ou pular, destaque em cada funcao, botao Proximo apos 2s, flag em writefile) / v3.7 (pilula VERTICAL em LEFT/RIGHT, horizontal em TOP/BOTTOM; removido o botao hide duplicado) / v3.6 (botao MINIMIZAR: janela vira uma pilula pequena, 4 posicoes fixas) / v3.5 (EDIT mostra o nome real do item) / v3.4 (EDIT: edicoes salvas no preset, passo fino, miniatura 3D + busca) / v3.3 (EDIT com sliders) / v3.2 (interruptor animacao do rosto) / v3.1 (so cabeca dinamica) / v3.0 (bundle fiel: tipo/proporcao + cores do outfit) / v2.8 - 3D Flat + animacoes + preview ao vivo + favoritos + filtros + bundle completa  (Luau, executor)
   Cliente apenas (visual local). Tecla RightControl esconde/mostra.
   Pasta de dados no workspace do executor: CATALAGO/presets/<nome>.json
   NAO testado em executor real: ver status na conversa.
@@ -1667,6 +1667,18 @@ local function icon(kind, parent, size, color)
         bar(s * 0.5, t, s / 2, s / 2, 0)
         bar(s * 0.5, t, s / 2, s / 2, 90)
         bar(s * 0.68, t, s / 2, s * 0.14, 0)
+        elseif kind == "gear" then
+        local segsG, rG = 8, s * 0.28
+        for i = 0, segsG - 1 do
+            local a = math.rad(i * 360 / segsG)
+            bar(rG * 0.42, t, s / 2 + rG * math.cos(a), s / 2 + rG * math.sin(a), math.deg(a) + 90)
+        end
+        local hub = mk("Frame", {
+            Size = UDim2.fromOffset(math.max(4, s * 0.28), math.max(4, s * 0.28)),
+            AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5),
+            BackgroundColor3 = color, BorderSizePixel = 0, Active = false,
+        }, box)
+        corner(hub, s)
     elseif kind == "play" then
         local n = 9
         local rowH = (s * 0.8) / n
@@ -1698,11 +1710,26 @@ local function showRoot()
     rootToken += 1
     rootOpen = true
     if XT.miniHide then XT.miniHide() end   -- v3.6: sai do modo minimizado
-    root.Visible = true
-    fab.Visible = false
-    if refreshLivePreview then refreshLivePreview() end
-    rootScale.Scale = 0.9
-    tw(rootScale, 0.45, { Scale = 1 }, Enum.EasingStyle.Back)
+    -- v5.3: modo 3D no mapa => monta/anexa o catálogo INTEIRO na estrutura do mundo
+    if XT.cfg and XT.cfg.mode == "map3d" then
+        if XT.trans and XT.trans.minimizing and XT.map3dCancelMin then XT.map3dCancelMin() end   -- v5.5
+        if not (XT.map3d and XT.map3d.model and XT.map3d.model.Parent) then
+            if XT.map3dBuild then XT.map3dBuild() end
+        elseif XT.map3dAttachUI then
+            XT.map3dAttachUI()
+        end
+        root.Visible = true
+        fab.Visible = false
+        if rootScale then rootScale.Scale = 1 end
+        if refreshLivePreview then refreshLivePreview() end
+    else
+        if XT.map3dDetachUI then XT.map3dDetachUI() end
+        root.Visible = true
+        fab.Visible = false
+        if refreshLivePreview then refreshLivePreview() end
+        rootScale.Scale = 0.9
+        tw(rootScale, 0.45, { Scale = 1 }, Enum.EasingStyle.Back)
+    end
     -- v5.1: na primeira vez que abre o catálogo completo, seleciona a aba inicial e corre tutorial
     if rootFirstOpen then
         rootFirstOpen = false
@@ -1721,6 +1748,16 @@ local function hideRoot()
     rootToken += 1
     local my = rootToken
     rootOpen = false
+    if XT.cfg and XT.cfg.mode == "map3d" then
+        -- fecha o catálogo E remove a telona do mapa
+        root.Visible = false
+        if XT.map3dDestroy then XT.map3dDestroy() end
+        local fs = fab:FindFirstChild("Press")
+        if fs then fs.Scale = 0 end
+        fab.Visible = true
+        if fs then tw(fs, 0.4, { Scale = 1 }, Enum.EasingStyle.Back, Enum.EasingDirection.Out, 0.15) end
+        return
+    end
     local t = tw(rootScale, 0.25, { Scale = 0.9 }, Enum.EasingStyle.Quint, Enum.EasingDirection.In)
     t.Completed:Connect(function() if my == rootToken then root.Visible = false end end)
     local fs = fab:FindFirstChild("Press")
@@ -1982,13 +2019,36 @@ do
         mini.Visible = false
     end
 
+    -- v5.5: centro e tamanho (em pixels da ScreenGui) da pilula na posicao fixa atual; usado pela animacao 3D -> pilula
+    function XT.miniTarget()
+        local i = XT.mini.spot
+        local sz = sizeOf(i)
+        return spotPos(i) + sz / 2, sz
+    end
+
     function XT.minimize()
         if not rootOpen then return end
         rootToken += 1
         local my = rootToken
         rootOpen = false
-        local t = tw(rootScale, 0.25, { Scale = 0.9 }, Enum.EasingStyle.Quint, Enum.EasingDirection.In)
-        t.Completed:Connect(function() if my == rootToken then root.Visible = false end end)
+        -- v5.3: no modo 3D a telona do mapa também some ao minimizar
+        if XT.cfg and XT.cfg.mode == "map3d" and XT.map3dDestroy then
+            local m = XT.map3d
+            -- v5.5: com a tela 3D no mapa, ela encolhe e voa ate a pilula; so depois a pilula aparece
+            if m and m.model and m.model.Parent and XT.map3dMinOutro and XT.map3dCamCF() then
+                XT.map3dMinOutro(function()
+                    root.Visible = false
+                    XT.map3dDestroy()
+                    XT.miniShow()
+                end)
+                return
+            end
+            root.Visible = false
+            XT.map3dDestroy()
+        else
+            local t = tw(rootScale, 0.25, { Scale = 0.9 }, Enum.EasingStyle.Quint, Enum.EasingDirection.In)
+            t.Completed:Connect(function() if my == rootToken then root.Visible = false end end)
+        end
         XT.miniShow()
     end
 end
@@ -2170,7 +2230,7 @@ end
 
 local minBtn = mk("TextButton", {
     Text = "", Size = UDim2.fromOffset(SB_H, SB_H),
-    Position = UDim2.new(1, -(SB_H * 2 + 4), 0, ROW2),
+    Position = UDim2.new(1, -(SB_H * 3 + 8), 0, ROW2),
     BackgroundColor3 = C.btn, AutoButtonColor = false,
 }, searchBar)
 corner(minBtn, 8) lip(minBtn, 4)
@@ -2183,6 +2243,22 @@ do
     minBtn.MouseButton1Up:Connect(function() tw(sc, 0.22, { Scale = 1.03 }, Enum.EasingStyle.Back) end)
 end
 minBtn.MouseButton1Click:Connect(function() if XT.minimize then XT.minimize() end end)
+
+-- v5.3: ENGRENAGEM (configurações)
+local gearBtn = mk("TextButton", {
+    Text = "", Size = UDim2.fromOffset(SB_H, SB_H),
+    Position = UDim2.new(1, -(SB_H * 2 + 4), 0, ROW2),
+    BackgroundColor3 = C.btn, AutoButtonColor = false,
+}, searchBar)
+corner(gearBtn, 8) lip(gearBtn, 4)
+icon("gear", gearBtn, 18, C.text)
+do
+    local sc = mk("UIScale", { Name = "Press", Scale = 1 }, gearBtn)
+    gearBtn.MouseEnter:Connect(function() tw(sc, 0.13, { Scale = 1.06 }) end)
+    gearBtn.MouseLeave:Connect(function() tw(sc, 0.13, { Scale = 1 }) end)
+    gearBtn.MouseButton1Down:Connect(function() tw(sc, 0.07, { Scale = 0.93 }) end)
+    gearBtn.MouseButton1Up:Connect(function() tw(sc, 0.22, { Scale = 1.03 }, Enum.EasingStyle.Back) end)
+end
 
 local exitBtn = mk("TextButton", {
     Text = "", Size = UDim2.fromOffset(SB_H, SB_H),
@@ -6275,9 +6351,637 @@ XT.runTutorial = function(mode)   -- mode = "new": so as novidades (para quem ja
     show(1)
 end
 
+
+---------------------------------------------------------------- CONFIG / ENGRENAGEM (v5.3)
+-- Modo de exibição do catálogo:
+--   "screen" = CATALAGO na tela (GUI 2D igual ao atual)
+--   "map3d"  = CATALAGO INTEIRO em 3D no mapa (a UI completa fica numa estrutura 3D no mundo)
+-- Estado e funções em XT (limite de 200 locals).
+XT.cfgFile = ROOT .. "/config.json"
+XT.cfg = { mode = "screen" }   -- screen | map3d
+
+XT.cfgLoad = function()
+    if not FS_OK or type(readfile) ~= "function" then return end
+    local ok, raw = pcall(readfile, XT.cfgFile)
+    if not ok or type(raw) ~= "string" or raw == "" then return end
+    local ok2, data = pcall(function() return HttpService:JSONDecode(raw) end)
+    if ok2 and type(data) == "table" then
+        if data.mode == "map3d" or data.mode == "screen" then XT.cfg.mode = data.mode end
+    end
+end
+
+XT.cfgSave = function()
+    if not FS_OK or type(writefile) ~= "function" then return end
+    pcall(function()
+        if type(isfolder) == "function" and type(makefolder) == "function" and not isfolder(ROOT) then makefolder(ROOT) end
+        writefile(XT.cfgFile, HttpService:JSONEncode(XT.cfg))
+    end)
+end
+
+pcall(XT.cfgLoad)
+
+-- ===== painel de configurações =====
+local cfgLayer = mk("Frame", {
+    Name = "CatalagoConfig", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1,
+    BorderSizePixel = 0, Visible = false, ZIndex = 450, Active = true,
+}, gui)
+local cfgDim = mk("TextButton", {
+    Text = "", Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.new(0, 0, 0),
+    BackgroundTransparency = 0.45, BorderSizePixel = 0, AutoButtonColor = false, ZIndex = 1,
+}, cfgLayer)
+local cfgCard = mk("Frame", {
+    Size = UDim2.fromOffset(380, 0), AutomaticSize = Enum.AutomaticSize.Y,
+    AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5),
+    BackgroundColor3 = C.card, BorderSizePixel = 0, ZIndex = 2, Active = true,
+}, cfgLayer)
+corner(cfgCard, 14)
+mk("UIStroke", { Color = C.accent, Thickness = 1.5, ApplyStrokeMode = Enum.ApplyStrokeMode.Border, Transparency = 0.15 }, cfgCard)
+mk("UIPadding", {
+    PaddingTop = UDim.new(0, 14), PaddingBottom = UDim.new(0, 14),
+    PaddingLeft = UDim.new(0, 16), PaddingRight = UDim.new(0, 16),
+}, cfgCard)
+mk("UIListLayout", { Padding = UDim.new(0, 10), SortOrder = Enum.SortOrder.LayoutOrder }, cfgCard)
+
+mk("TextLabel", {
+    Text = "⚙  CONFIGURAÇÕES", Size = UDim2.new(1, 0, 0, 28), BackgroundTransparency = 1,
+    TextColor3 = C.accent, Font = Enum.Font.GothamBlack, TextSize = 18,
+    TextXAlignment = Enum.TextXAlignment.Left, LayoutOrder = 1, ZIndex = 3,
+}, cfgCard)
+mk("TextLabel", {
+    Text = "Modo do catálogo", Size = UDim2.new(1, 0, 0, 18), BackgroundTransparency = 1,
+    TextColor3 = C.dim, Font = Enum.Font.GothamBold, TextSize = 12,
+    TextXAlignment = Enum.TextXAlignment.Left, LayoutOrder = 2, ZIndex = 3,
+}, cfgCard)
+
+local modeRow = mk("Frame", {
+    Size = UDim2.new(1, 0, 0, 92), BackgroundTransparency = 1, LayoutOrder = 3, ZIndex = 3,
+}, cfgCard)
+local modeScreenBtn = button("🖥  CATALAGO na tela\n(menu 2D atual)", modeRow,
+    UDim2.new(0.5, -4, 1, 0), UDim2.fromOffset(0, 0), C.btn)
+modeScreenBtn.TextSize = 12
+modeScreenBtn.ZIndex = 4
+local modeMapBtn = button("🗺  CATALAGO 3D no mapa\n(menu inteiro no mundo)", modeRow,
+    UDim2.new(0.5, -4, 1, 0), UDim2.new(0.5, 4, 0, 0), C.btn)
+modeMapBtn.TextSize = 12
+modeMapBtn.ZIndex = 4
+
+mk("TextLabel", {
+    Text = "No modo 3D o catálogo INTEIRO fica numa tela 3D no mapa (sem caixote), sempre virada para você. Use o menu colado no mundo.",
+    Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1,
+    TextColor3 = C.dim, Font = Enum.Font.Gotham, TextSize = 12, TextWrapped = true,
+    TextXAlignment = Enum.TextXAlignment.Left, LayoutOrder = 4, ZIndex = 3,
+}, cfgCard)
+
+local cfgCloseBtn = button("Fechar", cfgCard, UDim2.new(1, 0, 0, 36), nil, C.accent)
+cfgCloseBtn.LayoutOrder = 10
+cfgCloseBtn.ZIndex = 4
+
+local function refreshModeUI()
+    local m = XT.cfg.mode
+    modeScreenBtn.BackgroundColor3 = (m == "screen") and C.accent or C.btn
+    modeMapBtn.BackgroundColor3 = (m == "map3d") and C.good or C.btn
+end
+
+XT.cfgOpen = function()
+    refreshModeUI()
+    cfgLayer.Visible = true
+end
+XT.cfgClose = function()
+    cfgLayer.Visible = false
+end
+gearBtn.MouseButton1Click:Connect(function()
+    if cfgLayer.Visible then XT.cfgClose() else XT.cfgOpen() end
+end)
+cfgDim.MouseButton1Click:Connect(function() XT.cfgClose() end)
+cfgCloseBtn.MouseButton1Click:Connect(function() XT.cfgClose() end)
+
+-- ===== CATALAGO 3D NO MAPA (UI completa no mundo) =====
+-- Monta uma "loja" 3D e reparenta o frame `root` (o catálogo inteiro) para um SurfaceGui
+-- colado na parede principal. Assim o menu real roda no mapa, não um atalho.
+-- v5.4: estado das animações de transição 2D <-> 3D
+XT.trans = { token = 0, outro = false, flash = nil }
+XT.map3d = { model = nil, surface = nil, screenPart = nil, rimPart = nil, attached = false, followConn = nil, tweening = false, lastFollow = 0 }
+
+local function map3dFolder()
+    local f = workspace:FindFirstChild("CATALAGO_MAP3D")
+    if not f then
+        f = Instance.new("Folder")
+        f.Name = "CATALAGO_MAP3D"
+        f.Parent = workspace
+    end
+    return f
+end
+
+XT.map3dDetachUI = function()
+    -- devolve o catálogo para a ScreenGui (modo tela)
+    if root and root.Parent ~= gui then
+        root.Parent = gui
+        root.Size = UDim2.fromScale(1, 1)
+        root.Position = UDim2.fromScale(0.5, 0.5)
+        root.AnchorPoint = Vector2.new(0.5, 0.5)
+        root.BackgroundTransparency = 0
+    end
+    XT.map3d.attached = false
+end
+
+XT.map3dAttachUI = function()
+    local sg = XT.map3d.surface
+    if not sg or not sg.Parent then return false end
+    root.Parent = sg
+    root.AnchorPoint = Vector2.new(0, 0)
+    root.Position = UDim2.fromOffset(0, 0)
+    root.Size = UDim2.fromScale(1, 1)
+    root.BackgroundTransparency = 0
+    root.Visible = true
+    XT.map3d.attached = true
+    return true
+end
+
+XT.map3dDestroy = function()
+    XT.trans.token += 1      -- v5.4: cancela qualquer animação de transição em andamento
+    XT.trans.outro = false
+    XT.trans.minimizing = false   -- v5.5
+    if XT.map3d.followConn then
+        pcall(function() XT.map3d.followConn:Disconnect() end)
+        XT.map3d.followConn = nil
+    end
+    XT.map3d.tweening = false
+    XT.map3dDetachUI()
+    if XT.map3d.model then pcall(function() XT.map3d.model:Destroy() end) end
+    XT.map3d.model, XT.map3d.surface, XT.map3d.screenPart, XT.map3d.rimPart = nil, nil, nil, nil
+    local f = workspace:FindFirstChild("CATALAGO_MAP3D")
+    if f then pcall(function() f:Destroy() end) end
+end
+
+local function solid(name, size, cf, color, material, parent, collide)
+    local p = Instance.new("Part")
+    p.Name = name
+    p.Size = size
+    p.CFrame = cf
+    p.Anchored = true
+    p.CanCollide = collide ~= false
+    p.Material = material or Enum.Material.SmoothPlastic
+    p.Color = color or Color3.fromRGB(18, 18, 28)
+    p.TopSurface = Enum.SurfaceType.Smooth
+    p.BottomSurface = Enum.SurfaceType.Smooth
+    p.Parent = parent
+    return p
+end
+
+XT.map3dTargetCF = function(hrp)
+    local dist = 12
+    local pos = hrp.Position + hrp.CFrame.LookVector * dist + Vector3.new(0, 2.2, 0)
+    return CFrame.lookAt(pos, hrp.Position + Vector3.new(0, 1.5, 0))
+end
+
+XT.map3dMoveTo = function(cf, instant)
+    local screen = XT.map3d.screenPart
+    local rim = XT.map3d.rimPart
+    if not screen or not screen.Parent then return end
+    local rimCF = cf * CFrame.new(0, 0, 0.04)
+    if instant then
+        screen.CFrame = cf
+        if rim and rim.Parent then rim.CFrame = rimCF end
+        return
+    end
+    if XT.map3d.tweening then return end
+    XT.map3d.tweening = true
+    local info = TweenInfo.new(0.45, Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
+    local t1 = TweenService:Create(screen, info, { CFrame = cf })
+    t1:Play()
+    if rim and rim.Parent then
+        TweenService:Create(rim, info, { CFrame = rimCF }):Play()
+    end
+    t1.Completed:Connect(function()
+        XT.map3d.tweening = false
+    end)
+end
+
+XT.map3dStartFollow = function()
+    if XT.map3d.followConn then
+        pcall(function() XT.map3d.followConn:Disconnect() end)
+        XT.map3d.followConn = nil
+    end
+    -- se afastar demais: a tela VEM ATÉ VOCÊ com tween; se estiver fechada e longe, some
+    local FAR = 22          -- distancia para puxar a tela
+    local CLOSE_HIDE = 55   -- se o menu estiver fechado e muito longe, destroi
+    XT.map3d.followConn = track(RunService.Heartbeat:Connect(function()
+        if XT.cfg.mode ~= "map3d" then return end
+        local screen = XT.map3d.screenPart
+        if not screen or not screen.Parent then return end
+        local hum, char = getHum()
+        local hrp = char and char:FindFirstChild("HumanoidRootPart")
+        if not hrp then return end
+        local now = os.clock()
+        if now - (XT.map3d.lastFollow or 0) < 0.2 then return end  -- throttle
+        XT.map3d.lastFollow = now
+        local dist = (hrp.Position - screen.Position).Magnitude
+        if not rootOpen or not root.Visible then
+            if dist > CLOSE_HIDE then
+                -- menu fechado + muito longe => fecha/remove a tela sozinha
+                XT.map3dDestroy()
+                if fab then fab.Visible = true end
+            end
+            return
+        end
+        if dist > FAR and not XT.map3d.tweening then
+            XT.map3dMoveTo(XT.map3dTargetCF(hrp), false)
+        end
+    end))
+end
+
+XT.map3dBuild = function(fromScreen)
+    -- só a TELA (sem caixote). Sempre virada para o jogador. Se afastar, vem até você com tween.
+    local hum, char = getHum()
+    local hrp = char and char:FindFirstChild("HumanoidRootPart")
+    if not hrp then
+        notify("Sem personagem para montar o CATALAGO 3D.")
+        return false
+    end
+
+    XT.map3dDestroy()
+
+    local folder = map3dFolder()
+    local model = Instance.new("Model")
+    model.Name = "Catalago3D"
+    model.Parent = folder
+
+    local screenW, screenH, screenD = 16, 9.5, 0.12
+    local screenCF = XT.map3dTargetCF(hrp)
+    local frameColor = Color3.fromRGB(100, 88, 255)
+
+    local rim = solid("Rim", Vector3.new(screenW + 0.28, screenH + 0.28, 0.08),
+        screenCF * CFrame.new(0, 0, 0.04),
+        frameColor, Enum.Material.Neon, model, false)
+
+    local screen = solid("CatalogScreen", Vector3.new(screenW, screenH, screenD),
+        screenCF, Color3.fromRGB(8, 8, 14), Enum.Material.SmoothPlastic, model, false)
+    screen.CanQuery = true
+    screen.CanCollide = false
+
+    local sg = Instance.new("SurfaceGui")
+    sg.Name = "CatalagoSurface"
+    sg.Adornee = screen
+    sg.Face = Enum.NormalId.Front
+    -- v5.4: canvas FIXO (mesmo tamanho de antes: 16x9.5 studs a 70px/stud) => durante a animação
+    -- a UI inteira cresce/encolhe junto com a tela, sem reorganizar o layout
+    sg.SizingMode = Enum.SurfaceGuiSizingMode.FixedSize
+    sg.CanvasSize = Vector2.new(16 * 70, 9.5 * 70)
+    sg.LightInfluence = 0
+    sg.AlwaysOnTop = true
+    sg.ClipsDescendants = true
+    sg.ZOffset = 0.1
+    sg.MaxDistance = 90
+    pcall(function() sg.Active = true end)
+    sg.Parent = screen
+
+    local light = Instance.new("PointLight")
+    light.Color = Color3.fromRGB(140, 130, 255)
+    light.Brightness = 1.6
+    light.Range = 22
+    light.Parent = screen
+
+    model.PrimaryPart = screen
+    XT.map3d.model = model
+    XT.map3d.surface = sg
+    XT.map3d.screenPart = screen
+    XT.map3d.rimPart = rim
+    XT.map3d.frameColor = frameColor
+    XT.map3d.light = light
+
+    XT.map3dAttachUI()
+    root.Visible = true
+    rootOpen = true
+    fab.Visible = false
+    if rootScale then rootScale.Scale = 1 end
+    if refreshLivePreview then refreshLivePreview() end
+
+    XT.map3dStartFollow()
+    pcall(XT.map3dIntro, fromScreen)   -- v5.4: animação de entrada (2D -> 3D)
+
+    notify("CATALAGO 3D: tela virada para você — se afastar, ela vem até você.")
+    return true
+end
+
+---------------------------------------------------------------- TRANSIÇÃO ANIMADA 2D <-> 3D (v5.4)
+-- 2D -> 3D: o menu "se solta" da tela (clarão), aparece grudado na câmera e VOA para o lugar dele no mundo
+--           (a tela 3D chega com uma faísca de neon). Se o menu estava fechado, ela nasce pequena perto do
+--           jogador, girando, e cresce com efeito "pop".
+-- 3D -> 2D: a tela 3D recua um pouquinho (antecipação), é SUGADA para a câmera até preencher a vista, o neon
+--           vai a branco, dá um clarão e o menu 2D aparece na tela com zoom suave.
+-- Tudo roda em RenderStepped (XT.run) e é cancelado se você trocar de modo no meio.
+
+XT.ease = function(a, style, dir)
+    return TweenService:GetValue(a, style or Enum.EasingStyle.Quint, dir or Enum.EasingDirection.Out)
+end
+
+-- executa f(a) com a = 0..1 durante `dur` segundos; done() ao terminar (não roda se for cancelada)
+XT.run = function(dur, f, done)
+    XT.trans.token += 1
+    local my = XT.trans.token
+    local t0 = os.clock()
+    local conn
+    conn = RunService.RenderStepped:Connect(function()
+        if my ~= XT.trans.token or not gui.Parent then conn:Disconnect() return end
+        local a = math.clamp((os.clock() - t0) / dur, 0, 1)
+        local ok = pcall(f, a)
+        if not ok then conn:Disconnect() return end
+        if a >= 1 then
+            conn:Disconnect()
+            if done then pcall(done) end
+        end
+    end)
+    track(conn)
+end
+
+-- clarão de tela cheia que some sozinho (esconde a troca 2D <-> 3D)
+XT.flash = function(color, startT, dur)
+    local f = XT.trans.flash
+    if not f or not f.Parent then
+        f = mk("Frame", {
+            Name = "TransFlash", Size = UDim2.fromScale(1, 1), BorderSizePixel = 0,
+            BackgroundColor3 = C.accent, BackgroundTransparency = 1, Visible = false,
+            Active = false, ZIndex = 900,
+        }, gui)
+        XT.trans.flash = f
+    end
+    f.BackgroundColor3 = color or C.accent
+    f.BackgroundTransparency = startT or 0.3
+    f.Visible = true
+    local t = tw(f, dur or 0.45, { BackgroundTransparency = 1 }, Enum.EasingStyle.Quad)
+    t.Completed:Connect(function()
+        if f.Parent and f.BackgroundTransparency >= 0.99 then f.Visible = false end
+    end)
+end
+
+-- CFrame da tela 3D "colada" na câmera, de modo que ela preencha a vista (acompanha a câmera ao vivo)
+XT.map3dCamCF = function()
+    local cam = workspace.CurrentCamera
+    if not cam then return nil end
+    local vs = cam.ViewportSize
+    if vs.Y <= 0 then return nil end
+    local t = math.tan(math.rad(cam.FieldOfView) / 2)
+    if t <= 0 then return nil end
+    local aspect = vs.X / vs.Y
+    local d = math.max(9.5 / (2 * t), 16 / (2 * t * aspect))   -- tela inteira visível
+    local cf = cam.CFrame
+    return CFrame.lookAt(cf.Position + cf.LookVector * d, cf.Position, cf.UpVector)
+end
+
+XT.map3dSpark = function(part)
+    pcall(function()
+        local pe = Instance.new("ParticleEmitter")
+        pe.Rate = 0
+        pe.Lifetime = NumberRange.new(0.5, 0.9)
+        pe.Speed = NumberRange.new(8, 18)
+        pe.SpreadAngle = Vector2.new(180, 180)
+        pe.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.5), NumberSequenceKeypoint.new(1, 0) })
+        pe.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0), NumberSequenceKeypoint.new(1, 1) })
+        pe.LightEmission = 1
+        pe.Color = ColorSequence.new(C.accent, Color3.new(1, 1, 1))
+        pe.Parent = part
+        pe:Emit(30)
+    end)
+end
+
+-- ENTRADA no mundo (2D -> 3D)
+XT.map3dIntro = function(fromScreen)
+    local m = XT.map3d
+    local screen, rim = m.screenPart, m.rimPart
+    if not (screen and screen.Parent and rim and rim.Parent) then return end
+    local _, char = getHum()
+    local hrp = char and char:FindFirstChild("HumanoidRootPart")
+    if not hrp then return end
+
+    local finalCF, sizeS, sizeR = screen.CFrame, screen.Size, rim.Size
+    local camCF = fromScreen and XT.map3dCamCF() or nil
+    local startCF, s0, dur, style
+    if camCF then
+        startCF, s0, dur, style = camCF, 1, 0.65, Enum.EasingStyle.Quint
+    else
+        local rot = finalCF - finalCF.Position
+        startCF = (rot + (hrp.Position + Vector3.new(0, 2.5, 0) + hrp.CFrame.LookVector * 2.5))
+            * CFrame.Angles(0, math.rad(-90), 0)
+        s0, dur, style = 0.02, 0.75, Enum.EasingStyle.Back
+    end
+
+    local white, fc = Color3.new(1, 1, 1), m.frameColor or C.accent
+    local function sz(v, k)
+        return Vector3.new(math.max(v.X * k, 0.05), math.max(v.Y * k, 0.05), math.max(v.Z * k, 0.05))
+    end
+    local function place(e, a)
+        local cf = startCF:Lerp(finalCF, e)
+        local k = s0 + (1 - s0) * e
+        screen.Size = sz(sizeS, k)
+        rim.Size = sz(sizeR, k)
+        screen.CFrame = cf
+        rim.CFrame = cf * CFrame.new(0, 0, 0.04)
+        rim.Color = white:Lerp(fc, math.clamp(a * 1.4, 0, 1))
+        if m.light then m.light.Brightness = 1.6 + (1 - a) * 4 end
+    end
+
+    m.tweening = true          -- segura o "segue o jogador" enquanto anima
+    place(0, 0)
+    XT.run(dur, function(a)
+        place(XT.ease(a, style, Enum.EasingDirection.Out), a)
+    end, function()
+        place(1, 1)
+        m.tweening = false
+        XT.map3dSpark(screen)
+    end)
+end
+
+-- SAÍDA do mundo (3D -> 2D): chama done() quando a tela 3D chegar na câmera
+XT.map3dOutro = function(done)
+    local m = XT.map3d
+    local screen, rim = m.screenPart, m.rimPart
+    if not (screen and screen.Parent and rim and rim.Parent and XT.map3dCamCF()) then
+        if done then done() end
+        return
+    end
+    local startCF = screen.CFrame
+    local white, fc = Color3.new(1, 1, 1), m.frameColor or C.accent
+    m.tweening = true
+    XT.trans.outro = true
+    XT.run(0.6, function(a)
+        local target = XT.map3dCamCF()
+        if not target then return end
+        local e = XT.ease(a, Enum.EasingStyle.Back, Enum.EasingDirection.In)
+        local cf = startCF:Lerp(target, e)
+        screen.CFrame = cf
+        rim.CFrame = cf * CFrame.new(0, 0, 0.04)
+        rim.Color = fc:Lerp(white, math.clamp(a * 1.2, 0, 1))
+        if m.light then m.light.Brightness = 1.6 + a * 4 end
+    end, function()
+        XT.trans.outro = false
+        if done then done() end
+    end)
+end
+
+-- v5.5: MINIMIZAR no modo 3D. A tela do mapa recua um pouco (antecipação), encolhe e VOA até o lugar da pílula
+-- na tela (o ponto 3D é calculado por raio da câmera, acompanha a câmera ao vivo), o neon vai a branco e
+-- só então a tela 3D é destruída e a pílula aparece com o pop de sempre. Chama done() ao chegar.
+XT.map3dMinOutro = function(done)
+    local m = XT.map3d
+    local screen, rim = m.screenPart, m.rimPart
+    if not (screen and screen.Parent and rim and rim.Parent and workspace.CurrentCamera and XT.miniTarget) then
+        if done then done() end
+        return
+    end
+    local startCF, sizeS, sizeR = screen.CFrame, screen.Size, rim.Size
+    m.minSizes = { s = sizeS, r = sizeR }
+    local white, fc = Color3.new(1, 1, 1), m.frameColor or C.accent
+    local DEPTH = 8   -- studs à frente da câmera onde a tela "pousa" sobre a pílula
+    local function sz(v, k)
+        return Vector3.new(math.max(v.X * k, 0.02), math.max(v.Y * k, 0.02), math.max(v.Z * k, 0.02))
+    end
+    -- CFrame e escala finais: tela minúscula centrada no pixel da pílula, virada para a câmera
+    local function target()
+        local c = workspace.CurrentCamera
+        if not c then return nil end
+        local vs = c.ViewportSize
+        if vs.X <= 0 or vs.Y <= 0 then return nil end
+        local center, psz = XT.miniTarget()
+        local ray = c:ViewportPointToRay(center.X, center.Y)
+        local pos = ray.Origin + ray.Direction * DEPTH
+        local tn = math.tan(math.rad(c.FieldOfView) / 2)
+        local worldH = 2 * DEPTH * tn
+        local worldW = worldH * vs.X / vs.Y
+        local k = math.max(psz.X / vs.X * worldW / 16, psz.Y / vs.Y * worldH / 9.5)   -- 16 x 9.5 = tamanho da tela 3D
+        return CFrame.lookAt(pos, c.CFrame.Position, c.CFrame.UpVector), math.clamp(k, 0.01, 1)
+    end
+
+    m.tweening = true            -- segura o "segue o jogador" enquanto anima
+    XT.trans.minimizing = true
+    XT.run(0.6, function(a)
+        local tcf, kEnd = target()
+        if not tcf then return end
+        local e = XT.ease(a, Enum.EasingStyle.Back, Enum.EasingDirection.In)       -- recua e dispara
+        local ek = XT.ease(a, Enum.EasingStyle.Quart, Enum.EasingDirection.InOut)  -- encolhe suave
+        local cf = startCF:Lerp(tcf, e)
+        local k = 1 + (kEnd - 1) * ek
+        screen.Size = sz(sizeS, k)
+        rim.Size = sz(sizeR, k)
+        screen.CFrame = cf
+        rim.CFrame = cf * CFrame.new(0, 0, 0.04)
+        rim.Color = fc:Lerp(white, math.clamp(a * 1.3, 0, 1))
+        if m.light then m.light.Brightness = 1.6 + a * 4 end
+    end, function()
+        XT.trans.minimizing = false
+        m.minSizes = nil
+        XT.flash(C.accent, 0.85, 0.3)
+        if done then done() end
+    end)
+end
+
+-- se o jogador reabrir o catálogo no meio da animação de minimizar: cancela e a tela volta inteira ao lugar
+XT.map3dCancelMin = function()
+    local m = XT.map3d
+    XT.trans.token += 1
+    XT.trans.minimizing = false
+    m.tweening = false
+    local screen, rim = m.screenPart, m.rimPart
+    if m.minSizes and screen and screen.Parent and rim and rim.Parent then
+        screen.Size, rim.Size = m.minSizes.s, m.minSizes.r
+        rim.Color = m.frameColor or C.accent
+        if m.light then m.light.Brightness = 1.6 end
+        local _, char = getHum()
+        local hrp = char and char:FindFirstChild("HumanoidRootPart")
+        if hrp then XT.map3dMoveTo(XT.map3dTargetCF(hrp), false) end
+    end
+    m.minSizes = nil
+end
+
+-- vai para o modo 3D (menu 2D da tela -> tela 3D no mapa)
+XT.go3D = function()
+    local m = XT.map3d
+    if m.model and m.model.Parent then
+        -- já está em 3D; se estava voltando para 2D e o jogador desistiu, a tela volta para o lugar
+        if XT.trans.outro then
+            XT.trans.token += 1
+            XT.trans.outro = false
+            m.tweening = false
+            local _, char = getHum()
+            local hrp = char and char:FindFirstChild("HumanoidRootPart")
+            if m.rimPart then m.rimPart.Color = m.frameColor or C.accent end
+            if m.light then m.light.Brightness = 1.6 end
+            if hrp then XT.map3dMoveTo(XT.map3dTargetCF(hrp), false) end
+        end
+        return
+    end
+    local fromScreen = (rootOpen and root.Visible and XT.map3dCamCF() ~= nil) and true or false
+    if fromScreen then XT.flash(C.accent, 0.15, 0.55) end
+    XT.map3dBuild(fromScreen)
+end
+
+-- vai para o modo 2D (tela 3D no mapa -> menu 2D na tela)
+XT.go2D = function()
+    local m = XT.map3d
+    if m.model and m.model.Parent and rootOpen and XT.map3dCamCF() then
+        if XT.trans.outro then return end
+        XT.map3dOutro(function()
+            XT.flash(C.accent, 0.1, 0.55)
+            XT.map3dDestroy()                 -- devolve o catálogo para a ScreenGui
+            root.Visible = true
+            rootOpen = true
+            if fab then fab.Visible = false end
+            rootScale.Scale = 1.12
+            tw(rootScale, 0.5, { Scale = 1 }, Enum.EasingStyle.Quint)
+            if refreshLivePreview then refreshLivePreview() end
+        end)
+        return
+    end
+    -- sem 3D aberto (ou menu fechado): troca direta, sem animação
+    local wasOpen = rootOpen
+    XT.map3dDestroy()
+    root.Visible = wasOpen
+    if fab then fab.Visible = not wasOpen end
+    if wasOpen and refreshLivePreview then refreshLivePreview() end
+end
+
+XT.applyDisplayMode = function()
+    if XT.cfg.mode == "map3d" then
+        XT.go3D()
+    else
+        XT.go2D()
+    end
+end
+
+modeScreenBtn.MouseButton1Click:Connect(function()
+    XT.cfg.mode = "screen"
+    XT.cfgSave()
+    refreshModeUI()
+    XT.cfgClose()   -- v5.4: fecha o painel p/ a animação de transição aparecer inteira
+    XT.applyDisplayMode()
+    notify("Modo: CATALAGO na tela.")
+end)
+modeMapBtn.MouseButton1Click:Connect(function()
+    XT.cfg.mode = "map3d"
+    XT.cfgSave()
+    refreshModeUI()
+    XT.cfgClose()   -- v5.4: fecha o painel p/ a animação de transição aparecer inteira
+    XT.applyDisplayMode()
+    notify("Modo: CATALAGO 3D no mapa (menu inteiro).")
+end)
+
+-- no respawn, remonta a loja 3D se o modo estiver ativo
+track(LP.CharacterAdded:Connect(function()
+    task.delay(2.8, function()
+        if XT.cfg.mode == "map3d" and gui.Parent then
+            XT.map3dBuild()
+        end
+    end)
+end))
+
 ---------------------------------------------------------------- toggle / unload
 local function unload()
     active = false
+    pcall(function()
+        if XT.map3dDetachUI then XT.map3dDetachUI() end
+        if XT.map3dDestroy then XT.map3dDestroy() end
+    end)
+    local folder = workspace:FindFirstChild("CATALAGO_MAP3D")
+    if folder then pcall(function() folder:Destroy() end) end
     for _, c in ipairs(conns) do pcall(function() c:Disconnect() end) end
     if charConn then charConn:Disconnect() end
     gui:Destroy()
@@ -6754,4 +7458,7 @@ task.spawn(function()
     if LP.Character then task.spawn(hookChar, LP.Character) end
     track(LP.CharacterAdded:Connect(function(c) task.spawn(hookChar, c) end))
     -- tutorial só corre depois que o usuário abrir o catálogo completo
+    task.delay(1.0, function()
+        if gui.Parent and XT.applyDisplayMode then XT.applyDisplayMode() end
+    end)
 end)

@@ -1,5 +1,5 @@
 --[[
-  CATALAGO v5.10 (preview "Meu avatar" NASCE na barra lateral, abaixo de PRESETS (continua movel e redimensionavel)) / v5.9 (TUDO no modo 3D no mapa: menu de bundle/pack, balao dos sliders, tutorial, configuracoes, quick menu de skins e launcher agora aparecem NA tela 3D; arrastos (janela do preview, sliders do EDIT, cor da pele, seletores) usam o ponto do canvas sob o mouse via raio da camera) / v5.6 (TUTORIAL atualizado: passo da engrenagem/modo 3D no mapa, minimizar animado, 'novidades' versao 3) / v5.5 (MINIMIZAR no modo 3D: a tela do mapa encolhe e VOA ate a pilula na tela) / v5.4 (transicao ANIMADA entre o modo 2D na tela e o modo 3D no mapa, nos dois sentidos) / v5.3 (engrenagem CONFIG: modo CATALAGO na tela OU 3D no mapa) / v4.1 (botao COMPRAR dentro do menu de bundle/pack + tutorial atualizado: passos novos e 'novidades' para quem ja viu o tutorial) / v4.0 (menu de bundle/pack REFEITO: cabecalho com miniatura, linhas com interruptor, grupos com marcar/limpar, estado equipado, carregando animado, rodape com status) / v3.11 (removida a opcao 'Cores do corpo' do menu de bundle/pack) / v3.10 (COMPRAR: toque na etiqueta de preco abre o prompt oficial) / v3.9 (PRECO nos cards) / v3.8b (TUTORIAL na primeira vez: ver ou pular, destaque em cada funcao, botao Proximo apos 2s, flag em writefile) / v3.7 (pilula VERTICAL em LEFT/RIGHT, horizontal em TOP/BOTTOM; removido o botao hide duplicado) / v3.6 (botao MINIMIZAR: janela vira uma pilula pequena, 4 posicoes fixas) / v3.5 (EDIT mostra o nome real do item) / v3.4 (EDIT: edicoes salvas no preset, passo fino, miniatura 3D + busca) / v3.3 (EDIT com sliders) / v3.2 (interruptor animacao do rosto) / v3.1 (so cabeca dinamica) / v3.0 (bundle fiel: tipo/proporcao + cores do outfit) / v2.8 - 3D Flat + animacoes + preview ao vivo + favoritos + filtros + bundle completa  (Luau, executor)
+  CATALAGO v5.14 (respawn: removidas as 2 rodadas extras de reaplicacao; uma unica aplicacao certeira apos o jogo estabilizar) / v5.13 (vigia dos itens nao age com o personagem morto) / v5.12 (respawn: espera o jogo estabilizar a aparencia antes de aplicar a skin; log [CAT respawn]) / v5.11 (VIGIA DOS ITENS: restaura a solda dos itens quando outro script os desloca; interruptor em Configuracoes) / v5.10d (animKind: leitor novo + fallback no antigo quando nao reconhece o formato; log [CAT anim] de aplicada/ignorada) / v5.10c (animKind nao destroi mais o clip lido) / v5.10b (animKind sem o aviso de KeyframeSequenceProvider deprecado; tela 3D passa a ficar atras do boneco) / v5.10 (preview "Meu avatar" NASCE na barra lateral, abaixo de PRESETS (continua movel e redimensionavel)) / v5.9 (TUDO no modo 3D no mapa: menu de bundle/pack, balao dos sliders, tutorial, configuracoes, quick menu de skins e launcher agora aparecem NA tela 3D; arrastos (janela do preview, sliders do EDIT, cor da pele, seletores) usam o ponto do canvas sob o mouse via raio da camera) / v5.6 (TUTORIAL atualizado: passo da engrenagem/modo 3D no mapa, minimizar animado, 'novidades' versao 3) / v5.5 (MINIMIZAR no modo 3D: a tela do mapa encolhe e VOA ate a pilula na tela) / v5.4 (transicao ANIMADA entre o modo 2D na tela e o modo 3D no mapa, nos dois sentidos) / v5.3 (engrenagem CONFIG: modo CATALAGO na tela OU 3D no mapa) / v4.1 (botao COMPRAR dentro do menu de bundle/pack + tutorial atualizado: passos novos e 'novidades' para quem ja viu o tutorial) / v4.0 (menu de bundle/pack REFEITO: cabecalho com miniatura, linhas com interruptor, grupos com marcar/limpar, estado equipado, carregando animado, rodape com status) / v3.11 (removida a opcao 'Cores do corpo' do menu de bundle/pack) / v3.10 (COMPRAR: toque na etiqueta de preco abre o prompt oficial) / v3.9 (PRECO nos cards) / v3.8b (TUTORIAL na primeira vez: ver ou pular, destaque em cada funcao, botao Proximo apos 2s, flag em writefile) / v3.7 (pilula VERTICAL em LEFT/RIGHT, horizontal em TOP/BOTTOM; removido o botao hide duplicado) / v3.6 (botao MINIMIZAR: janela vira uma pilula pequena, 4 posicoes fixas) / v3.5 (EDIT mostra o nome real do item) / v3.4 (EDIT: edicoes salvas no preset, passo fino, miniatura 3D + busca) / v3.3 (EDIT com sliders) / v3.2 (interruptor animacao do rosto) / v3.1 (so cabeca dinamica) / v3.0 (bundle fiel: tipo/proporcao + cores do outfit) / v2.8 - 3D Flat + animacoes + preview ao vivo + favoritos + filtros + bundle completa  (Luau, executor)
   Cliente apenas (visual local). Tecla RightControl esconde/mostra.
   Pasta de dados no workspace do executor: CATALAGO/presets/<nome>.json
   NAO testado em executor real: ver status na conversa.
@@ -162,6 +162,167 @@ do
     local okE, v = pcall(function() return Enum.AssetType.MoodAnimation.Value end)
     if okE and type(v) == "number" then XT.MOOD_TYPE = v end
 end
+---------------------------------------------------------------- v5.11: VIGIA DOS ITENS
+-- Outro script que mexa na solda (Part0/Part1/C0/C1) de um item do CATALAGO desloca o item: a solda guarda CFrames fixos.
+-- O vigia guarda a posicao "certa" de cada item (acessorio com atributo CAT_ITEM, so no seu personagem) e a restaura quando
+-- algo externo a muda. Tudo que o PROPRIO script escreve na solda (escala, aba EDIT, edicoes salvas, solda nova) chama
+-- XT.guardSnap logo depois da escrita, e isso vira a nova posicao certa. A checagem roda em task.defer (depois da thread que
+-- escreveu), entao o snapshot proprio sempre chega antes. Anti-briga: mais de 6 restauracoes em 1,5s num item = outro script
+-- reescreve em loop => vigia pausado 4s nesse item. NAO testado no jogo. Sem locals de topo (limite de 200): tudo em XT.
+XT.guard = { recs = {}, char = nil, cconn = nil }
+
+XT.guardOn = function()
+    return not (XT.cfg and XT.cfg.guard == false)
+end
+
+XT.cfEq = function(a, b)
+    local ca, cb = { a:GetComponents() }, { b:GetComponents() }
+    for i = 1, 12 do
+        if math.abs(ca[i] - cb[i]) > 1e-4 then return false end
+    end
+    return true
+end
+
+-- joint principal do Handle (mesma regra da aba EDIT e do scaleAccessories: primeiro JointInstance filho do Handle)
+XT.guardJoint = function(h)
+    for _, c in ipairs(h:GetChildren()) do
+        if c:IsA("JointInstance") then return c end
+    end
+    return nil
+end
+
+XT.guardDrop = function(acc)
+    local G = XT.guard
+    local r = G.recs[acc]
+    if not r then return end
+    G.recs[acc] = nil
+    for _, c in ipairs(r.conns) do pcall(function() c:Disconnect() end) end
+    for _, c in ipairs(r.jconns) do pcall(function() c:Disconnect() end) end
+end
+
+XT.guardClear = function()
+    local G = XT.guard
+    if G.cconn then pcall(function() G.cconn:Disconnect() end) G.cconn = nil end
+    for acc in pairs(table.clone(G.recs)) do XT.guardDrop(acc) end
+    G.char = nil
+end
+
+XT.guardSchedule = function(acc)
+    local r = XT.guard.recs[acc]
+    if not r or r.pending then return end
+    r.pending = true
+    task.defer(XT.guardCheck, acc)
+end
+
+XT.guardBindJoint = function(acc, r, w)
+    for _, c in ipairs(r.jconns) do pcall(function() c:Disconnect() end) end
+    r.jconns = {}
+    r.j = w
+    local function hit() XT.guardSchedule(acc) end
+    for _, prop in ipairs({ "C0", "C1", "Part0", "Part1" }) do
+        r.jconns[#r.jconns + 1] = w:GetPropertyChangedSignal(prop):Connect(hit)
+    end
+    r.jconns[#r.jconns + 1] = w.AncestryChanged:Connect(hit)
+end
+
+XT.guardBindAcc = function(acc, r)
+    local function hit(ch) if ch:IsA("JointInstance") then XT.guardSchedule(acc) end end
+    r.conns[#r.conns + 1] = r.h.ChildAdded:Connect(hit)
+    r.conns[#r.conns + 1] = r.h.ChildRemoved:Connect(hit)
+    r.conns[#r.conns + 1] = acc.AncestryChanged:Connect(function()
+        if acc.Parent ~= XT.guard.char then XT.guardDrop(acc) end
+    end)
+end
+
+-- "register or refresh": w = solda do Handle de um acessorio CAT_ITEM do seu personagem; grava os valores atuais como os certos
+XT.guardSnap = function(w)
+    if typeof(w) ~= "Instance" or not w:IsA("JointInstance") then return end
+    local h = w.Parent
+    local acc = h and h.Parent
+    if not (h and h:IsA("BasePart") and acc and acc:IsA("Accessory") and acc:GetAttribute("CAT_ITEM")) then return end
+    local G = XT.guard
+    if not G.char or acc.Parent ~= G.char then return end   -- preview e modelos fora do personagem ficam de fora
+    if not (w.Part0 and w.Part1) then return end            -- solda ainda sem alvo: nao e uma posicao valida
+    local r = G.recs[acc]
+    if not r then
+        r = { conns = {}, jconns = {}, hist = {}, mute = 0, pending = false, h = h }
+        G.recs[acc] = r
+        XT.guardBindAcc(acc, r)
+    end
+    r.name, r.class = w.Name, w.ClassName
+    r.p0, r.p1, r.c0, r.c1 = w.Part0, w.Part1, w.C0, w.C1
+    if r.j ~= w then XT.guardBindJoint(acc, r, w) end
+end
+
+XT.guardCheck = function(acc)
+    local G = XT.guard
+    local r = G.recs[acc]
+    if not r then return end
+    r.pending = false
+    local char, h = G.char, r.h
+    if not (XT.guardOn() and char and char.Parent and acc.Parent == char and h.Parent == acc) then return end
+    -- personagem morrendo/morto: o motor quebra as juntas de proposito (BreakJointsOnDeath/ragdoll); nao brigar com isso
+    local hum = char:FindFirstChildOfClass("Humanoid")
+    if not hum or hum.Health <= 0 or hum:GetState() == Enum.HumanoidStateType.Dead then r.hist = {} return end
+    local now = os.clock()
+    if now < r.mute then return end
+    local p0, p1 = r.p0, r.p1
+    -- alvo da solda sumiu ou saiu do personagem (peca trocada/respawn): nao inventa, deixa como esta
+    if not (p0.Parent and p1.Parent and p0:IsDescendantOf(char) and p1:IsDescendantOf(char)) then return end
+    local j = XT.guardJoint(h)
+    local bad = (j == nil) or j.Part0 ~= p0 or j.Part1 ~= p1 or not XT.cfEq(j.C0, r.c0) or not XT.cfEq(j.C1, r.c1)
+    if not bad then
+        if j ~= r.j then XT.guardBindJoint(acc, r, j) end
+        return
+    end
+    local hist = r.hist
+    hist[#hist + 1] = now
+    while #hist > 0 and now - hist[1] > 1.5 do table.remove(hist, 1) end
+    if #hist > 6 then
+        r.hist = {}
+        r.mute = now + 4
+        warn(("[CAT guard] %s: outro script reescreve a solda em loop; vigia pausado 4s neste item"):format(acc.Name))
+        task.delay(4.05, XT.guardSchedule, acc)
+        return
+    end
+    if j then
+        pcall(function() j.Part0, j.Part1, j.C0, j.C1 = p0, p1, r.c0, r.c1 end)
+    else
+        -- solda apagada por outro script: recria com os valores guardados
+        local ok, nj = pcall(Instance.new, r.class)
+        if not ok then return end
+        nj.Name = r.name
+        pcall(function() nj.Part0, nj.Part1, nj.C0, nj.C1 = p0, p1, r.c0, r.c1 end)
+        nj.Parent = h
+        j = nj
+    end
+    if j ~= r.j then XT.guardBindJoint(acc, r, j) end
+end
+
+-- registra os itens CAT_ITEM que ainda nao tem registro (item restaurado pelo motor, solda que nasceu depois, etc.). Idempotente
+XT.guardScan = function(char)
+    local G = XT.guard
+    if G.char ~= char then return end
+    for _, acc in ipairs(char:GetChildren()) do
+        if acc:IsA("Accessory") and acc:GetAttribute("CAT_ITEM") and not G.recs[acc] then
+            local h = acc:FindFirstChild("Handle")
+            local j = h and h:IsA("BasePart") and XT.guardJoint(h)
+            if j then XT.guardSnap(j) end
+        end
+    end
+end
+
+XT.guardAttach = function(char)
+    XT.guardClear()
+    local G = XT.guard
+    G.char = char
+    G.cconn = char.ChildAdded:Connect(function(ch)
+        if not ch:IsA("Accessory") then return end
+        for _, d in ipairs({ 0.3, 1.2, 3 }) do task.delay(d, XT.guardScan, char) end
+    end)
+    XT.guardScan(char)
+end
+
 XT.scaleOk = function(key, v)
     if type(v) ~= "number" or v ~= v then return false end
     if key == "BodyType" or key == "Proportion" then return v >= 0 and v <= 1 end
@@ -452,6 +613,7 @@ XT.scaleAccessories = function(model)
                     if handleIs0 then w.C0, w.C1 = hAtt.CFrame, bAtt.CFrame
                     else w.C0, w.C1 = bAtt.CFrame, hAtt.CFrame end
                 end
+                XT.guardSnap(w)   -- v5.11: a posicao escalada vira a posicao certa do vigia
                 acc:SetAttribute("CAT_ASC", true)
             end
         end
@@ -730,7 +892,7 @@ local function weldAccessory(model, cl)
     h.Anchored = false
     pcall(function() h.CanCollide = false h.CanTouch = false h.CanQuery = false h.Massless = true end)
     local existing = h:FindFirstChildWhichIsA("JointInstance")
-    if existing and existing.Part0 and existing.Part0:IsDescendantOf(model) then return end
+    if existing and existing.Part0 and existing.Part0:IsDescendantOf(model) then XT.guardSnap(existing) return end
     local att = h:FindFirstChildWhichIsA("Attachment")
     local target
     if att then
@@ -757,6 +919,7 @@ local function weldAccessory(model, cl)
         w.C1 = CFrame.new()
     end
     w.Parent = h
+    XT.guardSnap(w)
 end
 
 local function addAccessory(model, hum, list, assetId)
@@ -894,27 +1057,62 @@ XT.animKind = function(animId)
     if animId == "" then return "unknown" end
     local cached = XT.animKindCache[animId]
     if cached ~= nil then return cached end
-    local done, ks = false, nil
-    task.spawn(function()
-        local ok, r = pcall(function()
-            return game:GetService("KeyframeSequenceProvider"):GetKeyframeSequenceAsync(animId)
+
+    -- le o clip com o leitor novo (useOld = false) ou com o antigo (useOld = true); espera no maximo 4s
+    local function fetch(useOld)
+        local done, ok, res = false, false, nil
+        task.spawn(function()
+            ok, res = pcall(function()
+                if useOld then
+                    return game:GetService("KeyframeSequenceProvider"):GetKeyframeSequenceAsync(animId)
+                end
+                return game:GetService("AnimationClipProvider"):GetAnimationClipAsync(animId)
+            end)
+            done = true
         end)
-        if ok then ks = r end
-        done = true
-    end)
-    local t0 = os.clock()
-    while not done and os.clock() - t0 < 4 do task.wait() end
-    if not done then return "unknown" end   -- nao guarda: pode funcionar na proxima
-    local kind = "unknown"
-    if ks then
-        local r6, r15 = false, false
-        for _, d in ipairs(ks:GetDescendants()) do
-            if d:IsA("Pose") then
+        local t0 = os.clock()
+        while not done and os.clock() - t0 < 4 do task.wait() end
+        return done, ok, res
+    end
+
+    -- KeyframeSequence: so objetos Pose (como no v5.10). CurveAnimation: nome do osso em qualquer objeto da arvore
+    -- (estrutura NAO confirmada no jogo; se nada for reconhecido cai no leitor antigo, que ja foi validado)
+    local function classify(clip)
+        local onlyPose = clip:IsA("KeyframeSequence")
+        local r6, r15, seen = false, false, {}
+        for _, d in ipairs(clip:GetDescendants()) do
+            if not onlyPose or d:IsA("Pose") then
                 if XT.R15_POSE[d.Name] then r15 = true elseif XT.R6_POSE[d.Name] then r6 = true end
             end
+            if #seen < 8 then seen[#seen + 1] = d.ClassName .. ":" .. d.Name end
         end
-        pcall(function() ks:Destroy() end)
+        local kind = "unknown"
         if r15 and r6 then kind = "both" elseif r15 then kind = "R15" elseif r6 then kind = "R6" end
+        return kind, seen
+    end
+
+    local done, ok, clip = fetch(false)
+    if not done then return "unknown" end   -- nao guarda: pode funcionar na proxima
+    local kind = "unknown"
+    if ok and clip then
+        -- NAO destruir o clip do leitor novo: pode ser a instancia em cache do motor (hipotese, nao confirmada)
+        local okc, k, seen = pcall(classify, clip)
+        if okc then kind = k end
+        if kind == "unknown" then
+            warn(("[CAT rig] %s: formato %s sem osso reconhecido (%s); usando o leitor antigo"):format(
+                animId, tostring(typeof(clip) == "Instance" and clip.ClassName or typeof(clip)), table.concat(okc and seen or {}, ", ")))
+        end
+    end
+    -- leitor novo deu erro ou nao reconheceu o formato: leitor antigo (converte CurveAnimation em KeyframeSequence; emite o aviso de API deprecada)
+    -- asset invalido (resultado nil sem erro) nao repete a tentativa
+    if kind == "unknown" and (not ok or clip ~= nil) then
+        local done2, ok2, old = fetch(true)
+        if not done2 then return "unknown" end
+        if ok2 and old then
+            local okc, k = pcall(classify, old)
+            if okc then kind = k end
+            pcall(function() old:Destroy() end)   -- o leitor antigo devolve copia: pode destruir
+        end
     end
     XT.animKindCache[animId] = kind
     return kind
@@ -1045,6 +1243,10 @@ local function applyAnims(model, st)
                     local rid = resolveAnimId(id, i)
                     local why = hum0 and XT.animProblem(rid, id, rig)
                     if why then XT.animBad[prop] = why else useId = rid end
+                    if i == 1 then
+                        print(("[CAT anim] %s: %s"):format(ANIM_LABEL[prop] or prop,
+                            why and ("IGNORADA (" .. why .. ")") or ("aplicada (rig " .. rig .. ")")))
+                    end
                 end
                 if useId then n.AnimationId = useId
                 elseif orig.anim[prop .. i] then n.AnimationId = orig.anim[prop .. i] end   -- sem animacao da skin OU incompativel: mantem a original
@@ -1324,7 +1526,7 @@ XT.applyAccEdits = function(char)
                 local c0, sz = XT.cfUnpack(rec.c0), XT.vecUnpack(rec.sz)
                 if c0 then
                     for _, w in ipairs(h:GetChildren()) do
-                        if w:IsA("JointInstance") then pcall(function() w.C0 = c0 end) break end
+                        if w:IsA("JointInstance") then pcall(function() w.C0 = c0 end) XT.guardSnap(w) break end
                     end
                 end
                 if sz then pcall(function() h.Size = sz end) end
@@ -1435,8 +1637,21 @@ local function unequipAll()
 end
 
 -- reaplica quando o personagem renasce; restaura itens removidos pelo jogo a partir do cache
+-- v5.12: respawn => o jogo costuma recolocar a aparencia padrao depois do spawn; sem esperar, a skin aparece, some, aparece...
+-- Espera ate nao entrar/sair nenhum descendente do personagem por SETTLE_QUIET segundos (maximo SETTLE_MAX). Ajuste aqui se precisar.
+XT.SETTLE_QUIET, XT.SETTLE_MAX = 1.0, 4
+XT.waitAppearanceSettled = function(char, quiet, maxWait)
+    local last = os.clock()
+    local c1 = char.DescendantAdded:Connect(function() last = os.clock() end)
+    local c2 = char.DescendantRemoving:Connect(function() last = os.clock() end)
+    local t0 = os.clock()
+    while char.Parent and os.clock() - t0 < maxWait and os.clock() - last < quiet do task.wait(0.1) end
+    c1:Disconnect()
+    c2:Disconnect()
+end
+
 local charConn
-local function hookChar(char)
+local function hookChar(char, fresh)
     if charConn then charConn:Disconnect() charConn = nil end
     orig = nil
     local hum = char:WaitForChild("Humanoid", 10)
@@ -1454,20 +1669,22 @@ local function hookChar(char)
         task.wait(0.1)
     end
     if not char.Parent then return end
+    if fresh and active then
+        local ts = os.clock()
+        XT.waitAppearanceSettled(char, XT.SETTLE_QUIET, XT.SETTLE_MAX)
+        print(("[CAT respawn] aparência estabilizou em %.1fs"):format(os.clock() - ts))
+        if not char.Parent or LP.Character ~= char then return end
+    end
     takeOriginal(char)
+    pcall(XT.guardAttach, char)   -- v5.11: vigia dos itens neste personagem
     if refreshLivePreview then refreshLivePreview() end
     if active then
-        -- reaplica a skin ao renascer; repete 2x para vencer o jogo recolocando a aparência padrao depois
+        -- reaplica a skin ao renascer (rodada unica e certeira, apos o jogo estabilizar)
         task.spawn(function()
             applying = false
+            lastAnimSig = ""
+            XT.lastApplied = nil   -- forcado: garante aplicacao mesmo que o jogo tenha recolocado a aparencia padrao
             applyState()
-            for _, d in ipairs({ 1.5, 3 }) do
-                task.wait(d)
-                if not active or LP.Character ~= char or not char.Parent then return end
-                lastAnimSig = ""
-                XT.lastApplied = nil   -- re-aplicacao forcada: o jogo pode ter recolocado a aparencia
-                applyState()
-            end
         end)
     end
     charConn = char.ChildRemoved:Connect(function(ch)
@@ -4758,6 +4975,7 @@ XT.buildEdit = function()
 
             -- grava a edicao atual em state.accEdit (vai para presets, export e reaplicacao)
             local function record()
+                if weld then XT.guardSnap(weld) end   -- v5.11: edicao propria = nova posicao certa do vigia
                 local _, ch = getHum()
                 if not (ch and acc.Parent == ch) then return end
                 local k = XT.accKey(ch, acc)
@@ -4860,7 +5078,7 @@ XT.buildEdit = function()
                 local rb = button("⟳  Redefinir tudo", panel, UDim2.new(1,-16,0,30), nil, C.bad)
                 rb.LayoutOrder = 4
                 rb.MouseButton1Click:Connect(function()
-                    if weld then weld.C0 = origCF end
+                    if weld then weld.C0 = origCF XT.guardSnap(weld) end
                     handle.Size = origSz
                     local _, ch = getHum()
                     local k = ch and XT.accKey(ch, acc)
@@ -6439,7 +6657,7 @@ end
 --   "map3d"  = CATALAGO INTEIRO em 3D no mapa (a UI completa fica numa estrutura 3D no mundo)
 -- Estado e funções em XT (limite de 200 locals).
 XT.cfgFile = ROOT .. "/config.json"
-XT.cfg = { mode = "screen" }   -- screen | map3d
+XT.cfg = { mode = "screen", guard = true }   -- mode: screen | map3d; guard: vigia dos itens (ligado por padrao)
 
 XT.cfgLoad = function()
     if not FS_OK or type(readfile) ~= "function" then return end
@@ -6448,6 +6666,7 @@ XT.cfgLoad = function()
     local ok2, data = pcall(function() return HttpService:JSONDecode(raw) end)
     if ok2 and type(data) == "table" then
         if data.mode == "map3d" or data.mode == "screen" then XT.cfg.mode = data.mode end
+        if type(data.guard) == "boolean" then XT.cfg.guard = data.guard end
     end
 end
 
@@ -6514,6 +6733,25 @@ mk("TextLabel", {
     TextXAlignment = Enum.TextXAlignment.Left, LayoutOrder = 4, ZIndex = 3,
 }, cfgCard)
 
+-- v5.11: interruptor do vigia dos itens (funcao propria: nao gasta local de topo)
+XT.buildGuardRow = function()
+    local row = mk("Frame", { Size = UDim2.new(1, 0, 0, 44), BackgroundTransparency = 1, LayoutOrder = 5, ZIndex = 3 }, cfgCard)
+    mk("TextLabel", {
+        Text = "Vigia dos itens\nrecoloca itens deslocados por outros scripts",
+        Size = UDim2.new(1, -64, 1, 0), BackgroundTransparency = 1, TextColor3 = C.text,
+        Font = Enum.Font.GothamBold, TextSize = 12, TextWrapped = true,
+        TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 3,
+    }, row)
+    XT.guardToggle = makeToggle(row, UDim2.new(1, -52, 0.5, -14), function(on)
+        XT.cfg.guard = on
+        XT.cfgSave()
+        if on then for acc in pairs(XT.guard.recs) do XT.guardSchedule(acc) end end
+        notify(on and "Vigia dos itens: LIGADO." or "Vigia dos itens: DESLIGADO.")
+    end)
+    XT.guardToggle.setState(XT.guardOn(), false)
+end
+XT.buildGuardRow()
+
 local cfgCloseBtn = button("Fechar", cfgCard, UDim2.new(1, 0, 0, 36), nil, C.accent)
 cfgCloseBtn.LayoutOrder = 10
 cfgCloseBtn.ZIndex = 4
@@ -6526,6 +6764,7 @@ end
 
 XT.cfgOpen = function()
     refreshModeUI()
+    if XT.guardToggle then XT.guardToggle.setState(XT.guardOn(), false) end
     cfgLayer.Visible = true
 end
 XT.cfgClose = function()
@@ -6718,7 +6957,7 @@ XT.map3dBuild = function(fromScreen, overlayOnly)
     sg.ZIndexBehavior = Enum.ZIndexBehavior.Sibling   -- v5.9: mesma ordem de camadas da ScreenGui (overlays acima do root)
     sg.CanvasSize = Vector2.new(16 * 70, 9.5 * 70)
     sg.LightInfluence = 0
-    sg.AlwaysOnTop = true
+    sg.AlwaysOnTop = false   -- v5.10b: com true a UI era desenhada por cima do boneco quando ele passava na frente da tela
     sg.ClipsDescendants = true
     sg.ZOffset = 0.1
     sg.MaxDistance = 90
@@ -7068,6 +7307,7 @@ end))
 ---------------------------------------------------------------- toggle / unload
 local function unload()
     active = false
+    pcall(XT.guardClear)
     pcall(function()
         if XT.map3dDetachUI then XT.map3dDetachUI() end
         if XT.map3dDestroy then XT.map3dDestroy() end
@@ -7581,7 +7821,7 @@ task.spawn(function()
         if not hum then task.wait(0.2) end
     until hum
     if LP.Character then task.spawn(hookChar, LP.Character) end
-    track(LP.CharacterAdded:Connect(function(c) task.spawn(hookChar, c) end))
+    track(LP.CharacterAdded:Connect(function(c) task.spawn(hookChar, c, true) end))
     -- tutorial só corre depois que o usuário abrir o catálogo completo
     task.delay(1.0, function()
         if gui.Parent and XT.applyDisplayMode then XT.applyDisplayMode() end

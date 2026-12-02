@@ -1525,6 +1525,7 @@ icon("menu", fab, 24, C.text)
 fab.ZIndex = 200
 fab.Visible = false
 mk("UIStroke", { Color = C.shadow, Thickness = 1.5, ApplyStrokeMode = Enum.ApplyStrokeMode.Border, Transparency = 0.3 }, fab)
+local rootFirstOpen = true
 local function showRoot()
     rootToken += 1
     rootOpen = true
@@ -1534,6 +1535,19 @@ local function showRoot()
     if refreshLivePreview then refreshLivePreview() end
     rootScale.Scale = 0.9
     tw(rootScale, 0.45, { Scale = 1 }, Enum.EasingStyle.Back)
+    -- v5.1: na primeira vez que abre o catálogo completo, seleciona a aba inicial e corre tutorial
+    if rootFirstOpen then
+        rootFirstOpen = false
+        task.spawn(function()
+            selectTab(TABS[1])
+            task.wait(1.2)
+            if gui.Parent then
+                local st = XT.tutState()
+                if st == nil then XT.runTutorial()
+                elseif st ~= XT.tutVer then XT.runTutorial("new") end
+            end
+        end)
+    end
 end
 local function hideRoot()
     rootToken += 1
@@ -5987,23 +6001,435 @@ track(UIS.InputBegan:Connect(function(input, gp)
     end
 end))
 
+---------------------------------------------------------------- MENU LAUNCHER (v5.1)
+-- Aparece ANTES de tudo. Duas opções: "CATÁLOGO FULL" abre o menu normal; "SKINS SALVAS" abre o quick-menu.
+-- /CTopen abre o quick-menu de skins salvas enquanto o catálogo está escondido.
+-- Ao selecionar uma skin no quick-menu o menu fecha; ao usar outra skin fecha também.
+-- No respawn a skin continua sendo reaplicada normalmente (active=true).
+
+local launcherOpen = false
+local quickMenuOpen = false
+
+-- ===== QUICK MENU DE SKINS SALVAS =====
+local quickGui = mk("Frame", {
+    Name = "CT_QuickMenu",
+    Size = UDim2.fromOffset(320, 420),
+    AnchorPoint = Vector2.new(0.5, 0.5),
+    Position = UDim2.fromScale(0.5, 0.5),
+    BackgroundColor3 = C.bg,
+    BorderSizePixel = 0,
+    Visible = false,
+    ZIndex = 500,
+}, gui)
+corner(quickGui, 14)
+mk("UIStroke", { Color = C.accent, Thickness = 2, ApplyStrokeMode = Enum.ApplyStrokeMode.Border, Transparency = 0.2 }, quickGui)
+lip(quickGui, 6)
+
+-- sombra
+local qShadow = mk("Frame", {
+    Size = UDim2.new(1, 12, 1, 12),
+    AnchorPoint = Vector2.new(0.5, 0.5),
+    Position = UDim2.fromScale(0.5, 0.5),
+    BackgroundColor3 = C.shadow,
+    BorderSizePixel = 0,
+    ZIndex = 499,
+}, gui)
+corner(qShadow, 16)
+mk("UIGradient", {
+    Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.3), NumberSequenceKeypoint.new(1, 1) }),
+    Rotation = 90,
+}, qShadow)
+
+local qScale = mk("UIScale", { Scale = 0.9 }, quickGui)
+
+-- cabeçalho
+local qHead = mk("Frame", {
+    Size = UDim2.new(1, 0, 0, 52),
+    BackgroundTransparency = 1,
+    ZIndex = 501,
+}, quickGui)
+mk("TextLabel", {
+    Text = "⚡  SKINS SALVAS", Size = UDim2.new(1, -50, 0, 28),
+    Position = UDim2.fromOffset(16, 12),
+    BackgroundTransparency = 1, TextColor3 = C.accent,
+    Font = Enum.Font.GothamBlack, TextSize = 18,
+    TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 502,
+}, qHead)
+mk("TextLabel", {
+    Text = "Escolha uma skin para equipar", Size = UDim2.new(1, -50, 0, 16),
+    Position = UDim2.fromOffset(16, 36),
+    BackgroundTransparency = 1, TextColor3 = C.dim,
+    Font = Enum.Font.Gotham, TextSize = 11,
+    TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 502,
+}, qHead)
+local qCloseBtn = button("✕", quickGui, UDim2.fromOffset(32, 32), UDim2.new(1, -40, 0, 10), C.btn)
+qCloseBtn.TextSize = 14
+qCloseBtn.ZIndex = 503
+
+-- separador
+mk("Frame", {
+    Size = UDim2.new(1, -32, 0, 1),
+    Position = UDim2.fromOffset(16, 52),
+    BackgroundColor3 = C.rim, BorderSizePixel = 0, ZIndex = 501,
+}, quickGui)
+
+-- lista de skins
+local qList = mk("ScrollingFrame", {
+    Size = UDim2.new(1, -16, 1, -112),
+    Position = UDim2.fromOffset(8, 58),
+    BackgroundTransparency = 1, BorderSizePixel = 0,
+    ScrollBarThickness = 4,
+    CanvasSize = UDim2.new(),
+    AutomaticCanvasSize = Enum.AutomaticSize.Y,
+    ZIndex = 501,
+}, quickGui)
+mk("UIListLayout", { Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder }, qList)
+mk("UIPadding", { PaddingTop = UDim.new(0, 6), PaddingLeft = UDim.new(0, 4), PaddingRight = UDim.new(0, 4), PaddingBottom = UDim.new(0, 6) }, qList)
+
+-- rodapé: botão abrir catálogo completo
+mk("Frame", {
+    Size = UDim2.new(1, -32, 0, 1),
+    Position = UDim2.new(0, 16, 1, -50),
+    BackgroundColor3 = C.rim, BorderSizePixel = 0, ZIndex = 501,
+}, quickGui)
+local qOpenFullBtn = button("🗂  Abrir Catálogo Completo", quickGui,
+    UDim2.new(1, -32, 0, 36), UDim2.new(0, 16, 1, -46), C.accent)
+qOpenFullBtn.TextSize = 13
+qOpenFullBtn.ZIndex = 503
+
+local function openQuickMenu()
+    quickMenuOpen = true
+    qShadow.Visible = true
+    quickGui.Visible = true
+    qScale.Scale = 0.88
+    tw(qScale, 0.3, { Scale = 1 }, Enum.EasingStyle.Back)
+end
+
+local function closeQuickMenu()
+    quickMenuOpen = false
+    local t = tw(qScale, 0.2, { Scale = 0.88 }, Enum.EasingStyle.Quint, Enum.EasingDirection.In)
+    t.Completed:Connect(function()
+        quickGui.Visible = false
+        qShadow.Visible = false
+    end)
+end
+
+local function buildQuickList()
+    for _, c in ipairs(qList:GetChildren()) do if c:IsA("GuiObject") then c:Destroy() end end
+    if not FS_OK then
+        mk("TextLabel", {
+            Text = "Executor sem funções de arquivo.\nUse o Catálogo Completo.", Size = UDim2.new(1, 0, 0, 60),
+            BackgroundTransparency = 1, TextColor3 = C.bad, Font = Enum.Font.GothamMedium,
+            TextSize = 13, TextWrapped = true, ZIndex = 502,
+        }, qList)
+        return
+    end
+    local ok, files = pcall(function() return listfiles(PRESETS) end)
+    if not ok or #files == 0 then
+        mk("TextLabel", {
+            Text = "Nenhuma skin salva encontrada.\nSalve skins na aba PRESETS do catálogo.", Size = UDim2.new(1, 0, 0, 60),
+            BackgroundTransparency = 1, TextColor3 = C.dim, Font = Enum.Font.Gotham,
+            TextSize = 13, TextWrapped = true, ZIndex = 502,
+        }, qList)
+        return
+    end
+    local names = {}
+    for _, f in ipairs(files) do
+        local n = tostring(f):match("([^/\\]+)%.json$")
+        if n then names[#names + 1] = n end
+    end
+    table.sort(names)
+    for idx, skinName in ipairs(names) do
+        local isEq = equippedPreset == skinName
+        local row = mk("Frame", {
+            Size = UDim2.new(1, 0, 0, 52),
+            BackgroundColor3 = isEq and Color3.fromRGB(28, 28, 50) or C.card,
+            BorderSizePixel = 0, LayoutOrder = idx, ZIndex = 502,
+        }, qList)
+        corner(row, 10)
+        mk("UIStroke", { Color = isEq and C.accent or C.rim, Thickness = isEq and 2 or 1,
+            ApplyStrokeMode = Enum.ApplyStrokeMode.Border, Transparency = isEq and 0.1 or 0.5 }, row)
+
+        -- ícone de skin
+        local icoBox = mk("Frame", {
+            Size = UDim2.fromOffset(36, 36), Position = UDim2.fromOffset(8, 8),
+            BackgroundColor3 = isEq and C.accent or C.btn, BorderSizePixel = 0, ZIndex = 503,
+        }, row)
+        corner(icoBox, 8)
+        mk("TextLabel", {
+            Text = isEq and "✓" or "👗", Size = UDim2.fromScale(1, 1),
+            BackgroundTransparency = 1, TextColor3 = C.text,
+            Font = Enum.Font.GothamBold, TextSize = isEq and 18 or 16,
+            TextXAlignment = Enum.TextXAlignment.Center, ZIndex = 504,
+        }, icoBox)
+
+        -- nome da skin
+        mk("TextLabel", {
+            Text = skinName, Size = UDim2.new(1, -120, 0, 22),
+            Position = UDim2.fromOffset(52, 8),
+            BackgroundTransparency = 1, TextColor3 = isEq and C.accent or C.text,
+            Font = isEq and Enum.Font.GothamBold or Enum.Font.GothamMedium, TextSize = 14,
+            TextXAlignment = Enum.TextXAlignment.Left,
+            TextTruncate = Enum.TextTruncate.AtEnd, ZIndex = 503,
+        }, row)
+        mk("TextLabel", {
+            Text = isEq and "● equipada" or "toque para usar",
+            Size = UDim2.new(1, -120, 0, 16),
+            Position = UDim2.fromOffset(52, 29),
+            BackgroundTransparency = 1, TextColor3 = isEq and C.good or C.dim,
+            Font = Enum.Font.Gotham, TextSize = 11,
+            TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 503,
+        }, row)
+
+        -- botão usar
+        local useRow = button(isEq and "Desequipar" or "Usar", row,
+            UDim2.fromOffset(isEq and 90 or 70, 32), UDim2.new(1, -(isEq and 100 or 80), 0, 10),
+            isEq and C.btn or C.accent)
+        useRow.TextSize = 12
+        useRow.ZIndex = 504
+        useRow.MouseButton1Click:Connect(function()
+            if isEq then
+                unequipAll()
+            else
+                local st = readPreset(skinName)
+                if not st then return end
+                state = deepcopy(st)
+                active = true
+                equippedPreset = skinName
+                scheduleApply()
+            end
+            buildQuickList()   -- atualiza visual mas não fecha
+            closeQuickMenu()   -- fecha ao escolher
+        end)
+
+        -- área clicável em todo o card
+        local hitArea = mk("TextButton", {
+            Text = "", Size = UDim2.new(1, -110, 1, 0), Position = UDim2.new(0, 0, 0, 0),
+            BackgroundTransparency = 1, ZIndex = 505,
+        }, row)
+        hitArea.MouseButton1Click:Connect(function()
+            if isEq then return end
+            local st = readPreset(skinName)
+            if not st then return end
+            state = deepcopy(st)
+            active = true
+            equippedPreset = skinName
+            scheduleApply()
+            closeQuickMenu()
+        end)
+    end
+end
+
+qCloseBtn.MouseButton1Click:Connect(closeQuickMenu)
+qOpenFullBtn.MouseButton1Click:Connect(function()
+    closeQuickMenu()
+    task.delay(0.2, showRoot)
+end)
+
+-- /CTopen abre o quick menu de skins salvas
+track(Players.LocalPlayer.Chatted:Connect(function(msg)
+    if msg:lower() == "/ctopen" then
+        buildQuickList()
+        openQuickMenu()
+    end
+end))
+
+-- também ouvir via UIS (chat bloqueado em alguns executors): digitar /CTopen no chat
+-- já cobre o CharacterAdded para re-equip (hookChar já faz isso)
+
+-- ===== TELA LAUNCHER =====
+local launcher = mk("Frame", {
+    Name = "CT_Launcher",
+    Size = UDim2.fromScale(1, 1),
+    BackgroundColor3 = Color3.fromRGB(8, 8, 16),
+    BorderSizePixel = 0,
+    Visible = true,
+    ZIndex = 1000,
+}, gui)
+
+-- Fundo com partículas/grid decorativo
+do
+    local grid = mk("Frame", {
+        Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, ZIndex = 1000,
+    }, launcher)
+    for i = 1, 8 do
+        mk("Frame", {
+            Size = UDim2.new(0, 1, 1, 0),
+            Position = UDim2.fromScale(i / 9, 0),
+            BackgroundColor3 = Color3.fromRGB(40, 40, 70),
+            BorderSizePixel = 0, ZIndex = 1000,
+        }, grid)
+    end
+    for i = 1, 6 do
+        mk("Frame", {
+            Size = UDim2.new(1, 0, 0, 1),
+            Position = UDim2.fromScale(0, i / 7),
+            BackgroundColor3 = Color3.fromRGB(40, 40, 70),
+            BorderSizePixel = 0, ZIndex = 1000,
+        }, grid)
+    end
+    -- Overlay escuro sobre a grade
+    local ov = mk("Frame", {
+        Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.fromRGB(8, 8, 16),
+        BackgroundTransparency = 0.35, BorderSizePixel = 0, ZIndex = 1001,
+    }, launcher)
+end
+
+-- Painel central
+local lPanel = mk("Frame", {
+    Size = UDim2.fromOffset(440, 380),
+    AnchorPoint = Vector2.new(0.5, 0.5),
+    Position = UDim2.fromScale(0.5, 0.5),
+    BackgroundColor3 = Color3.fromRGB(14, 14, 24),
+    BorderSizePixel = 0,
+    ZIndex = 1002,
+}, launcher)
+corner(lPanel, 20)
+mk("UIStroke", { Color = C.accent, Thickness = 2.5, ApplyStrokeMode = Enum.ApplyStrokeMode.Border, Transparency = 0.15 }, lPanel)
+lip(lPanel, 8)
+
+local lScale = mk("UIScale", { Scale = 0.85 }, lPanel)
+tw(lScale, 0.5, { Scale = 1 }, Enum.EasingStyle.Back, Enum.EasingDirection.Out, 0.1)
+
+-- Logo / título
+mk("TextLabel", {
+    Text = "CATÁLOGO", Size = UDim2.new(1, 0, 0, 52),
+    Position = UDim2.fromOffset(0, 28),
+    BackgroundTransparency = 1, TextColor3 = C.accent,
+    Font = Enum.Font.GothamBlack, TextSize = 42,
+    TextXAlignment = Enum.TextXAlignment.Center, ZIndex = 1003,
+}, lPanel)
+mk("TextLabel", {
+    Text = "AVATAR EDITOR  ·  v5.1", Size = UDim2.new(1, 0, 0, 20),
+    Position = UDim2.fromOffset(0, 78),
+    BackgroundTransparency = 1, TextColor3 = C.dim,
+    Font = Enum.Font.GothamBold, TextSize = 12,
+    TextXAlignment = Enum.TextXAlignment.Center, ZIndex = 1003,
+}, lPanel)
+
+-- Linha divisória
+mk("Frame", {
+    Size = UDim2.new(0.7, 0, 0, 1),
+    AnchorPoint = Vector2.new(0.5, 0),
+    Position = UDim2.new(0.5, 0, 0, 108),
+    BackgroundColor3 = C.rim, BorderSizePixel = 0, ZIndex = 1003,
+}, lPanel)
+
+-- Subtítulo
+mk("TextLabel", {
+    Text = "Escolha como deseja abrir:", Size = UDim2.new(1, -48, 0, 20),
+    Position = UDim2.fromOffset(24, 122),
+    BackgroundTransparency = 1, TextColor3 = C.dim,
+    Font = Enum.Font.Gotham, TextSize = 13,
+    TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 1003,
+}, lPanel)
+
+-- ===== Botão 1: CATÁLOGO FULL =====
+local btnFull = mk("TextButton", {
+    Text = "", Size = UDim2.new(1, -48, 0, 88),
+    Position = UDim2.fromOffset(24, 148),
+    BackgroundColor3 = C.accent, BorderSizePixel = 0,
+    AutoButtonColor = false, ZIndex = 1003,
+}, lPanel)
+corner(btnFull, 14)
+lip(btnFull, 6)
+mk("UIStroke", { Color = Color3.fromRGB(140, 120, 255), Thickness = 1.5,
+    ApplyStrokeMode = Enum.ApplyStrokeMode.Border, Transparency = 0.3 }, btnFull)
+
+local bfSc = mk("UIScale", { Scale = 1, Name = "Press" }, btnFull)
+btnFull.MouseEnter:Connect(function() tw(bfSc, 0.13, { Scale = 1.025 }) end)
+btnFull.MouseLeave:Connect(function() tw(bfSc, 0.13, { Scale = 1 }) end)
+btnFull.MouseButton1Down:Connect(function() tw(bfSc, 0.07, { Scale = 0.97 }) end)
+btnFull.MouseButton1Up:Connect(function() tw(bfSc, 0.22, { Scale = 1.03 }, Enum.EasingStyle.Back) end)
+
+mk("TextLabel", {
+    Text = "🗂  CATÁLOGO FULL", Size = UDim2.new(1, -20, 0, 28),
+    Position = UDim2.fromOffset(10, 12),
+    BackgroundTransparency = 1, TextColor3 = Color3.new(1, 1, 1),
+    Font = Enum.Font.GothamBlack, TextSize = 20,
+    TextXAlignment = Enum.TextXAlignment.Center, ZIndex = 1004,
+}, btnFull)
+mk("TextLabel", {
+    Text = "Acesse todas as abas: acessórios, roupas,\nbody, emotes, favoritos e presets.", Size = UDim2.new(1, -20, 0, 36),
+    Position = UDim2.fromOffset(10, 44),
+    BackgroundTransparency = 1, TextColor3 = Color3.fromRGB(210, 205, 255),
+    Font = Enum.Font.Gotham, TextSize = 12, TextWrapped = true,
+    TextXAlignment = Enum.TextXAlignment.Center, ZIndex = 1004,
+}, btnFull)
+
+-- ===== Botão 2: SKINS SALVAS =====
+local btnSkins = mk("TextButton", {
+    Text = "", Size = UDim2.new(1, -48, 0, 88),
+    Position = UDim2.fromOffset(24, 248),
+    BackgroundColor3 = Color3.fromRGB(28, 28, 52), BorderSizePixel = 0,
+    AutoButtonColor = false, ZIndex = 1003,
+}, lPanel)
+corner(btnSkins, 14)
+lip(btnSkins, 6)
+mk("UIStroke", { Color = C.good, Thickness = 1.8,
+    ApplyStrokeMode = Enum.ApplyStrokeMode.Border, Transparency = 0.25 }, btnSkins)
+
+local bsSc = mk("UIScale", { Scale = 1, Name = "Press" }, btnSkins)
+btnSkins.MouseEnter:Connect(function() tw(bsSc, 0.13, { Scale = 1.025 }) end)
+btnSkins.MouseLeave:Connect(function() tw(bsSc, 0.13, { Scale = 1 }) end)
+btnSkins.MouseButton1Down:Connect(function() tw(bsSc, 0.07, { Scale = 0.97 }) end)
+btnSkins.MouseButton1Up:Connect(function() tw(bsSc, 0.22, { Scale = 1.03 }, Enum.EasingStyle.Back) end)
+
+mk("TextLabel", {
+    Text = "⚡  SKINS SALVAS", Size = UDim2.new(1, -20, 0, 28),
+    Position = UDim2.fromOffset(10, 12),
+    BackgroundTransparency = 1, TextColor3 = C.good,
+    Font = Enum.Font.GothamBlack, TextSize = 20,
+    TextXAlignment = Enum.TextXAlignment.Center, ZIndex = 1004,
+}, btnSkins)
+mk("TextLabel", {
+    Text = "Acesse rapidamente suas skins salvas\ne equipe com um toque. Fecha sozinho!", Size = UDim2.new(1, -20, 0, 36),
+    Position = UDim2.fromOffset(10, 44),
+    BackgroundTransparency = 1, TextColor3 = Color3.fromRGB(160, 220, 180),
+    Font = Enum.Font.Gotham, TextSize = 12, TextWrapped = true,
+    TextXAlignment = Enum.TextXAlignment.Center, ZIndex = 1004,
+}, btnSkins)
+
+-- Dica inferior
+mk("TextLabel", {
+    Text = "💡  Dica: use /CTopen a qualquer momento para abrir as Skins Salvas",
+    Size = UDim2.new(1, -48, 0, 28),
+    Position = UDim2.new(0, 24, 1, -38),
+    BackgroundTransparency = 1, TextColor3 = C.dim,
+    Font = Enum.Font.Gotham, TextSize = 11, TextWrapped = true,
+    TextXAlignment = Enum.TextXAlignment.Center, ZIndex = 1003,
+}, lPanel)
+
+local function closeLauncher()
+    launcherOpen = false
+    local t = tw(lScale, 0.22, { Scale = 0.9 }, Enum.EasingStyle.Quint, Enum.EasingDirection.In)
+    t.Completed:Connect(function() launcher:Destroy() end)
+end
+
+btnFull.MouseButton1Click:Connect(function()
+    closeLauncher()
+    task.delay(0.18, showRoot)
+end)
+
+btnSkins.MouseButton1Click:Connect(function()
+    closeLauncher()
+    task.delay(0.18, function()
+        buildQuickList()
+        openQuickMenu()
+    end)
+end)
+
 ---------------------------------------------------------------- init
 -- input boxes: sem lip (são campos de texto, não botões)
-showRoot()
+-- NÃO chama showRoot() aqui: o launcher cuida disso
+launcherOpen = true
 task.spawn(function()
     local hum
     repeat
         hum = getHum()
         if not hum then task.wait(0.2) end
     until hum
-    selectTab(TABS[1])
     if LP.Character then task.spawn(hookChar, LP.Character) end
     track(LP.CharacterAdded:Connect(function(c) task.spawn(hookChar, c) end))
-    -- v3.8: tutorial so na primeira vez (flag em CATALAGO/tutorial_done.txt)
-    task.wait(1.2)
-    if gui.Parent then
-        local st = XT.tutState()
-        if st == nil then XT.runTutorial()
-        elseif st ~= XT.tutVer then XT.runTutorial("new") end
-    end
+    -- tutorial só corre depois que o usuário abrir o catálogo completo
 end)

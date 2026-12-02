@@ -2096,29 +2096,22 @@ local avatarBar = mk("Frame", {
     Position = UDim2.fromOffset(8, SEARCH_BOTTOM),
     BackgroundTransparency = 1, Visible = false,
 }, main)
+-- v5.2 FIX mobile: antes o botao "Meu" ficava POR CIMA do botao de copiar (sobreposicao de ~34px),
+-- entao o toque nunca chegava no copiar e so o Enter do teclado funcionava. Agora: [usuario][Meu][Aplicar], sem sobrepor.
+local AV_APPLY_W, AV_MY_W, AV_GAP = 84, 56, 6
 local userBox = mk("TextBox", {
     PlaceholderText = "Usuário Roblox para copiar o avatar", Text = "",
-    Size = UDim2.new(1, -(SB_H * 2 + 90 + 10), 0, SB_H),
+    Size = UDim2.new(1, -(AV_APPLY_W + AV_MY_W + AV_GAP * 2), 0, SB_H),
     BackgroundColor3 = C.card, TextColor3 = C.text, PlaceholderColor3 = C.dim,
     Font = Enum.Font.Gotham, TextSize = 13, ClearTextOnFocus = false,
+    TextTruncate = Enum.TextTruncate.AtEnd, ZIndex = 1,
 }, avatarBar)
 corner(userBox, 8)
 mk("UIStroke", { Color = C.rim, Thickness = 1, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, userBox)
-local copyBtn = mk("TextButton", {
-    Text = "", Size = UDim2.fromOffset(SB_H, SB_H),
-    Position = UDim2.new(1, -(SB_H * 2 + 4), 0, 0),
-    BackgroundColor3 = C.accent, AutoButtonColor = false,
-}, avatarBar)
-corner(copyBtn, 8) lip(copyBtn, 4)
-icon("copy", copyBtn, 18, C.text)
-do
-    local sc = mk("UIScale", { Name = "Press", Scale = 1 }, copyBtn)
-    copyBtn.MouseEnter:Connect(function() tw(sc, 0.13, { Scale = 1.06 }) end)
-    copyBtn.MouseLeave:Connect(function() tw(sc, 0.13, { Scale = 1 }) end)
-    copyBtn.MouseButton1Down:Connect(function() tw(sc, 0.07, { Scale = 0.93 }) end)
-    copyBtn.MouseButton1Up:Connect(function() tw(sc, 0.22, { Scale = 1.03 }, Enum.EasingStyle.Back) end)
-end
-local myAvBtn = button("Meu", avatarBar, UDim2.fromOffset(80, SB_H), UDim2.new(1, -SB_H - 86, 0, 0))
+local myAvBtn = button("Meu", avatarBar, UDim2.fromOffset(AV_MY_W, SB_H),
+    UDim2.new(1, -(AV_APPLY_W + AV_GAP + AV_MY_W), 0, 0))
+local copyBtn = button("Aplicar", avatarBar, UDim2.fromOffset(AV_APPLY_W, SB_H),
+    UDim2.new(1, -AV_APPLY_W, 0, 0), C.good)
 
 -- grade de itens
 local GRID_TOP_BASE = SEARCH_BOTTOM + 4
@@ -2880,21 +2873,30 @@ playEmote = function(id)
 end
 
 ---------------------------------------------------------------- avatar
-copyBtn.MouseButton1Click:Connect(function()
-    local name = userBox.Text
+local copying = false
+local function copyAvatarFromBox()
+    local name = (userBox.Text or ""):gsub("^%s+", ""):gsub("%s+$", "")
     if name == "" then notify("Digite um usuário.") return end
+    if copying then return end
+    copying = true
     task.spawn(function()
         local ok, uid = pcall(function() return Players:GetUserIdFromNameAsync(name) end)
-        if not ok or not uid then notify("Usuário não encontrado.") return end
+        if not ok or not uid then copying = false notify("Usuário não encontrado.") return end
         local ok2, d = pcall(function() return Players:GetHumanoidDescriptionFromUserId(uid) end)
-        if not ok2 or not d then notify("Não consegui ler o avatar: " .. tostring(d)) return end
+        if not ok2 or not d then copying = false notify("Não consegui ler o avatar: " .. tostring(d)) return end
         local st = descToState(d)
         state = st
         active = true
         notify("Copiando avatar de " .. name)
         scheduleApply()
+        copying = false
     end)
+end
+copyBtn.MouseButton1Click:Connect(function()
+    userBox:ReleaseFocus() -- fecha o teclado do celular
+    copyAvatarFromBox()
 end)
+userBox.FocusLost:Connect(function(enter) if enter then copyAvatarFromBox() end end)
 myAvBtn.MouseButton1Click:Connect(function()
     unequipAll()
     notify("Voltando ao seu avatar base.")
@@ -5725,7 +5727,7 @@ XT.runTutorial = function(mode)   -- mode = "new": so as novidades (para quem ja
           target = function() return skinFrame end },
 
         { title = "Avatar",
-          body = "Digite o nome de um [[usuário do Roblox]] e toque no botão de copiar: o avatar dele é aplicado em você. O botão [[Meu]] volta ao seu avatar base.\n\nAbaixo ficam os bundles de corpo: ao tocar em um, abre um menu com as partes para equipar e, se o bundle for vendido, o botão [[Comprar]].",
+          body = "Digite o nome de um [[usuário do Roblox]] e toque em [[Aplicar]] (ou aperte Enter): o avatar dele é copiado e aplicado em você. O botão [[Meu]] volta ao seu avatar base.\n\nAbaixo ficam os bundles de corpo: ao tocar em um, abre um menu com as partes para equipar e, se o bundle for vendido, o botão [[Comprar]].",
           prep = function() selCat("body", "Avatar") end,
           target = function() return avatarBar end },
 
@@ -5780,7 +5782,7 @@ XT.runTutorial = function(mode)   -- mode = "new": so as novidades (para quem ja
           target = function() return table.pack(findBtn("Exportar"), findBtn("Importar")) end },
 
         { title = "Pronto!",
-          body = "Agora você conhece o CATALAGO. Lembre: [[RightControl]] esconde e mostra a janela, e a [[pílula]] minimiza sem fechar.\n\nEste tutorial não aparece mais sozinho. Para ver de novo, apague o arquivo [[CATALAGO/tutorial_done.txt]] na pasta de workspace do seu executor.",
+          body = "Agora você conhece o CATALAGO. Lembre: [[RightControl]] esconde e mostra a janela, e a [[pílula]] minimiza sem fechar.\n\nEste tutorial não aparece mais sozinho. Para ver de novo, toque em [[❓ Tutorial]] no menu inicial (ao abrir o script).",
           prep = function() selTab("acc") end },
     }
 
@@ -6026,12 +6028,15 @@ mk("UIStroke", { Color = C.accent, Thickness = 2, ApplyStrokeMode = Enum.ApplySt
 lip(quickGui, 6)
 
 -- sombra
+-- v5.2 FIX overlay: a sombra era filha de `gui` (tela inteira) e nascia VISIVEL -> escurecia a tela toda apos o menu inicial.
+-- Agora tem o tamanho do quick menu (320x420 + 12) e nasce escondida; so aparece em openQuickMenu.
 local qShadow = mk("Frame", {
-    Size = UDim2.new(1, 12, 1, 12),
+    Size = UDim2.fromOffset(332, 432),
     AnchorPoint = Vector2.new(0.5, 0.5),
     Position = UDim2.fromScale(0.5, 0.5),
     BackgroundColor3 = C.shadow,
     BorderSizePixel = 0,
+    Visible = false, Active = false,
     ZIndex = 499,
 }, gui)
 corner(qShadow, 16)
@@ -6111,6 +6116,9 @@ local function closeQuickMenu()
     t.Completed:Connect(function()
         quickGui.Visible = false
         qShadow.Visible = false
+    end)
+    task.delay(0.5, function()
+        if not quickMenuOpen then quickGui.Visible = false qShadow.Visible = false end
     end)
 end
 
@@ -6300,7 +6308,7 @@ mk("TextLabel", {
     TextXAlignment = Enum.TextXAlignment.Center, ZIndex = 1003,
 }, lPanel)
 mk("TextLabel", {
-    Text = "AVATAR EDITOR  ·  v5.1", Size = UDim2.new(1, 0, 0, 20),
+    Text = "AVATAR EDITOR  ·  v5.2", Size = UDim2.new(1, 0, 0, 20),
     Position = UDim2.fromOffset(0, 78),
     BackgroundTransparency = 1, TextColor3 = C.dim,
     Font = Enum.Font.GothamBold, TextSize = 12,
@@ -6402,8 +6410,11 @@ mk("TextLabel", {
 
 local function closeLauncher()
     launcherOpen = false
+    if not launcher.Parent then return end
+    launcher.Active = false
     local t = tw(lScale, 0.22, { Scale = 0.9 }, Enum.EasingStyle.Quint, Enum.EasingDirection.In)
     t.Completed:Connect(function() launcher:Destroy() end)
+    task.delay(0.6, function() if launcher.Parent then launcher:Destroy() end end)   -- v5.2: garante que o fundo escuro some mesmo se o tween nao completar
 end
 
 btnFull.MouseButton1Click:Connect(function()
@@ -6418,6 +6429,20 @@ btnSkins.MouseButton1Click:Connect(function()
         openQuickMenu()
     end)
 end)
+
+-- v5.2: botao "Tutorial" no menu inicial. Antes o tutorial so reaparecia apagando tutorial_done.txt (impossivel no celular).
+do
+    local tutLauncherBtn = button("❓ Tutorial", lPanel, UDim2.fromOffset(92, 26), UDim2.new(1, -104, 0, 12), C.btn)
+    tutLauncherBtn.ZIndex = 1004
+    tutLauncherBtn.TextSize = 12
+    tutLauncherBtn.MouseButton1Click:Connect(function()
+        closeLauncher()
+        task.delay(0.18, showRoot)
+        task.delay(1.6, function()
+            if gui.Parent and not XT.tutOn then XT.runTutorial() end
+        end)
+    end)
+end
 
 ---------------------------------------------------------------- init
 -- input boxes: sem lip (são campos de texto, não botões)

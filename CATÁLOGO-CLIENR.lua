@@ -1,5 +1,5 @@
 --[[
-  CATALAGO v5.5 (MINIMIZAR no modo 3D: a tela do mapa encolhe e VOA ate a pilula na tela) / v5.4 (transicao ANIMADA entre o modo 2D na tela e o modo 3D no mapa, nos dois sentidos) / v5.3 (engrenagem CONFIG: modo CATALAGO na tela OU 3D no mapa) / v4.1 (botao COMPRAR dentro do menu de bundle/pack + tutorial atualizado: passos novos e 'novidades' para quem ja viu o tutorial) / v4.0 (menu de bundle/pack REFEITO: cabecalho com miniatura, linhas com interruptor, grupos com marcar/limpar, estado equipado, carregando animado, rodape com status) / v3.11 (removida a opcao 'Cores do corpo' do menu de bundle/pack) / v3.10 (COMPRAR: toque na etiqueta de preco abre o prompt oficial) / v3.9 (PRECO nos cards) / v3.8b (TUTORIAL na primeira vez: ver ou pular, destaque em cada funcao, botao Proximo apos 2s, flag em writefile) / v3.7 (pilula VERTICAL em LEFT/RIGHT, horizontal em TOP/BOTTOM; removido o botao hide duplicado) / v3.6 (botao MINIMIZAR: janela vira uma pilula pequena, 4 posicoes fixas) / v3.5 (EDIT mostra o nome real do item) / v3.4 (EDIT: edicoes salvas no preset, passo fino, miniatura 3D + busca) / v3.3 (EDIT com sliders) / v3.2 (interruptor animacao do rosto) / v3.1 (so cabeca dinamica) / v3.0 (bundle fiel: tipo/proporcao + cores do outfit) / v2.8 - 3D Flat + animacoes + preview ao vivo + favoritos + filtros + bundle completa  (Luau, executor)
+  CATALAGO v5.10 (preview "Meu avatar" NASCE na barra lateral, abaixo de PRESETS (continua movel e redimensionavel)) / v5.9 (TUDO no modo 3D no mapa: menu de bundle/pack, balao dos sliders, tutorial, configuracoes, quick menu de skins e launcher agora aparecem NA tela 3D; arrastos (janela do preview, sliders do EDIT, cor da pele, seletores) usam o ponto do canvas sob o mouse via raio da camera) / v5.6 (TUTORIAL atualizado: passo da engrenagem/modo 3D no mapa, minimizar animado, 'novidades' versao 3) / v5.5 (MINIMIZAR no modo 3D: a tela do mapa encolhe e VOA ate a pilula na tela) / v5.4 (transicao ANIMADA entre o modo 2D na tela e o modo 3D no mapa, nos dois sentidos) / v5.3 (engrenagem CONFIG: modo CATALAGO na tela OU 3D no mapa) / v4.1 (botao COMPRAR dentro do menu de bundle/pack + tutorial atualizado: passos novos e 'novidades' para quem ja viu o tutorial) / v4.0 (menu de bundle/pack REFEITO: cabecalho com miniatura, linhas com interruptor, grupos com marcar/limpar, estado equipado, carregando animado, rodape com status) / v3.11 (removida a opcao 'Cores do corpo' do menu de bundle/pack) / v3.10 (COMPRAR: toque na etiqueta de preco abre o prompt oficial) / v3.9 (PRECO nos cards) / v3.8b (TUTORIAL na primeira vez: ver ou pular, destaque em cada funcao, botao Proximo apos 2s, flag em writefile) / v3.7 (pilula VERTICAL em LEFT/RIGHT, horizontal em TOP/BOTTOM; removido o botao hide duplicado) / v3.6 (botao MINIMIZAR: janela vira uma pilula pequena, 4 posicoes fixas) / v3.5 (EDIT mostra o nome real do item) / v3.4 (EDIT: edicoes salvas no preset, passo fino, miniatura 3D + busca) / v3.3 (EDIT com sliders) / v3.2 (interruptor animacao do rosto) / v3.1 (so cabeca dinamica) / v3.0 (bundle fiel: tipo/proporcao + cores do outfit) / v2.8 - 3D Flat + animacoes + preview ao vivo + favoritos + filtros + bundle completa  (Luau, executor)
   Cliente apenas (visual local). Tecla RightControl esconde/mostra.
   Pasta de dados no workspace do executor: CATALAGO/presets/<nome>.json
   NAO testado em executor real: ver status na conversa.
@@ -1700,6 +1700,77 @@ local root = mk("Frame", {
 }, gui)
 local rootScale = mk("UIScale", { Scale = 0.9 }, root)
 local rootOpen, rootToken = false, 0
+
+-- v5.9: HOST UNICO. O catalogo (root) e TODOS os overlays (menu de bundle/pack, balao dos sliders, tutorial, configuracoes,
+-- quick menu de skins, launcher) vivem no "host" atual: a ScreenGui (modo tela) ou o SurfaceGui da tela 3D (modo mapa).
+-- Tudo em XT porque o arquivo esta no limite de 200 locals do Luau.
+XT.ov = { launcher = false, quick = false, own = false }   -- own = a tela 3D foi montada so para o quick menu
+XT.ovl = setmetatable({}, { __mode = "k" })               -- overlays registrados (chave fraca)
+XT.host = function()
+    local m = XT.map3d
+    if m and m.attached and m.surface and m.surface.Parent then return m.surface end
+    return gui
+end
+-- tamanho do host em pixels: tela inteira (modo tela) ou canvas do SurfaceGui (modo 3D)
+XT.hostSize = function()
+    local h = XT.host()
+    local s = h.AbsoluteSize
+    if (s.X < 2 or s.Y < 2) and h:IsA("SurfaceGui") then s = h.CanvasSize end
+    return s
+end
+-- modo tela: ViewportSize da camera (como sempre foi); modo 3D: canvas da tela 3D
+XT.viewSize = function()
+    local m = XT.map3d
+    if m and m.attached then return XT.hostSize() end
+    local cam = workspace.CurrentCamera
+    return cam and cam.ViewportSize or XT.hostSize()
+end
+-- registra um overlay: ele passa a seguir o host (tela <-> SurfaceGui) e ja nasce no host atual
+XT.overlay = function(o)
+    XT.ovl[o] = true
+    local h = XT.host()
+    if o.Parent ~= h then o.Parent = h end
+    return o
+end
+XT.hostSync = function()
+    local h = XT.host()
+    for o in pairs(XT.ovl) do
+        if o.Parent and o.Parent ~= h then o.Parent = h end
+    end
+end
+-- ponto de viewport (mesmo espaco de GetMouseLocation) -> pixel do canvas da tela 3D (SurfaceGui na face Front).
+-- Intersecao raio da camera x plano da face da frente; continua valendo fora das bordas (arrasto nao "solta").
+-- Front = direcao do LookVector; olhando a face de frente, o X do canvas cresce para -X local da parte.
+XT.surfacePt = function(sp)
+    local m = XT.map3d
+    local part, sg, cam = m and m.screenPart, m and m.surface, workspace.CurrentCamera
+    if not (part and part.Parent and sg and sg.Parent and cam) then return nil end
+    local ray = cam:ViewportPointToRay(sp.X, sp.Y)
+    local cf, size = part.CFrame, part.Size
+    local n = cf.LookVector
+    local p0 = cf.Position + n * (size.Z / 2)
+    local den = ray.Direction:Dot(n)
+    if math.abs(den) < 1e-4 then return nil end
+    local t = (p0 - ray.Origin):Dot(n) / den
+    if t <= 0 then return nil end
+    local lp = cf:PointToObjectSpace(ray.Origin + ray.Direction * t)
+    local cs = sg.CanvasSize
+    return Vector2.new((size.X / 2 - lp.X) / size.X * cs.X, (size.Y / 2 - lp.Y) / size.Y * cs.Y)
+end
+-- posicao de um InputObject no espaco do host. Modo tela: input.Position (igual ao que o script sempre usou).
+-- Modo 3D: ponto do canvas sob o mouse/dedo; se o raio nao pega o plano, repete o ultimo ponto valido.
+XT.pt = function(input)
+    local p = input.Position
+    local m = XT.map3d
+    if m and m.attached then
+        local sp = (input.UserInputType == Enum.UserInputType.Touch) and Vector2.new(p.X, p.Y) or UIS:GetMouseLocation()
+        local c = XT.surfacePt(sp)
+        if c then m.lastPt = c return c end
+        if m.lastPt then return m.lastPt end
+    end
+    return Vector2.new(p.X, p.Y)
+end
+
 local fab = button("", gui, UDim2.fromOffset(52, 52), UDim2.new(1, -66, 1, -66), C.accent)
 icon("menu", fab, 24, C.text)
 fab.ZIndex = 200
@@ -3148,15 +3219,16 @@ local modal = mk("Frame", {
     Size = UDim2.fromOffset(460, 560), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5),
     BackgroundColor3 = C.side, Visible = false, ZIndex = 50,
 }, gui) corner(modal, 16) lip(modal, 8)
+XT.overlay(backdrop) XT.overlay(modal)   -- v5.9: segue o catalogo para a tela 3D
 mk("UIStroke", { Color = C.accent, Thickness = 1.5, Transparency = 0.6, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, modal)
 local modalScale = mk("UIScale", { Scale = 0.8 }, modal)
 local modalToken = 0
 local function showModal()
     modalToken += 1
     -- cabe em telas pequenas (celular): 460x560 no maximo, 24 px de folga
-    local cam = workspace.CurrentCamera
-    if cam then
-        local vp = cam.ViewportSize
+    -- v5.9: no modo 3D o limite e o canvas da tela 3D (XT.viewSize), nao a tela do jogador
+    local vp = XT.viewSize()
+    if vp.X > 1 and vp.Y > 1 then
         modal.Size = UDim2.fromOffset(math.clamp(vp.X - 24, 300, 460), math.clamp(vp.Y - 24, 380, 560))
     end
     backdrop.Visible, modal.Visible = true, true
@@ -4243,7 +4315,7 @@ XT.buildEdit = function()
             Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Font = Enum.Font.Code, TextSize = 14,
             TextColor3 = C.good, TextTransparency = 1, Text = "", ZIndex = 1001,
         }, f)
-        f.Parent = gui
+        XT.overlay(f)   -- v5.9: nasce no host atual (tela ou tela 3D) e acompanha a troca
         bubble = { frame = f, stroke = st, scale = sc, pointer = ptr, label = lb, token = 0 }
         return bubble
     end
@@ -4280,7 +4352,7 @@ XT.buildEdit = function()
         b.frame.Size = UDim2.fromOffset(math.max(40, math.ceil(b.label.TextBounds.X) + 20), 26)
         local x = rail.AbsolutePosition.X + frac * rail.AbsoluteSize.X
         local y = rail.AbsolutePosition.Y + rail.AbsoluteSize.Y / 2 - knob.AbsoluteSize.Y / 2 - 10
-        local sw = gui.AbsoluteSize.X
+        local sw = XT.hostSize().X   -- v5.9: largura do host (tela ou canvas 3D)
         x = math.clamp(x, 32, math.max(sw - 32, 32))
         y = math.max(y, 36)
         b.frame.Position = UDim2.fromOffset(math.round(x), math.round(y))
@@ -4308,7 +4380,7 @@ XT.buildEdit = function()
         elseif input.UserInputType ~= Enum.UserInputType.MouseMovement then
             return
         end
-        s.move(input.Position.X)
+        s.move(XT.pt(input).X)   -- v5.9: pixel do host (no 3D = canvas da tela 3D)
     end))
     -- so solta quando o MESMO dedo/botao que segurou for solto
     track(UIS.InputEnded:Connect(function(input)
@@ -4504,7 +4576,7 @@ XT.buildEdit = function()
                 syncAll(true) -- le o valor real (outro codigo pode ter mexido no weld)
                 setActive(true)
                 bubbleShow()
-                row.move(input.Position.X)
+                row.move(XT.pt(input).X)
             end)
 
             hit.MouseEnter:Connect(function()
@@ -4849,10 +4921,12 @@ end
 
 do
     local HEAD_H, MIN_W, MIN_H, MAX_W, MAX_H = 28, 120, 150, 380, 520
-    local pw, ph = 148, 220
+    -- v5.10: continua uma janela FLUTUANTE (mover pelo cabecalho, girar o boneco, redimensionar pela alca), mas ela agora
+    -- NASCE na barra lateral, logo abaixo do ultimo botao de aba (PRESETS), onde ha espaco livre (antes nascia sobre a grade).
+    local pw, ph = SIDE_W - 16, 220
     local panel = mk("Frame", {
         Name = "LivePreview", Size = UDim2.fromOffset(pw, ph),
-        Position = UDim2.new(1, -pw - 10, 0, 100),
+        Position = UDim2.fromOffset(8, 56 + (#TABS - 1) * 46 + 38 + 10),
         BackgroundColor3 = C.card, BorderSizePixel = 0, ClipsDescendants = true, ZIndex = 30,
     }, root)
     corner(panel, 10)
@@ -4861,6 +4935,7 @@ do
     local head = mk("Frame", { Size = UDim2.new(1, 0, 0, HEAD_H), BackgroundTransparency = 1 }, panel)
     local title = label("Meu avatar", head, UDim2.new(1, -76, 1, 0), UDim2.fromOffset(10, 0), 14, C.accent)
     title.Font = Enum.Font.GothamBold
+    title.TextSize = 12 title.TextTruncate = Enum.TextTruncate.AtEnd   -- barra lateral e estreita
     local togBtn = button("", head, UDim2.fromOffset(28, 22), UDim2.new(1, -34, 0, 3), C.btn)
     local arrow = icon("chevron", togBtn, 12, C.text)
     arrow.Rotation = 180
@@ -5073,7 +5148,7 @@ do
         local sc = math.max(rootScale.Scale, 0.01)
         movingWin = true
         winStart = (panel.AbsolutePosition - root.AbsolutePosition) / sc
-        ptrStart = Vector2.new(i.Position.X, i.Position.Y)
+        ptrStart = XT.pt(i)   -- v5.9: pixel do host (tela ou canvas 3D)
     end)
     vp.InputBegan:Connect(function(i)
         if isPress(i) then rotating = true end
@@ -5082,20 +5157,20 @@ do
         if not isPress(i) then return end
         resizing = true
         sizeStart = Vector2.new(pw, ph)
-        ptrStart = Vector2.new(i.Position.X, i.Position.Y)
+        ptrStart = XT.pt(i)
     end)
     track(UIS.InputChanged:Connect(function(i)
         if i.UserInputType ~= Enum.UserInputType.MouseMovement and i.UserInputType ~= Enum.UserInputType.Touch then return end
         local sc = math.max(rootScale.Scale, 0.01)
         if movingWin then
-            local d = (Vector2.new(i.Position.X, i.Position.Y) - ptrStart) / sc
+            local d = (XT.pt(i) - ptrStart) / sc
             local maxX = (root.AbsoluteSize.X - panel.AbsoluteSize.X) / sc
             local maxY = (root.AbsoluteSize.Y - panel.AbsoluteSize.Y) / sc
             panel.Position = UDim2.fromOffset(
                 math.clamp(winStart.X + d.X, 0, math.max(maxX, 0)),
                 math.clamp(winStart.Y + d.Y, 0, math.max(maxY, 0)))
         elseif resizing then
-            local d = (Vector2.new(i.Position.X, i.Position.Y) - ptrStart) / sc
+            local d = (XT.pt(i) - ptrStart) / sc
             local off = (panel.AbsolutePosition - root.AbsolutePosition) / sc
             local limW = math.max(MIN_W, math.min(MAX_W, root.AbsoluteSize.X / sc - off.X))
             local limH = math.max(MIN_H, math.min(MAX_H, root.AbsoluteSize.Y / sc - off.Y))
@@ -5399,12 +5474,12 @@ bar.InputBegan:Connect(function(i)
     if i.UserInputType == Enum.UserInputType.MouseButton1 or i.UserInputType == Enum.UserInputType.Touch then
         dragging = true
         skinFrame.ScrollingEnabled = false
-        slideTo(i.Position.X)
+        slideTo(XT.pt(i).X)
     end
 end)
 track(UIS.InputChanged:Connect(function(i)
     if dragging and (i.UserInputType == Enum.UserInputType.MouseMovement or i.UserInputType == Enum.UserInputType.Touch) then
-        slideTo(i.Position.X)
+        slideTo(XT.pt(i).X)
     end
 end))
 track(UIS.InputEnded:Connect(function(i)
@@ -5592,7 +5667,7 @@ local function bindDrag(area, fn)
         if i.UserInputType == Enum.UserInputType.MouseButton1 or i.UserInputType == Enum.UserInputType.Touch then
             dragFn = go
             frame.ScrollingEnabled = false
-            go(i.Position)
+            go(XT.pt(i))
         end
     end)
 end
@@ -5787,7 +5862,7 @@ end
 
 track(UIS.InputChanged:Connect(function(i)
     if dragFn and (i.UserInputType == Enum.UserInputType.MouseMovement or i.UserInputType == Enum.UserInputType.Touch) then
-        dragFn(i.Position)
+        dragFn(XT.pt(i))
     end
 end))
 track(UIS.InputEnded:Connect(function(i)
@@ -5913,7 +5988,7 @@ end)
 -- depois de 2 s aparece o botao "Proximo". Tudo dentro de funcoes em XT (limite de 200 locals do arquivo).
 XT.tutFile = ROOT .. "/tutorial_done.txt"
 
-XT.tutVer = "2"   -- sobe quando o tutorial ganha passos novos: quem ja viu uma versao antiga recebe so as "novidades"
+XT.tutVer = "3"   -- sobe quando o tutorial ganha passos novos: quem ja viu uma versao antiga recebe so as "novidades"
 
 -- nil = nunca viu; senao o texto gravado no arquivo ("1" = tutorial antigo, XT.tutVer = atual)
 XT.tutState = function()
@@ -5957,14 +6032,15 @@ XT.runTutorial = function(mode)   -- mode = "new": so as novidades (para quem ja
     -- [[texto]] vira destaque dourado em negrito
     local function hl(s) return (s:gsub("%[%[(.-)%]%]", '<font color="rgb(255,205,60)"><b>%1</b></font>')) end
 
-    -- visivel de verdade = ele e todos os pais ate o gui estao com Visible ligado
+    -- visivel de verdade = ele e todos os pais ate o host (ScreenGui ou SurfaceGui da tela 3D) estao com Visible ligado
     local function shown(o)
         local p = o
-        while p and p ~= gui do
+        while p do
+            if p == gui or p:IsA("SurfaceGui") then return true end
             if p:IsA("GuiObject") and not p.Visible then return false end
             p = p.Parent
         end
-        return p == gui
+        return false
     end
     local function selTab(id)
         if currentTab and currentTab.id == id then return end
@@ -6061,15 +6137,19 @@ XT.runTutorial = function(mode)   -- mode = "new": so as novidades (para quem ja
           end },
 
         { title = "Meu avatar (preview ao vivo)",
-          body = "Esta janelinha mostra o seu boneco [[como está agora]], com a skin aplicada, em qualquer aba.\n\nArraste o [[cabeçalho]] para mover, arraste o [[boneco]] para girar, use a [[alça]] do canto de baixo para redimensionar. A setinha recolhe/expande e o botão de recarregar atualiza a imagem.",
+          body = "Esta janelinha, que começa na [[barra lateral]] logo abaixo de PRESETS, mostra o seu boneco [[como está agora]], com a skin aplicada, em qualquer aba.\n\nArraste o [[cabeçalho]] para mover, arraste o [[boneco]] para girar, use a [[alça]] do canto de baixo para redimensionar. A setinha recolhe/expande e o botão de recarregar atualiza a imagem.",
           target = function() return root:FindFirstChild("LivePreview") end },
 
         { title = "Restaurar avatar",
           body = "O botão vermelho com a seta circular devolve o avatar ao [[original]]: tira tudo que você equipou e zera os ajustes. Use quando quiser recomeçar do zero.",
           target = function() return resetBtn end },
 
-        { title = "Minimizar",
-          body = "Transforma a janela inteira numa [[pílula]] pequena.\n\nNa pílula, [[segure 1,5 s parado]] e aparecem as 4 posições: TOP, BOTTOM, LEFT e RIGHT. Arraste até a mais próxima e solte. Em LEFT e RIGHT ela fica [[vertical]].\n\nUm toque rápido na pílula (ou no botão de expandir) abre a janela de novo.",
+        { new = true, title = "Configurações: modo 3D no mapa",
+          body = "A [[engrenagem]] abre as configurações. Em [[Modo do catálogo]] escolha entre [[CATALAGO na tela]] (o menu 2D de sempre) e [[CATALAGO 3D no mapa]] (o menu inteiro numa tela 3D no mundo, sempre virada para você).\n\nA troca é [[animada]]: ao ir para o 3D o menu se solta da tela e voa até o mapa; ao voltar para a tela ele é sugado pela câmera. No 3D, se você se afastar, a tela [[vem até você]]. A escolha fica salva.",
+          target = function() return gearBtn end },
+
+        { new = true, title = "Minimizar",
+          body = "Transforma a janela inteira numa [[pílula]] pequena.\n\nNo [[modo 3D]], a tela do mapa [[encolhe e voa]] até a pílula na tela antes dela aparecer.\n\nNa pílula, [[segure 1,5 s parado]] e aparecem as 4 posições: TOP, BOTTOM, LEFT e RIGHT. Arraste até a mais próxima e solte. Em LEFT e RIGHT ela fica [[vertical]].\n\nUm toque rápido na pílula (ou no botão de expandir) abre a janela de novo.",
           target = function() return minBtn end },
 
         { title = "Sair",
@@ -6147,7 +6227,7 @@ XT.runTutorial = function(mode)   -- mode = "new": so as novidades (para quem ja
           target = function() return table.pack(findBtn("Exportar"), findBtn("Importar")) end },
 
         { title = "Pronto!",
-          body = "Agora você conhece o CATALAGO. Lembre: [[RightControl]] esconde e mostra a janela, e a [[pílula]] minimiza sem fechar.\n\nEste tutorial não aparece mais sozinho. Para ver de novo, toque em [[❓ Tutorial]] no menu inicial (ao abrir o script).",
+          body = "Agora você conhece o CATALAGO. Lembre: [[RightControl]] esconde e mostra a janela, a [[pílula]] minimiza sem fechar e a [[engrenagem]] troca entre o menu na tela e o 3D no mapa.\n\nEste tutorial não aparece mais sozinho. Para ver de novo, toque em [[❓ Tutorial]] no menu inicial (ao abrir o script).",
           prep = function() selTab("acc") end },
     }
 
@@ -6159,14 +6239,15 @@ XT.runTutorial = function(mode)   -- mode = "new": so as novidades (para quem ja
         end
         steps = kept
         steps[1] = { ask = true, title = "Novidades do CATALAGO",
-            body = "O menu dos [[Packs de Animação]] e dos [[bundles]] foi refeito e agora tem o botão [[Comprar]]. Quer ver as novidades em 2 passos rápidos?\n\nSe preferir, toque em [[Pular]]: o script grava essa escolha e não mostra de novo." }
+            body = "O CATALAGO ganhou o [[modo 3D no mapa]] (na engrenagem), a animação ao [[minimizar]] e o menu dos [[Packs de Animação]] e dos [[bundles]] refeito, com o botão [[Comprar]]. Quer ver as novidades em " .. (#steps - 2) .. " passos rápidos?\n\nSe preferir, toque em [[Pular]]: o script grava essa escolha e não mostra de novo." }
     end
 
     ------------------------------------------------------------ interface
     local layer = mk("Frame", {
         Name = "CatalagoTutorial", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1,
         BorderSizePixel = 0, ZIndex = 400, Active = false,
-    }, gui)
+    }, XT.host())
+    XT.overlay(layer)   -- v5.9: o tutorial roda na tela 3D quando o catalogo esta no mapa
 
     -- 4 faixas escuras em volta do alvo (bloqueiam toques) + tampa transparente em cima do alvo (tutorial so explica)
     local function dimPart()
@@ -6385,6 +6466,7 @@ local cfgLayer = mk("Frame", {
     Name = "CatalagoConfig", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1,
     BorderSizePixel = 0, Visible = false, ZIndex = 450, Active = true,
 }, gui)
+XT.overlay(cfgLayer)   -- v5.9: configuracoes abrem na tela 3D quando o catalogo esta no mapa
 local cfgDim = mk("TextButton", {
     Text = "", Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.new(0, 0, 0),
     BackgroundTransparency = 0.45, BorderSizePixel = 0, AutoButtonColor = false, ZIndex = 1,
@@ -6473,7 +6555,10 @@ local function map3dFolder()
 end
 
 XT.map3dDetachUI = function()
-    -- devolve o catálogo para a ScreenGui (modo tela)
+    -- devolve o catálogo E todos os overlays para a ScreenGui (modo tela)
+    XT.map3d.attached = false
+    XT.map3d.lastPt = nil
+    XT.hostSync()   -- v5.9: overlays (modal, tutorial, config, quick menu, launcher...) voltam para a tela
     if root and root.Parent ~= gui then
         root.Parent = gui
         root.Size = UDim2.fromScale(1, 1)
@@ -6481,10 +6566,10 @@ XT.map3dDetachUI = function()
         root.AnchorPoint = Vector2.new(0.5, 0.5)
         root.BackgroundTransparency = 0
     end
-    XT.map3d.attached = false
 end
 
-XT.map3dAttachUI = function()
+-- overlayOnly = true: a tela 3D existe so para mostrar um overlay (quick menu); o catalogo (root) fica escondido
+XT.map3dAttachUI = function(overlayOnly)
     local sg = XT.map3d.surface
     if not sg or not sg.Parent then return false end
     root.Parent = sg
@@ -6492,8 +6577,9 @@ XT.map3dAttachUI = function()
     root.Position = UDim2.fromOffset(0, 0)
     root.Size = UDim2.fromScale(1, 1)
     root.BackgroundTransparency = 0
-    root.Visible = true
+    root.Visible = not overlayOnly
     XT.map3d.attached = true
+    XT.hostSync()   -- v5.9: overlays acompanham o catalogo para a tela 3D
     return true
 end
 
@@ -6576,7 +6662,9 @@ XT.map3dStartFollow = function()
         if now - (XT.map3d.lastFollow or 0) < 0.2 then return end  -- throttle
         XT.map3d.lastFollow = now
         local dist = (hrp.Position - screen.Position).Magnitude
-        if not rootOpen or not root.Visible then
+        -- v5.9: launcher / quick menu tambem "usam" a tela 3D, mesmo com o catalogo fechado
+        local inUse = XT.ov.launcher or XT.ov.quick or (rootOpen and root.Visible)
+        if not inUse then
             if dist > CLOSE_HIDE then
                 -- menu fechado + muito longe => fecha/remove a tela sozinha
                 XT.map3dDestroy()
@@ -6590,8 +6678,9 @@ XT.map3dStartFollow = function()
     end))
 end
 
-XT.map3dBuild = function(fromScreen)
+XT.map3dBuild = function(fromScreen, overlayOnly)
     -- só a TELA (sem caixote). Sempre virada para o jogador. Se afastar, vem até você com tween.
+    -- v5.9: overlayOnly = monta a tela so para um overlay (quick menu), sem abrir o catalogo.
     local hum, char = getHum()
     local hrp = char and char:FindFirstChild("HumanoidRootPart")
     if not hrp then
@@ -6626,6 +6715,7 @@ XT.map3dBuild = function(fromScreen)
     -- v5.4: canvas FIXO (mesmo tamanho de antes: 16x9.5 studs a 70px/stud) => durante a animação
     -- a UI inteira cresce/encolhe junto com a tela, sem reorganizar o layout
     sg.SizingMode = Enum.SurfaceGuiSizingMode.FixedSize
+    sg.ZIndexBehavior = Enum.ZIndexBehavior.Sibling   -- v5.9: mesma ordem de camadas da ScreenGui (overlays acima do root)
     sg.CanvasSize = Vector2.new(16 * 70, 9.5 * 70)
     sg.LightInfluence = 0
     sg.AlwaysOnTop = true
@@ -6649,12 +6739,12 @@ XT.map3dBuild = function(fromScreen)
     XT.map3d.frameColor = frameColor
     XT.map3d.light = light
 
-    XT.map3dAttachUI()
-    root.Visible = true
-    rootOpen = true
+    XT.map3dAttachUI(overlayOnly)
+    root.Visible = not overlayOnly
+    rootOpen = not overlayOnly
     fab.Visible = false
     if rootScale then rootScale.Scale = 1 end
-    if refreshLivePreview then refreshLivePreview() end
+    if not overlayOnly and refreshLivePreview then refreshLivePreview() end
 
     XT.map3dStartFollow()
     pcall(XT.map3dIntro, fromScreen)   -- v5.4: animação de entrada (2D -> 3D)
@@ -6909,7 +6999,9 @@ XT.go3D = function()
         end
         return
     end
-    local fromScreen = (rootOpen and root.Visible and XT.map3dCamCF() ~= nil) and true or false
+    -- v5.9: launcher / quick menu na tela 2D tambem "voam" para o mundo junto com a tela 3D
+    local fromScreen = ((rootOpen and root.Visible) or XT.ov.launcher or XT.ov.quick) and XT.map3dCamCF() ~= nil
+    fromScreen = fromScreen and true or false
     if fromScreen then XT.flash(C.accent, 0.15, 0.55) end
     XT.map3dBuild(fromScreen)
 end
@@ -6968,7 +7060,7 @@ end)
 track(LP.CharacterAdded:Connect(function()
     task.delay(2.8, function()
         if XT.cfg.mode == "map3d" and gui.Parent then
-            XT.map3dBuild()
+            XT.map3dBuild(nil, XT.ov.own)   -- v5.9: se so o quick menu estava na tela 3D, remonta sem abrir o catalogo
         end
     end)
 end))
@@ -7033,6 +7125,7 @@ local qShadow = mk("Frame", {
     ZIndex = 499,
 }, gui)
 corner(qShadow, 16)
+XT.overlay(quickGui) XT.overlay(qShadow)   -- v5.9: quick menu aparece na tela 3D quando o modo e 3D no mapa
 mk("UIGradient", {
     Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.3), NumberSequenceKeypoint.new(1, 1) }),
     Rotation = 90,
@@ -7095,16 +7188,34 @@ local qOpenFullBtn = button("🗂  Abrir Catálogo Completo", quickGui,
 qOpenFullBtn.TextSize = 13
 qOpenFullBtn.ZIndex = 503
 
-local function openQuickMenu()
+-- v5.9: no modo 3D o quick menu aparece NA tela 3D (o mesmo SurfaceGui do catalogo).
+-- alone = true: so o quick menu, sem o catalogo por tras (launcher "Skins salvas" ou /CTopen com o catalogo fechado).
+-- Se nao existe tela 3D, monta uma so para ele (XT.ov.own) e ela some quando o quick menu fecha.
+local function openQuickMenu(alone)
     quickMenuOpen = true
+    XT.ov.quick = true
+    if XT.cfg.mode == "map3d" then
+        local m = XT.map3d
+        if not (m.model and m.model.Parent) then
+            if XT.map3dBuild(false, true) then XT.ov.own = true end
+        elseif alone and rootOpen then
+            -- a tela 3D ja esta aberta com o catalogo (ex.: aberta por tras do launcher): esconde o catalogo
+            rootToken += 1
+            rootOpen = false
+            root.Visible = false
+            XT.ov.own = true
+        end
+    end
     qShadow.Visible = true
     quickGui.Visible = true
     qScale.Scale = 0.88
     tw(qScale, 0.3, { Scale = 1 }, Enum.EasingStyle.Back)
 end
 
-local function closeQuickMenu()
+-- keep = true: nao desmonta a tela 3D (o catalogo vai abrir em seguida)
+local function closeQuickMenu(keep)
     quickMenuOpen = false
+    XT.ov.quick = false
     local t = tw(qScale, 0.2, { Scale = 0.88 }, Enum.EasingStyle.Quint, Enum.EasingDirection.In)
     t.Completed:Connect(function()
         quickGui.Visible = false
@@ -7113,6 +7224,17 @@ local function closeQuickMenu()
     task.delay(0.5, function()
         if not quickMenuOpen then quickGui.Visible = false qShadow.Visible = false end
     end)
+    if XT.ov.own then
+        XT.ov.own = false
+        if keep ~= true then
+            -- a tela 3D existia so por causa do quick menu: depois da animacao de fechar, ela some
+            task.delay(0.25, function()
+                if not quickMenuOpen and not rootOpen and not XT.ov.launcher and XT.cfg.mode == "map3d" then
+                    XT.map3dDestroy()
+                end
+            end)
+        end
+    end
 end
 
 local function buildQuickList()
@@ -7221,9 +7343,9 @@ local function buildQuickList()
     end
 end
 
-qCloseBtn.MouseButton1Click:Connect(closeQuickMenu)
+qCloseBtn.MouseButton1Click:Connect(function() closeQuickMenu() end)
 qOpenFullBtn.MouseButton1Click:Connect(function()
-    closeQuickMenu()
+    closeQuickMenu(true)   -- v5.9: no 3D mantem a tela do mapa: o catalogo abre nela
     task.delay(0.2, showRoot)
 end)
 
@@ -7231,7 +7353,7 @@ end)
 track(Players.LocalPlayer.Chatted:Connect(function(msg)
     if msg:lower() == "/ctopen" then
         buildQuickList()
-        openQuickMenu()
+        openQuickMenu(not rootOpen)   -- v5.9: catalogo fechado => no modo 3D so o quick menu na tela do mapa
     elseif msg:lower() == "/ctrig" then   -- v5.2: relatorio do rig no Output (F9)
         task.spawn(function()
             local ok, L, bad = pcall(XT.rigCheck)
@@ -7255,6 +7377,7 @@ local launcher = mk("Frame", {
     Visible = true,
     ZIndex = 1000,
 }, gui)
+XT.overlay(launcher)   -- v5.9: no modo 3D o launcher aparece na tela 3D (ela sobe junto com a animacao de entrada)
 
 -- Fundo com partículas/grid decorativo
 do
@@ -7411,6 +7534,7 @@ mk("TextLabel", {
 
 local function closeLauncher()
     launcherOpen = false
+    XT.ov.launcher = false
     if not launcher.Parent then return end
     launcher.Active = false
     local t = tw(lScale, 0.22, { Scale = 0.9 }, Enum.EasingStyle.Quint, Enum.EasingDirection.In)
@@ -7427,7 +7551,7 @@ btnSkins.MouseButton1Click:Connect(function()
     closeLauncher()
     task.delay(0.18, function()
         buildQuickList()
-        openQuickMenu()
+        openQuickMenu(true)   -- v5.9: modo 3D => so o quick menu na tela do mapa (sem o catalogo por tras)
     end)
 end)
 
@@ -7449,6 +7573,7 @@ end
 -- input boxes: sem lip (são campos de texto, não botões)
 -- NÃO chama showRoot() aqui: o launcher cuida disso
 launcherOpen = true
+XT.ov.launcher = true
 task.spawn(function()
     local hum
     repeat

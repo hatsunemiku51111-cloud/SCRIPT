@@ -872,6 +872,159 @@ local function resetModel(model)
     end
 end
 
+---------------------------------------------------------------- v5.2: VERIFICADOR DE RIG (R6 / R15)
+-- Causa comum de "boneco sem animacao": pack de animacao feito para R15 aplicado em personagem R6 (ou o contrario), ou pack que
+-- nao carregou (o AnimationId vira o id do "pacote", que nao e uma animacao). Aqui o script le as poses (KeyframeSequence) da
+-- animacao: R15 usa UpperTorso/LeftUpperArm..., R6 usa Torso/"Left Arm"... Tudo em XT (limite de 200 locals).
+XT.R6_POSE = { Torso = true, ["Left Arm"] = true, ["Right Arm"] = true, ["Left Leg"] = true, ["Right Leg"] = true }
+XT.R15_POSE = { UpperTorso = true, LowerTorso = true, LeftUpperArm = true, RightUpperArm = true, LeftLowerArm = true,
+    RightLowerArm = true, LeftHand = true, RightHand = true, LeftUpperLeg = true, RightUpperLeg = true, LeftLowerLeg = true,
+    RightLowerLeg = true, LeftFoot = true, RightFoot = true }
+XT.ANIM_ORDER = { "IdleAnimation", "WalkAnimation", "RunAnimation", "JumpAnimation", "FallAnimation", "ClimbAnimation", "SwimAnimation" }
+XT.animKindCache = {}
+XT.animBad = {}
+
+XT.rigOf = function(hum)
+    return hum and hum.RigType == Enum.HumanoidRigType.R6 and "R6" or "R15"
+end
+
+-- "R6" | "R15" | "both" | "unknown" (nao deu para ler: executor bloqueia, asset invalido ou demorou)
+XT.animKind = function(animId)
+    animId = tostring(animId or "")
+    if animId == "" then return "unknown" end
+    local cached = XT.animKindCache[animId]
+    if cached ~= nil then return cached end
+    local done, ks = false, nil
+    task.spawn(function()
+        local ok, r = pcall(function()
+            return game:GetService("KeyframeSequenceProvider"):GetKeyframeSequenceAsync(animId)
+        end)
+        if ok then ks = r end
+        done = true
+    end)
+    local t0 = os.clock()
+    while not done and os.clock() - t0 < 4 do task.wait() end
+    if not done then return "unknown" end   -- nao guarda: pode funcionar na proxima
+    local kind = "unknown"
+    if ks then
+        local r6, r15 = false, false
+        for _, d in ipairs(ks:GetDescendants()) do
+            if d:IsA("Pose") then
+                if XT.R15_POSE[d.Name] then r15 = true elseif XT.R6_POSE[d.Name] then r6 = true end
+            end
+        end
+        pcall(function() ks:Destroy() end)
+        if r15 and r6 then kind = "both" elseif r15 then kind = "R15" elseif r6 then kind = "R6" end
+    end
+    XT.animKindCache[animId] = kind
+    return kind
+end
+
+-- nil = ok/indeterminado (aplica como antes); texto = motivo para NAO aplicar esta animacao
+XT.animProblem = function(resolvedId, packId, rig)
+    local kind = XT.animKind(resolvedId)
+    if kind == "R6" or kind == "R15" then
+        if kind ~= rig then return ("é para %s e o seu rig é %s"):format(kind, rig) end
+        return nil
+    end
+    if kind == "unknown" and tostring(resolvedId) == "rbxassetid://" .. tostring(packId) then
+        return "o pack não carregou (asset indisponível)"
+    end
+    return nil
+end
+
+XT.restartAnimate = function(char)
+    local hum = char and char:FindFirstChildOfClass("Humanoid")
+    local animator = hum and hum:FindFirstChildOfClass("Animator")
+    if animator then
+        for _, tr in ipairs(animator:GetPlayingAnimationTracks()) do pcall(function() tr:Stop() end) end
+    end
+    local a = char and char:FindFirstChild("Animate")
+    if a then a.Disabled = true task.wait() a.Disabled = false return true end
+    return false
+end
+
+-- relatorio de diagnostico: lista de linhas { texto, nivel } nivel: "ok" | "warn" | "bad"
+XT.rigCheck = function()
+    local hum, char = getHum()
+    local L, bad = {}, 0
+    local function add(t, lv) L[#L + 1] = { t, lv or "ok" } if lv == "bad" then bad += 1 end end
+    if not hum or not char then add("Sem personagem carregado.", "bad") return L, bad end
+    local rig = XT.rigOf(hum)
+    add("Rig do personagem: " .. rig .. "  (o jogo define; o script não troca)")
+    local want = rig == "R6" and { "Head", "Torso", "Left Arm", "Right Arm", "Left Leg", "Right Leg" } or BODY_PARTS
+    local missing = {}
+    for _, n in ipairs(want) do if not char:FindFirstChild(n) then missing[#missing + 1] = n end end
+    if #missing == 0 then add("Partes do corpo: ok")
+    else add("Partes que faltam para " .. rig .. ": " .. table.concat(missing, ", "), "bad") end
+    local a = char:FindFirstChild("Animate")
+    if not a then add("Script Animate: NÃO existe (o jogo usa animação própria; packs não têm efeito)", "warn")
+    elseif a.Disabled then add("Script Animate: DESATIVADO (use Reparar animação)", "bad")
+    else add("Script Animate: ativo") end
+    local animator = hum:FindFirstChildOfClass("Animator")
+    if animator then add("Animator: ok (" .. #animator:GetPlayingAnimationTracks() .. " animação(ões) tocando)")
+    else add("Animator: não encontrado", "warn") end
+    if a then
+        for _, prop in ipairs(XT.ANIM_ORDER) do
+            local node = animNode(char, ANIM_MAP[prop][1])
+            local nm = ANIM_LABEL[prop] or prop
+            local fromSkin = state.prop[prop] and " (da skin)" or ""
+            if not node then add(nm .. ": nó do Animate não encontrado", "warn")
+            else
+                local id = node.AnimationId
+                if id == nil or id == "" then add(nm .. ": sem AnimationId" .. fromSkin, "bad")
+                else
+                    local kind = XT.animKind(id)
+                    if kind == "R6" or kind == "R15" then
+                        if kind == rig then add(nm .. ": " .. kind .. " ✔" .. fromSkin)
+                        else add(nm .. ": animação " .. kind .. " em rig " .. rig .. " ✘ INCOMPATÍVEL" .. fromSkin, "bad") end
+                    elseif kind == "both" then add(nm .. ": ok (R6/R15)" .. fromSkin)
+                    else
+                        local sp = state.prop[prop]
+                        if sp and tostring(id) == "rbxassetid://" .. tostring(sp) then
+                            add(nm .. ": o pack da skin não carregou (id do pacote, não é animação) ✘" , "bad")
+                        else add(nm .. ": não deu para inspecionar" .. fromSkin, "warn") end
+                    end
+                end
+            end
+        end
+    end
+    for prop, why in pairs(XT.animBad or {}) do
+        add("Ignorada na última aplicação: " .. (ANIM_LABEL[prop] or prop) .. " — " .. why, "warn")
+    end
+    return L, bad
+end
+
+-- conserta: devolve ao original o que for incompativel/quebrado, tira da skin e reinicia o Animate
+XT.rigFix = function()
+    local hum, char = getHum()
+    if not hum or not char then return 0, false end
+    local rig = XT.rigOf(hum)
+    local fixed = 0
+    for prop, paths in pairs(ANIM_MAP) do
+        for i, path in ipairs(paths) do
+            local n = animNode(char, path)
+            if n then
+                local id = n.AnimationId
+                local kind = XT.animKind(id)
+                local sp = state.prop[prop]
+                local wrong = (kind == "R6" or kind == "R15") and kind ~= rig
+                local broken = sp ~= nil and kind == "unknown" and tostring(id) == "rbxassetid://" .. tostring(sp)
+                if wrong or broken then
+                    local o = orig and orig.anim[prop .. i]
+                    if o then n.AnimationId = o end
+                    state.prop[prop] = nil
+                    fixed += 1
+                end
+            end
+        end
+    end
+    lastAnimSig = ""
+    XT.animBad = {}
+    local restarted = XT.restartAnimate(char)
+    return fixed, restarted
+end
+
 local function applyAnims(model, st)
     local sig = {}
     for prop in pairs(ANIM_MAP) do sig[#sig + 1] = prop .. "=" .. tostring(st.prop[prop] or 0) end
@@ -879,18 +1032,27 @@ local function applyAnims(model, st)
     sig = table.concat(sig, ";")
     if sig == lastAnimSig then return end
     lastAnimSig = sig
+    local hum0 = model:FindFirstChildOfClass("Humanoid")
+    local rig = XT.rigOf(hum0)
+    XT.animBad = {}
     for prop, paths in pairs(ANIM_MAP) do
         local id = st.prop[prop]
         for i, path in ipairs(paths) do
             local n = animNode(model, path)
             if n then
-                if id then n.AnimationId = resolveAnimId(id, i)
-                elseif orig.anim[prop .. i] then n.AnimationId = orig.anim[prop .. i] end
+                local useId = nil
+                if id then
+                    local rid = resolveAnimId(id, i)
+                    local why = hum0 and XT.animProblem(rid, id, rig)
+                    if why then XT.animBad[prop] = why else useId = rid end
+                end
+                if useId then n.AnimationId = useId
+                elseif orig.anim[prop .. i] then n.AnimationId = orig.anim[prop .. i] end   -- sem animacao da skin OU incompativel: mantem a original
             end
         end
     end
     local a = model:FindFirstChild("Animate")
-    local hum = model:FindFirstChildOfClass("Humanoid")
+    local hum = hum0
     if hum then
         local animator = hum:FindFirstChildOfClass("Animator")
         if animator then
@@ -898,6 +1060,12 @@ local function applyAnims(model, st)
         end
     end
     if a then a.Disabled = true task.wait() a.Disabled = false end
+    if next(XT.animBad) then
+        local parts = {}
+        for prop, why in pairs(XT.animBad) do parts[#parts + 1] = (ANIM_LABEL[prop] or prop) .. " (" .. why .. ")" end
+        table.sort(parts)
+        pcall(notify, "Animação da skin ignorada para não travar o boneco: " .. table.concat(parts, "; "))
+    end
 end
 
 -- v3.3: DIFF antes de aplicar. Compara o ultimo estado aplicado COM SUCESSO com o atual.
@@ -2385,24 +2553,15 @@ local function makeCard(cat, it)
     }, thumb)
     corner(priceChip, 6)
     mk("UIPadding", { PaddingLeft = UDim.new(0, 6), PaddingRight = UDim.new(0, 6) }, priceChip)
-    local buyStroke = mk("UIStroke", { Color = Color3.fromRGB(255, 205, 60), Thickness = 1.5, ApplyStrokeMode = Enum.ApplyStrokeMode.Border, Enabled = false }, priceChip)
-    -- v3.10: tocar na etiqueta de um item COMPRAVEL abre o prompt oficial de compra do Roblox (quem confirma e voce, la)
-    local buyHit = mk("TextButton", {
-        Text = "", Size = UDim2.new(1, 12, 1, 8), Position = UDim2.fromOffset(-6, -4), BackgroundTransparency = 1, AutoButtonColor = false, ZIndex = 4, Visible = false,
-    }, priceChip)
-    local function setPrice(txt, kind, buy)
+    -- v5.3: a etiqueta e so informativa (a compra por toque nela foi removida; compra fica em PRESETS > ITENS)
+    local function setPrice(txt, kind)
         if not txt or not priceChip.Parent then return end
         priceChip.Text = txt
         priceChip.TextColor3 = (kind == "free" and C.good) or (kind == "paid" and Color3.fromRGB(255, 205, 60))
             or (kind == "resale" and Color3.fromRGB(150, 190, 255)) or C.dim
         priceChip.Visible = true
-        buyStroke.Enabled = buy == true
-        buyHit.Visible = buy == true
     end
-    buyHit.MouseButton1Click:Connect(function()
-        if XT.buyItem then XT.buyItem(it) end
-    end)
-    setPrice(it.ptxt, it.pkind, it.pbuy)
+    setPrice(it.ptxt, it.pkind)
     mk("TextLabel", {
         Text = it.name, Size = UDim2.new(1, -8, 0, 36), Position = UDim2.fromOffset(4, 120), BackgroundTransparency = 1,
         TextColor3 = C.text, Font = Enum.Font.GothamMedium, TextSize = 12, TextWrapped = true, TextTruncate = Enum.TextTruncate.AtEnd,
@@ -3637,6 +3796,7 @@ XT.buildItems = function()
     local TAB_H = 30
     local PROP_LABEL = { Shirt = "Camisa", Pants = "Calça", GraphicTShirt = "Camiseta gráfica", MoodAnimation = "Animação facial" }
     local lblsById = {}
+    local priceById, buyRefs, pricing = {}, {}, {}   -- v5.3: preco/compravel por id de asset, botoes Comprar vivos, ids em consulta
 
     local bar = mk("Frame", { Size = UDim2.new(1, 0, 0, TAB_H), Position = UDim2.fromOffset(0, SB_H + 8), BackgroundTransparency = 1 }, presetFrame)
     mk("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 6) }, bar)
@@ -3734,6 +3894,49 @@ XT.buildItems = function()
         end)
     end
 
+    -- v5.3: botao Comprar so aparece quando o item e realmente compravel (preco > 0 ou gratis, nao colecionavel, nao fora de venda)
+    local GOLD, GOLD_TXT = Color3.fromRGB(255, 205, 60), Color3.fromRGB(35, 26, 0)
+    local function applyBuy(id)
+        local p = priceById[id]
+        for _, b in ipairs(buyRefs[id] or {}) do
+            if b.Parent then
+                b.Visible = true
+                if p == nil then
+                    b.Text, b.BackgroundColor3, b.TextColor3 = "Comprar", GOLD, GOLD_TXT
+                elseif p.buy then
+                    b.Text = ((p.kind == "free") and "Obter\n" or "Comprar\n") .. p.txt
+                    b.BackgroundColor3, b.TextColor3 = GOLD, GOLD_TXT
+                else
+                    b.Text = p.txt and ("Indisp.\n" .. p.txt) or "Indisp."
+                    b.BackgroundColor3, b.TextColor3 = C.btn, C.dim
+                end
+            end
+        end
+    end
+
+    local function fetchPrices(ids)
+        local need = {}
+        for _, id in ipairs(ids) do
+            if priceById[id] == nil and not pricing[id] then
+                pricing[id] = true
+                need[#need + 1] = id
+            end
+        end
+        if #need == 0 then return end
+        task.spawn(function()
+            local _, info = details(need, Enum.AvatarItemType.Asset)
+            for _, id in ipairs(need) do
+                pricing[id] = nil
+                local d = info[id]
+                if d then   -- sem resposta da API: nao grava, tenta de novo no proximo render
+                    local txt, kind, buy = XT.priceText(d)
+                    priceById[id] = { txt = txt, kind = kind, buy = (buy == true and txt ~= nil) }
+                    applyBuy(id)
+                end
+            end
+        end)
+    end
+
     local render
     local function commit()
         active = true
@@ -3773,11 +3976,12 @@ XT.buildItems = function()
 
     render = function()
         for _, c in ipairs(list:GetChildren()) do if c:IsA("GuiObject") then c:Destroy() end end
-        lblsById = {}
+        lblsById, buyRefs = {}, {}
         if #I.rows == 0 then
             label("Nenhum item na skin. Equipe itens nas outras abas.", list, UDim2.new(1, -8, 0, 40), nil, 14, C.dim)
             return
         end
+        local priceIds = {}
         for idx, r in ipairs(I.rows) do
             local off = r.status == "off"
             local card = mk("Frame", { Size = UDim2.new(1, -8, 0, 64), BackgroundColor3 = C.card, LayoutOrder = idx }, list)
@@ -3786,34 +3990,72 @@ XT.buildItems = function()
                 Size = UDim2.fromOffset(48, 48), Position = UDim2.fromOffset(8, 8), BackgroundColor3 = C.bg,
                 Image = "rbxthumb://type=Asset&id=" .. r.id .. "&w=150&h=150", ImageTransparency = off and 0.6 or 0, BorderSizePixel = 0,
             }, card)
-            local reserve = off and 184 or 102
             local nm = nameFor(r)
-            local nameLbl = label(nm or ("ID " .. r.id), card, UDim2.new(1, -(64 + reserve), 0, 26), UDim2.fromOffset(64, 8), 14, off and C.dim or C.text)
+            local nameLbl = label(nm or ("ID " .. r.id), card, UDim2.new(1, -72, 0, 26), UDim2.fromOffset(64, 8), 14, off and C.dim or C.text)
             nameLbl.Font = Enum.Font.GothamMedium
             nameLbl.TextWrapped = false
             nameLbl.TextTruncate = Enum.TextTruncate.AtEnd
-            local sub = label(slotLabel(r.kind, r.slot) .. (off and "  ·  removido (temporário)" or ""), card, UDim2.new(1, -(64 + reserve), 0, 18), UDim2.fromOffset(64, 36), 11, C.dim)
+            local sub = label(slotLabel(r.kind, r.slot) .. (off and "  ·  removido (temporário)" or ""), card, UDim2.new(1, -72, 0, 18), UDim2.fromOffset(64, 36), 11, C.dim)
             sub.TextWrapped = false
             sub.TextTruncate = Enum.TextTruncate.AtEnd
             lblsById[r.id] = lblsById[r.id] or {}
             table.insert(lblsById[r.id], nameLbl)
             if not nm then fetchName(r.id) end
 
+            -- v5.3: fileira de botoes alinhada a direita (UIListLayout). Quando outro botao aparece no mesmo lugar
+            -- (Remover -> Restaurar/Excluir, ou o Comprar chegando depois da consulta de preco), os demais deslocam
+            -- para a esquerda sozinhos e nunca ficam um dentro do outro; o texto do card encolhe junto.
+            local act = mk("Frame", {
+                Size = UDim2.fromOffset(0, 34), AutomaticSize = Enum.AutomaticSize.X, AnchorPoint = Vector2.new(1, 0.5),
+                Position = UDim2.new(1, -8, 0.5, 0), BackgroundTransparency = 1,
+            }, card)
+            mk("UIListLayout", {
+                FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder,
+                VerticalAlignment = Enum.VerticalAlignment.Center,
+            }, act)
+            local function fitText()
+                local w = math.max(40, card.AbsoluteSize.X - act.AbsoluteSize.X - 64 - 16)
+                nameLbl.Size = UDim2.new(0, w, 0, 26)
+                sub.Size = UDim2.new(0, w, 0, 18)
+            end
+            act:GetPropertyChangedSignal("AbsoluteSize"):Connect(fitText)
+            card:GetPropertyChangedSignal("AbsoluteSize"):Connect(fitText)
+            fitText()
+
+            local buyBtn = button("Comprar", act, UDim2.fromOffset(86, 34), nil, Color3.fromRGB(255, 205, 60), function()
+                local p = priceById[r.id]
+                if p ~= nil and not p.buy then
+                    notify("Item indisponível para compra aqui (fora de venda, só revenda ou colecionável).")
+                    return
+                end
+                XT.buyItem({ id = r.id, name = nameFor(r) or ("ID " .. r.id) })
+            end)
+            buyBtn.LayoutOrder = 1
+            buyBtn.TextColor3 = Color3.fromRGB(35, 26, 0)
+            buyBtn.TextSize = 11
+            buyRefs[r.id] = buyRefs[r.id] or {}
+            table.insert(buyRefs[r.id], buyBtn)
+            applyBuy(r.id)
+            if priceById[r.id] == nil then priceIds[#priceIds + 1] = r.id end
+
             if not off then
-                button("Remover", card, UDim2.fromOffset(86, 34), UDim2.new(1, -94, 0.5, -17), C.bad, function()
+                local rem = button("Remover", act, UDim2.fromOffset(86, 34), nil, C.bad, function()
                     takeOut(r)
                     r.status = "off"
                     commit()
                     notify("Item removido (temporário). Restaure na aba ITENS.")
                 end)
+                rem.LayoutOrder = 2
             else
-                button("Restaurar", card, UDim2.fromOffset(88, 34), UDim2.new(1, -176, 0.5, -17), C.good, function()
+                local rest = button("Restaurar", act, UDim2.fromOffset(88, 34), nil, C.good, function()
                     putBack(r)
                     r.status = "on"
                     commit()
                     notify("Item restaurado.")
                 end)
-                local del = button("Excluir", card, UDim2.fromOffset(76, 34), UDim2.new(1, -84, 0.5, -17), C.bad)
+                rest.LayoutOrder = 2
+                local del = button("Excluir", act, UDim2.fromOffset(76, 34), nil, C.bad)
+                del.LayoutOrder = 3
                 local stage, tok = 0, 0
                 del.MouseButton1Click:Connect(function()
                     stage += 1
@@ -3835,6 +4077,7 @@ XT.buildItems = function()
                 end)
             end
         end
+        fetchPrices(priceIds)
     end
 
     local function setMode(m)
@@ -5418,6 +5661,52 @@ do
         for name, b in pairs(segBtns) do b.BackgroundTransparency = (name == cur) and 0 or 1 end
     end
     refreshers.rig()
+
+    -- v5.2: VERIFICADOR DE RIG. Mostra se o rig, o Animate e cada animacao (parado/andar/correr...) combinam.
+    local row2 = mk("Frame", { Size = UDim2.new(1, 0, 0, 36), BackgroundTransparency = 1, LayoutOrder = nextOrder() }, frame)
+    local chkBtn = button("Verificar rig", row2, UDim2.new(0.5, -3, 1, 0), UDim2.fromOffset(0, 0), C.accent)
+    local fixBtn = button("Reparar animação", row2, UDim2.new(0.5, -3, 1, 0), UDim2.new(0.5, 3, 0, 0), C.good)
+    local rep = mk("TextLabel", {
+        Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1,
+        TextColor3 = C.dim, Font = Enum.Font.Gotham, TextSize = 12, TextWrapped = true, RichText = true,
+        TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top,
+        Text = "Boneco sem animação? Toque em Verificar rig para ver se o rig (R6/R15) combina com as animações da skin.",
+        LayoutOrder = nextOrder(),
+    }, frame)
+    local LV = { ok = "rgb(120,220,140)", warn = "rgb(255,205,60)", bad = "rgb(255,110,110)" }
+    local MARK = { ok = "✔ ", warn = "! ", bad = "✘ " }
+    local busy = false
+    local function runCheck()
+        if busy then return end
+        busy = true
+        rep.Text = "Verificando..."
+        task.spawn(function()
+            local ok, L, bad = pcall(XT.rigCheck)
+            busy = false
+            if not ok then rep.Text = "Erro no verificador: " .. tostring(L) return end
+            local out = {}
+            for _, ln in ipairs(L) do
+                local t = ln[1]:gsub("&", "&amp;"):gsub("<", "&lt;"):gsub(">", "&gt;")
+                out[#out + 1] = ('<font color="%s">%s%s</font>'):format(LV[ln[2]] or LV.ok, MARK[ln[2]] or "", t)
+                print("[CAT rig] " .. ln[1])
+            end
+            out[#out + 1] = bad == 0 and "<b>Nenhum problema encontrado.</b>"
+                or ("<b>" .. bad .. " problema(s) encontrado(s). Toque em Reparar animação.</b>")
+            rep.Text = table.concat(out, "\n")
+        end)
+    end
+    XT.runRigCheck = runCheck
+    chkBtn.MouseButton1Click:Connect(runCheck)
+    fixBtn.MouseButton1Click:Connect(function()
+        task.spawn(function()
+            local ok, n, restarted = pcall(XT.rigFix)
+            if not ok then notify("Erro ao reparar: " .. tostring(n)) return end
+            if n > 0 then notify(("Reparado: %d animação(ões) incompatível(is) saiu(íram) da skin e o Animate foi reiniciado."):format(n))
+            elseif restarted then notify("Nada incompatível. Animate reiniciado.")
+            else notify("Este jogo não tem o script Animate: não há o que reparar.") end
+            runCheck()
+        end)
+    end)
 end
 
 track(UIS.InputChanged:Connect(function(i)
@@ -5679,7 +5968,7 @@ XT.runTutorial = function(mode)   -- mode = "new": so as novidades (para quem ja
           target = function() return table.pack(idBox, idBtn) end },
 
         { title = "Cards dos itens",
-          body = "Cada card é um item do catálogo. Toque na [[imagem]] para equipar e toque de novo para tirar.\n\nO contorno [[verde]] marca o que está equipado agora. No canto de baixo da imagem aparece o [[preço]] em Robux (ou Grátis / Fora de venda). Se a etiqueta tiver [[borda dourada]], toque nela para [[comprar]]: abre a janela oficial do Roblox e quem confirma é você. Tudo é aplicado só no seu cliente: apenas você vê.",
+          body = "Cada card é um item do catálogo. Toque na [[imagem]] para equipar e toque de novo para tirar.\n\nO contorno [[verde]] marca o que está equipado agora. No canto de baixo da imagem aparece o [[preço]] em Robux (ou Grátis / Fora de venda). Para [[comprar]] um item, use o botão [[Comprar]] na aba PRESETS > ITENS. Tudo é aplicado só no seu cliente: apenas você vê.",
           target = function() return firstCard() or grid end },
 
         { title = "Favoritar",
@@ -5732,7 +6021,7 @@ XT.runTutorial = function(mode)   -- mode = "new": so as novidades (para quem ja
           target = function() return avatarBar end },
 
         { title = "Construir",
-          body = "Funciona como o editor de avatar do Roblox: o [[triângulo]] controla o tipo de corpo (Clássico, Esguio, Normal), o [[quadrado]] controla largura e altura e a [[barra]] muda o tamanho da cabeça.\n\nO R6/R15 é só informativo (o cliente não consegue trocar o rig). O botão vermelho no fim redefine as proporções.",
+          body = "Funciona como o editor de avatar do Roblox: o [[triângulo]] controla o tipo de corpo (Clássico, Esguio, Normal), o [[quadrado]] controla largura e altura e a [[barra]] muda o tamanho da cabeça.\n\nO R6/R15 é só informativo (o cliente não consegue trocar o rig). Se o boneco ficar sem animação, use [[Verificar rig]] e [[Reparar animação]]. O botão vermelho no fim redefine as proporções.",
           prep = function() selCat("body", "Construir") end,
           target = function() return XT.buildFrame end },
 
@@ -5773,7 +6062,7 @@ XT.runTutorial = function(mode)   -- mode = "new": so as novidades (para quem ja
           target = function() return table.pack(nameBox, saveBtn) end },
 
         { title = "SKINS, ITENS e EDIT",
-          body = "[[SKINS]]: a lista dos presets salvos.\n\n[[ITENS]]: tudo que a skin tem agora (acessórios, roupas, partes do corpo, animações), com [[Remover]], [[Restaurar]] e [[Excluir]].\n\n[[EDIT]]: ajusta cada acessório em tempo real com sliders de [[Position]], [[Rotation]] e [[Size]], com passo fino. As edições entram no preset salvo.",
+          body = "[[SKINS]]: a lista dos presets salvos.\n\n[[ITENS]]: tudo que a skin tem agora (acessórios, roupas, partes do corpo, animações), com [[Comprar]] (quando o item é vendido; abre a janela oficial do Roblox e quem confirma é você), [[Remover]], [[Restaurar]] e [[Excluir]].\n\n[[EDIT]]: ajusta cada acessório em tempo real com sliders de [[Position]], [[Rotation]] e [[Size]], com passo fino. As edições entram no preset salvo.",
           prep = function() selTab("presets") end,
           target = function() return table.pack(findBtn("SKINS"), findBtn("ITENS"), findBtn("EDIT")) end },
 
@@ -6239,6 +6528,14 @@ track(Players.LocalPlayer.Chatted:Connect(function(msg)
     if msg:lower() == "/ctopen" then
         buildQuickList()
         openQuickMenu()
+    elseif msg:lower() == "/ctrig" then   -- v5.2: relatorio do rig no Output (F9)
+        task.spawn(function()
+            local ok, L, bad = pcall(XT.rigCheck)
+            if ok then
+                for _, ln in ipairs(L) do print("[CAT rig] " .. ln[1]) end
+                notify(bad == 0 and "Rig verificado: sem problemas (detalhes no Output)." or (bad .. " problema(s) de rig: veja o Output (F9)."))
+            end
+        end)
     end
 end))
 

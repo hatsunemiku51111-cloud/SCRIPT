@@ -1705,6 +1705,399 @@ local function hookChar(char, fresh)
     end)
 end
 
+---------------------------------------------------------------- v5.15: SKIN COMPARTILHADA (relay WebSocket)
+-- Quem roda este script e se conecta ao mesmo relay (mesmo canal + mesmo servidor do Roblox) ve a skin dos outros.
+-- Cada cliente publica o proprio estado (acc, partes do corpo, roupas, cores) e aplica LOCALMENTE nos personagens dos outros.
+-- NAO e compartilhado: animacoes, emotes, escala, edicoes da aba EDIT (o Animate dos outros roda no cliente deles).
+-- Config (opcional, antes de executar o script):  getgenv().CATALAGO_SHARE = { url = "ws://HOST:8787", channel = "meucanal" }
+-- Controle em runtime: getgenv().CATALAGO_SHARE_API.start() / .stop() / .status()
+-- Sem locals de topo (limite de 200): tudo em do-block + XT.
+do
+    local MPS_ = MPS
+    local SH = { running = false, ready = false, ws = nil, token = 0, peers = {}, queue = {}, resend = false, rejected = {} }
+    XT.share = SH
+    SH.cfg = {
+        url = "wss://catalago-relay.onrender.com", -- relay no Render (URL fixa)
+        channel = "meucanal",       -- so enxerga quem usa o mesmo canal
+        verifyAssetType = true,     -- confere o tipo do asset recebido (GetProductInfo) antes de carregar
+        publishEvery = 0.5,         -- segundos entre checagens do proprio estado
+    }
+    local user = genv.CATALAGO_SHARE
+    if type(user) == "table" then for k, v in pairs(user) do SH.cfg[k] = v end end
+
+    local MAX_BYTES, MAX_PER_TYPE, MAX_TOTAL = 12000, 12, 40
+    local SHARE_PROPS = { "Shirt", "Pants", "GraphicTShirt", "Head", "Torso", "LeftArm", "RightArm", "LeftLeg", "RightLeg" }
+
+    local ACC_TYPES = {}
+    for _, it in ipairs(Enum.AccessoryType:GetEnumItems()) do ACC_TYPES[it.Name] = true end
+
+    -- Nomes de Enum.AssetType aceitos como "visual de avatar". Lista minha (nao validada em jogo): se um item legitimo for
+    -- rejeitado, o log [CAT share] mostra o nome do tipo; acrescente aqui.
+    local ALLOWED_ASSET = {}
+    for _, n in ipairs({ "Hat", "TShirt", "Shirt", "Pants", "Head", "Face", "Torso", "RightArm", "LeftArm", "LeftLeg", "RightLeg",
+        "HairAccessory", "FaceAccessory", "NeckAccessory", "ShoulderAccessory", "FrontAccessory", "BackAccessory", "WaistAccessory",
+        "TShirtAccessory", "ShirtAccessory", "PantsAccessory", "JacketAccessory", "SweaterAccessory", "ShortsAccessory",
+        "LeftShoeAccessory", "RightShoeAccessory", "DressSkirtAccessory", "EyebrowAccessory", "EyelashAccessory", "DynamicHead" }) do
+        ALLOWED_ASSET[n] = true
+    end
+
+    local function say(msg)
+        print("[CAT share] " .. msg)
+        if notify then pcall(notify, "Compartilhar: " .. msg) end
+    end
+
+    local function validId(v)
+        return type(v) == "number" and v == v and v > 0 and v < 2 ^ 53 and v == math.floor(v)
+    end
+
+    -- Reduz QUALQUER estado (proprio ou recebido) ao subconjunto compartilhavel, com limites. Nunca confia no formato.
+    local function sanitize(st)
+        if type(st) ~= "table" then return nil end
+        local out = { acc = {}, prop = {}, colors = {}, emotes = {}, scale = {}, accEdit = {} }
+        local total = 0
+        if type(st.acc) == "table" then
+            for t, list in pairs(st.acc) do
+                if type(t) == "string" and ACC_TYPES[t] and type(list) == "table" then
+                    local l = {}
+                    for i = 1, math.min(#list, MAX_PER_TYPE) do
+                        local id = list[i]
+                        if validId(id) and total < MAX_TOTAL then l[#l + 1] = id total += 1 end
+                    end
+                    if #l > 0 then out.acc[t] = l end
+                end
+            end
+        end
+        if type(st.prop) == "table" then
+            for _, k in ipairs(SHARE_PROPS) do
+                local v = st.prop[k]
+                if validId(v) then out.prop[k] = v end
+            end
+        end
+        if type(st.colors) == "table" then
+            for _, k in ipairs(COLOR_KEYS) do
+                local c = st.colors[k]
+                if type(c) == "table" then
+                    local r, g, b = c[1], c[2], c[3]
+                    local function ok01(x) return type(x) == "number" and x == x and x >= 0 and x <= 1 end
+                    if ok01(r) and ok01(g) and ok01(b) then out.colors[k] = { r, g, b } end
+                end
+            end
+        end
+        return out
+    end
+
+    -- assinatura canonica (ordem fixa) para detectar mudanca sem depender da ordem de pairs
+    local function canon(st)
+        local parts, types = {}, {}
+        for t in pairs(st.acc) do types[#types + 1] = t end
+        table.sort(types)
+        for _, t in ipairs(types) do
+            local ids = {}
+            for i, id in ipairs(st.acc[t]) do ids[i] = string.format("%.0f", id) end
+            parts[#parts + 1] = "a:" .. t .. "=" .. table.concat(ids, ",")
+        end
+        for _, k in ipairs(SHARE_PROPS) do
+            if st.prop[k] then parts[#parts + 1] = "p:" .. k .. "=" .. string.format("%.0f", st.prop[k]) end
+        end
+        for _, k in ipairs(COLOR_KEYS) do
+            local c = st.colors[k]
+            if c then parts[#parts + 1] = string.format("c:%s=%.4f,%.4f,%.4f", k, c[1], c[2], c[3]) end
+        end
+        return table.concat(parts, ";")
+    end
+
+    ---------------------------------------------------------------- verificacao do tipo do asset
+    local typeCache = {}   -- id -> nome do AssetType | false (id existe mas tipo desconhecido)
+    local function assetTypeName(id)
+        local c = typeCache[id]
+        if c ~= nil then return c end
+        local ok, info = pcall(function() return MPS_:GetProductInfo(id, Enum.InfoType.Asset) end)
+        if not ok then return nil end   -- falha de rede: nao grava, tenta de novo depois
+        local name = false
+        if type(info) == "table" and type(info.AssetTypeId) == "number" then
+            local ok2, item = pcall(function() return Enum.AssetType:FromValue(info.AssetTypeId) end)
+            if ok2 and item then name = item.Name end
+        end
+        typeCache[id] = name
+        return name
+    end
+
+    -- devolve copia do estado so com os ids cujo tipo e permitido
+    local function filterVerified(st)
+        local ids, seen = {}, {}
+        local function add(id) if not seen[id] then seen[id] = true ids[#ids + 1] = id end end
+        for _, l in pairs(st.acc) do for _, id in ipairs(l) do add(id) end end
+        for _, v in pairs(st.prop) do add(v) end
+        local pending = 0
+        for _, id in ipairs(ids) do
+            if typeCache[id] == nil then
+                pending += 1
+                task.spawn(function() assetTypeName(id) pending -= 1 end)
+            end
+        end
+        local t0 = os.clock()
+        while pending > 0 and os.clock() - t0 < 12 do task.wait(0.1) end
+        local function good(id)
+            local n = typeCache[id]
+            if n and ALLOWED_ASSET[n] then return true end
+            if not SH.rejected[id] then
+                SH.rejected[id] = true
+                print(("[CAT share] id %.0f rejeitado (tipo: %s)"):format(id, tostring(n)))
+            end
+            return false
+        end
+        local out = { acc = {}, prop = {}, colors = st.colors, emotes = {}, scale = {}, accEdit = {} }
+        for t, l in pairs(st.acc) do
+            local nl = {}
+            for _, id in ipairs(l) do if good(id) then nl[#nl + 1] = id end end
+            if #nl > 0 then out.acc[t] = nl end
+        end
+        for k, v in pairs(st.prop) do if good(v) then out.prop[k] = v end end
+        return out
+    end
+
+    ---------------------------------------------------------------- aplicar no personagem de outro jogador
+    -- applyStateTo usa o `orig` GLOBAL (original do SEU personagem). Aqui cada jogador remoto tem o proprio `orig`, trocado so durante a
+    -- aplicacao. A parte que yielda (carregar assets) roda ANTES da troca; a troca em si e sincrona.
+    local function applyNow(peer, plr, char, st)
+        while applying do task.wait() end
+        applying = true
+        local sOrig, sAnim, sLast, sMethod = orig, lastAnimSig, XT.lastApplied, methodUsed
+        local ok, missing, err = pcall(function()
+            if peer.char ~= char or not peer.orig then
+                takeOriginal(char)
+                peer.orig, peer.char = orig, char
+            end
+            orig = peer.orig
+            return applyStateTo(char, st, false)   -- live=false: sem escala/animacao/mood (dependem do SEU personagem)
+        end)
+        orig, lastAnimSig, XT.lastApplied, methodUsed = sOrig, sAnim, sLast, sMethod
+        applying = false
+        if dirty then task.spawn(applyState) end   -- um apply local pedido durante o nosso foi adiado: dispara agora
+        if not ok then print("[CAT share] erro ao aplicar em " .. plr.Name .. ": " .. tostring(missing)) return false end
+        if missing == nil then print("[CAT share] falha ao aplicar em " .. plr.Name .. ": " .. tostring(err)) return false end
+        if missing > 0 then print(("[CAT share] %s: %d item(ns) nao carregaram"):format(plr.Name, missing)) end
+        return true
+    end
+
+    local function applyPeer(uid)
+        local peer = SH.peers[uid]
+        local plr = Players:GetPlayerByUserId(uid)
+        if not peer or not plr or plr == LP then return end
+        local char = plr.Character
+        if not char or not char.Parent then return end   -- CharacterAdded recoloca na fila
+        if not char:WaitForChild("Humanoid", 10) then return end
+        local t0 = os.clock()
+        while os.clock() - t0 < 6 do
+            local okL, loaded = pcall(function() return plr:HasAppearanceLoaded() end)
+            if not okL or loaded then break end
+            task.wait(0.2)
+        end
+        if peer.char ~= char then XT.waitAppearanceSettled(char, XT.SETTLE_QUIET, XT.SETTLE_MAX) end
+        peer = SH.peers[uid]
+        if not peer or plr.Character ~= char or not char.Parent then return end
+        local sig = peer.sig
+        local st = peer.st
+        if SH.cfg.verifyAssetType then st = filterVerified(st) end
+        preload(collectIds(st))
+        peer = SH.peers[uid]
+        if not peer or peer.sig ~= sig or plr.Character ~= char or not char.Parent then
+            SH.queue[uid] = true   -- mudou enquanto carregava: refaz com o estado novo
+            return
+        end
+        if applyNow(peer, plr, char, st) then
+            peer.applied = sig
+            pcall(function() char:SetAttribute("CAT_SHARED", sig) end)
+        end
+    end
+
+    -- remove a skin compartilhada de um personagem (volta ao original dele)
+    local function revertPeer(peer, plr)
+        local char = plr and plr.Character
+        if not peer or not peer.orig or peer.char ~= char or not char or not char.Parent then return end
+        while applying do task.wait() end
+        applying = true
+        local sOrig, sAnim, sLast, sMethod = orig, lastAnimSig, XT.lastApplied, methodUsed
+        orig = peer.orig
+        pcall(applyStateTo, char, emptyState(), false)
+        orig, lastAnimSig, XT.lastApplied, methodUsed = sOrig, sAnim, sLast, sMethod
+        applying = false
+        if dirty then task.spawn(applyState) end
+        pcall(function() char:SetAttribute("CAT_SHARED", nil) end)
+    end
+
+    SH.clearPeer = function(uid)
+        local peer = SH.peers[uid]
+        SH.peers[uid] = nil
+        SH.queue[uid] = nil
+        if peer then task.spawn(revertPeer, peer, Players:GetPlayerByUserId(uid)) end
+    end
+
+    SH.setPeer = function(uid, st)
+        local sig = canon(st)
+        if sig == "" then SH.clearPeer(uid) return end
+        local peer = SH.peers[uid]
+        if peer and peer.sig == sig then return end
+        if peer then
+            peer.st, peer.sig = st, sig
+        else
+            SH.peers[uid] = { st = st, sig = sig }
+        end
+        SH.queue[uid] = true
+    end
+
+    ---------------------------------------------------------------- rede
+    local function roomName()
+        local job = game.JobId
+        if job == "" then job = "place" .. tostring(game.PlaceId) end
+        return tostring(SH.cfg.channel) .. "|" .. job
+    end
+
+    SH.send = function(tbl)
+        local ws = SH.ws
+        if not ws or not SH.ready then return false end
+        local ok, js = pcall(function() return HttpService:JSONEncode(tbl) end)
+        if not ok then return false end
+        if #js > MAX_BYTES then say("estado grande demais para enviar (" .. #js .. " bytes)") return false end
+        return (pcall(function() ws:Send(js) end))
+    end
+
+    SH.onMessage = function(raw)
+        if type(raw) ~= "string" or #raw > MAX_BYTES * 2 then return end
+        local ok, msg = pcall(function() return HttpService:JSONDecode(raw) end)
+        if not ok or type(msg) ~= "table" then return end
+        local uid = msg.uid
+        if type(uid) ~= "number" or uid ~= math.floor(uid) or uid == LP.UserId then return end
+        if msg.t == "state" then
+            local st = sanitize(msg.st)
+            if st then SH.setPeer(uid, st) end
+        elseif msg.t == "clear" or msg.t == "leave" then
+            SH.clearPeer(uid)
+        end
+    end
+
+    local function connectOnce(tok)
+        local okW, WS = pcall(function() return WebSocket end)
+        if not okW or type(WS) ~= "table" or type(WS.connect) ~= "function" then
+            say("este executor nao tem WebSocket.connect")
+            return false
+        end
+        local ok, ws = pcall(function() return WS.connect(SH.cfg.url) end)
+        if not ok or not ws then return false end
+        SH.ws = ws
+        ws.OnMessage:Connect(function(m) if SH.token == tok then SH.onMessage(m) end end)
+        ws.OnClose:Connect(function()
+            if SH.token == tok and SH.ws == ws then SH.ready = false SH.ws = nil end
+        end)
+        SH.ready = true
+        SH.send({ t = "hello", v = 1, room = roomName(), uid = LP.UserId })
+        SH.resend = true
+        return true
+    end
+
+    local function netLoop(tok)
+        local backoff = 2
+        while SH.running and SH.token == tok do
+            if not SH.ws then
+                if connectOnce(tok) then
+                    say("conectado (canal " .. tostring(SH.cfg.channel) .. ")")
+                    backoff = 2
+                else
+                    task.wait(backoff)
+                    backoff = math.min(backoff * 2, 30)
+                end
+            else
+                task.wait(1)
+            end
+        end
+    end
+
+    local function publishLoop(tok)
+        local lastSig = nil
+        local lastPing = os.clock()
+        while SH.running and SH.token == tok do
+            if SH.ws and SH.ready then
+                local mine = active and sanitize(state) or nil
+                local sig = mine and canon(mine) or ""
+                if sig == "" then mine = nil end
+                if sig ~= lastSig or SH.resend then
+                    SH.resend = false
+                    local payload = mine and { t = "state", st = mine } or { t = "clear" }
+                    if SH.send(payload) then lastSig = sig end
+                end
+                if os.clock() - lastPing > 240 then   -- keepalive: hosts gratis (ex.: Render) hibernam sem trafego por ~15 min
+                    lastPing = os.clock()
+                    SH.send({ t = "ping" })
+                end
+            else
+                lastSig = nil
+            end
+            task.wait(SH.cfg.publishEvery)
+        end
+    end
+
+    local function workerLoop(tok)
+        while SH.running and SH.token == tok do
+            local uid = next(SH.queue)
+            if uid == nil then
+                task.wait(0.2)
+            else
+                SH.queue[uid] = nil
+                local ok, e = pcall(applyPeer, uid)
+                if not ok then print("[CAT share] applyPeer: " .. tostring(e)) end
+            end
+        end
+    end
+
+    ---------------------------------------------------------------- jogadores / respawn
+    local function watchPlayer(plr)
+        if plr == LP then return end
+        SH.conns[#SH.conns + 1] = plr.CharacterAdded:Connect(function()
+            if SH.peers[plr.UserId] then SH.queue[plr.UserId] = true end
+        end)
+        if plr.Character and SH.peers[plr.UserId] then SH.queue[plr.UserId] = true end
+    end
+
+    SH.conns = {}
+    SH.start = function()
+        if SH.running then return end
+        local url = SH.cfg.url
+        if type(url) ~= "string" or url == "" then say("sem url: defina getgenv().CATALAGO_SHARE = { url = \"ws://HOST:PORTA\" }") return end
+        SH.running = true
+        SH.token += 1
+        local tok = SH.token
+        for _, plr in ipairs(Players:GetPlayers()) do watchPlayer(plr) end
+        SH.conns[#SH.conns + 1] = Players.PlayerAdded:Connect(watchPlayer)
+        SH.conns[#SH.conns + 1] = Players.PlayerRemoving:Connect(function(plr) SH.clearPeer(plr.UserId) end)
+        task.spawn(netLoop, tok)
+        task.spawn(publishLoop, tok)
+        task.spawn(workerLoop, tok)
+    end
+
+    SH.stop = function()
+        if not SH.running then return end
+        SH.running = false
+        SH.token += 1
+        if SH.ws and SH.ready then SH.send({ t = "clear" }) end
+        local ws = SH.ws
+        SH.ws, SH.ready = nil, false
+        if ws then pcall(function() ws:Close() end) end
+        for _, c in ipairs(SH.conns) do pcall(function() c:Disconnect() end) end
+        SH.conns = {}
+        for uid in pairs(SH.peers) do SH.clearPeer(uid) end
+    end
+
+    SH.status = function()
+        local n = 0
+        for _ in pairs(SH.peers) do n += 1 end
+        return { running = SH.running, connected = SH.ready, peers = n, url = SH.cfg.url, channel = SH.cfg.channel }
+    end
+
+    genv.CATALAGO_SHARE_API = { start = SH.start, stop = SH.stop, status = SH.status }
+    track({ Disconnect = function() SH.stop() genv.CATALAGO_SHARE_API = nil end })   -- unload() desconecta tudo em conns
+    if type(SH.cfg.url) == "string" and SH.cfg.url ~= "" then task.spawn(SH.start) end
+end
+
 ---------------------------------------------------------------- GUI base
 local function guiParent()
     local ok, p = pcall(function() return gethui and gethui() end)
@@ -1994,6 +2387,7 @@ fab.ZIndex = 200
 fab.Visible = false
 mk("UIStroke", { Color = C.shadow, Thickness = 1.5, ApplyStrokeMode = Enum.ApplyStrokeMode.Border, Transparency = 0.3 }, fab)
 local rootFirstOpen = true
+local selectTab   -- v5.15: declarada antes de showRoot (antes era global nil na 1a abertura)
 local function showRoot()
     rootToken += 1
     rootOpen = true
@@ -6149,7 +6543,7 @@ local function selectCat(cat)
     startSearch(cat, searchBox.Text)
 end
 
-local function selectTab(tab)
+function selectTab(tab)
     currentTab = tab
     if FILTER.close then FILTER.close() end
     skinFrame.Visible = false

@@ -1,5 +1,5 @@
 --[[
-  CATALAGO v5.14 (respawn: removidas as 2 rodadas extras de reaplicacao; uma unica aplicacao certeira apos o jogo estabilizar) / v5.13 (vigia dos itens nao age com o personagem morto) / v5.12 (respawn: espera o jogo estabilizar a aparencia antes de aplicar a skin; log [CAT respawn]) / v5.11 (VIGIA DOS ITENS: restaura a solda dos itens quando outro script os desloca; interruptor em Configuracoes) / v5.10d (animKind: leitor novo + fallback no antigo quando nao reconhece o formato; log [CAT anim] de aplicada/ignorada) / v5.10c (animKind nao destroi mais o clip lido) / v5.10b (animKind sem o aviso de KeyframeSequenceProvider deprecado; tela 3D passa a ficar atras do boneco) / v5.10 (preview "Meu avatar" NASCE na barra lateral, abaixo de PRESETS (continua movel e redimensionavel)) / v5.9 (TUDO no modo 3D no mapa: menu de bundle/pack, balao dos sliders, tutorial, configuracoes, quick menu de skins e launcher agora aparecem NA tela 3D; arrastos (janela do preview, sliders do EDIT, cor da pele, seletores) usam o ponto do canvas sob o mouse via raio da camera) / v5.6 (TUTORIAL atualizado: passo da engrenagem/modo 3D no mapa, minimizar animado, 'novidades' versao 3) / v5.5 (MINIMIZAR no modo 3D: a tela do mapa encolhe e VOA ate a pilula na tela) / v5.4 (transicao ANIMADA entre o modo 2D na tela e o modo 3D no mapa, nos dois sentidos) / v5.3 (engrenagem CONFIG: modo CATALAGO na tela OU 3D no mapa) / v4.1 (botao COMPRAR dentro do menu de bundle/pack + tutorial atualizado: passos novos e 'novidades' para quem ja viu o tutorial) / v4.0 (menu de bundle/pack REFEITO: cabecalho com miniatura, linhas com interruptor, grupos com marcar/limpar, estado equipado, carregando animado, rodape com status) / v3.11 (removida a opcao 'Cores do corpo' do menu de bundle/pack) / v3.10 (COMPRAR: toque na etiqueta de preco abre o prompt oficial) / v3.9 (PRECO nos cards) / v3.8b (TUTORIAL na primeira vez: ver ou pular, destaque em cada funcao, botao Proximo apos 2s, flag em writefile) / v3.7 (pilula VERTICAL em LEFT/RIGHT, horizontal em TOP/BOTTOM; removido o botao hide duplicado) / v3.6 (botao MINIMIZAR: janela vira uma pilula pequena, 4 posicoes fixas) / v3.5 (EDIT mostra o nome real do item) / v3.4 (EDIT: edicoes salvas no preset, passo fino, miniatura 3D + busca) / v3.3 (EDIT com sliders) / v3.2 (interruptor animacao do rosto) / v3.1 (so cabeca dinamica) / v3.0 (bundle fiel: tipo/proporcao + cores do outfit) / v2.8 - 3D Flat + animacoes + preview ao vivo + favoritos + filtros + bundle completa  (Luau, executor)
+  CATALAGO v5.16 (ENGRENAGEM REFEITA: painel organizado em Modo / Funcoes / Info, uma linha por funcao, status ao vivo do relay e do script) / v5.15 (skin compartilhada via relay WebSocket) / v5.14 (respawn: removidas as 2 rodadas extras de reaplicacao; uma unica aplicacao certeira apos o jogo estabilizar) / v5.13 (vigia dos itens nao age com o personagem morto) / v5.12 (respawn: espera o jogo estabilizar a aparencia antes de aplicar a skin; log [CAT respawn]) / v5.11 (VIGIA DOS ITENS: restaura a solda dos itens quando outro script os desloca; interruptor em Configuracoes) / v5.10d (animKind: leitor novo + fallback no antigo quando nao reconhece o formato; log [CAT anim] de aplicada/ignorada) / v5.10c (animKind nao destroi mais o clip lido) / v5.10b (animKind sem o aviso de KeyframeSequenceProvider deprecado; tela 3D passa a ficar atras do boneco) / v5.10 (preview "Meu avatar" NASCE na barra lateral, abaixo de PRESETS (continua movel e redimensionavel)) / v5.9 (TUDO no modo 3D no mapa: menu de bundle/pack, balao dos sliders, tutorial, configuracoes, quick menu de skins e launcher agora aparecem NA tela 3D; arrastos (janela do preview, sliders do EDIT, cor da pele, seletores) usam o ponto do canvas sob o mouse via raio da camera) / v5.6 (TUTORIAL atualizado: passo da engrenagem/modo 3D no mapa, minimizar animado, 'novidades' versao 3) / v5.5 (MINIMIZAR no modo 3D: a tela do mapa encolhe e VOA ate a pilula na tela) / v5.4 (transicao ANIMADA entre o modo 2D na tela e o modo 3D no mapa, nos dois sentidos) / v5.3 (engrenagem CONFIG: modo CATALAGO na tela OU 3D no mapa) / v4.1 (botao COMPRAR dentro do menu de bundle/pack + tutorial atualizado: passos novos e 'novidades' para quem ja viu o tutorial) / v4.0 (menu de bundle/pack REFEITO: cabecalho com miniatura, linhas com interruptor, grupos com marcar/limpar, estado equipado, carregando animado, rodape com status) / v3.11 (removida a opcao 'Cores do corpo' do menu de bundle/pack) / v3.10 (COMPRAR: toque na etiqueta de preco abre o prompt oficial) / v3.9 (PRECO nos cards) / v3.8b (TUTORIAL na primeira vez: ver ou pular, destaque em cada funcao, botao Proximo apos 2s, flag em writefile) / v3.7 (pilula VERTICAL em LEFT/RIGHT, horizontal em TOP/BOTTOM; removido o botao hide duplicado) / v3.6 (botao MINIMIZAR: janela vira uma pilula pequena, 4 posicoes fixas) / v3.5 (EDIT mostra o nome real do item) / v3.4 (EDIT: edicoes salvas no preset, passo fino, miniatura 3D + busca) / v3.3 (EDIT com sliders) / v3.2 (interruptor animacao do rosto) / v3.1 (so cabeca dinamica) / v3.0 (bundle fiel: tipo/proporcao + cores do outfit) / v2.8 - 3D Flat + animacoes + preview ao vivo + favoritos + filtros + bundle completa  (Luau, executor)
   Cliente apenas (visual local). Tecla RightControl esconde/mostra.
   Pasta de dados no workspace do executor: CATALAGO/presets/<nome>.json
   NAO testado em executor real: ver status na conversa.
@@ -1959,13 +1959,16 @@ do
         local ok, js = pcall(function() return HttpService:JSONEncode(tbl) end)
         if not ok then return false end
         if #js > MAX_BYTES then say("estado grande demais para enviar (" .. #js .. " bytes)") return false end
-        return (pcall(function() ws:Send(js) end))
+        local sent = pcall(function() ws:Send(js) end)
+        if sent then SH.lastTx = os.clock() end   -- v5.16: so para o painel de info
+        return sent
     end
 
     SH.onMessage = function(raw)
         if type(raw) ~= "string" or #raw > MAX_BYTES * 2 then return end
         local ok, msg = pcall(function() return HttpService:JSONDecode(raw) end)
         if not ok or type(msg) ~= "table" then return end
+        SH.lastRx = os.clock()   -- v5.16: so para o painel de info
         local uid = msg.uid
         if type(uid) ~= "number" or uid ~= math.floor(uid) or uid == LP.UserId then return end
         if msg.t == "state" then
@@ -1980,16 +1983,21 @@ do
         local okW, WS = pcall(function() return WebSocket end)
         if not okW or type(WS) ~= "table" or type(WS.connect) ~= "function" then
             say("este executor nao tem WebSocket.connect")
+            SH.err = "executor sem WebSocket"
             return false
         end
         local ok, ws = pcall(function() return WS.connect(SH.cfg.url) end)
-        if not ok or not ws then return false end
+        if not ok or not ws then
+            SH.err = ok and "sem resposta" or tostring(ws):sub(1, 40)
+            return false
+        end
         SH.ws = ws
         ws.OnMessage:Connect(function(m) if SH.token == tok then SH.onMessage(m) end end)
         ws.OnClose:Connect(function()
-            if SH.token == tok and SH.ws == ws then SH.ready = false SH.ws = nil end
+            if SH.token == tok and SH.ws == ws then SH.ready = false SH.ws = nil SH.err = "conexao fechada" end
         end)
         SH.ready = true
+        SH.err, SH.since = nil, os.clock()
         SH.send({ t = "hello", v = 1, room = roomName(), uid = LP.UserId })
         SH.resend = true
         return true
@@ -2002,7 +2010,9 @@ do
                 if connectOnce(tok) then
                     say("conectado (canal " .. tostring(SH.cfg.channel) .. ")")
                     backoff = 2
+                    SH.fails = 0
                 else
+                    SH.fails = (SH.fails or 0) + 1
                     task.wait(backoff)
                     backoff = math.min(backoff * 2, 30)
                 end
@@ -7074,7 +7084,7 @@ end
 
 pcall(XT.cfgLoad)
 
--- ===== painel de configurações =====
+-- ===== painel de configuracoes (v5.16: Modo / Funcoes / Info) =====
 local cfgLayer = mk("Frame", {
     Name = "CatalagoConfig", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1,
     BorderSizePixel = 0, Visible = false, ZIndex = 450, Active = true,
@@ -7084,71 +7094,181 @@ local cfgDim = mk("TextButton", {
     Text = "", Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.new(0, 0, 0),
     BackgroundTransparency = 0.45, BorderSizePixel = 0, AutoButtonColor = false, ZIndex = 1,
 }, cfgLayer)
-local cfgCard = mk("Frame", {
-    Size = UDim2.fromOffset(380, 0), AutomaticSize = Enum.AutomaticSize.Y,
-    AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5),
-    BackgroundColor3 = C.card, BorderSizePixel = 0, ZIndex = 2, Active = true,
-}, cfgLayer)
-corner(cfgCard, 14)
-mk("UIStroke", { Color = C.accent, Thickness = 1.5, ApplyStrokeMode = Enum.ApplyStrokeMode.Border, Transparency = 0.15 }, cfgCard)
-mk("UIPadding", {
-    PaddingTop = UDim.new(0, 14), PaddingBottom = UDim.new(0, 14),
-    PaddingLeft = UDim.new(0, 16), PaddingRight = UDim.new(0, 16),
-}, cfgCard)
-mk("UIListLayout", { Padding = UDim.new(0, 10), SortOrder = Enum.SortOrder.LayoutOrder }, cfgCard)
+local modeScreenBtn, modeMapBtn, cfgCloseBtn   -- criados em XT.buildCfgPanel (usados pelos handlers mais abaixo)
+XT.VERSION = "5.16"
+XT.cfgVals = {}
 
-mk("TextLabel", {
-    Text = "⚙  CONFIGURAÇÕES", Size = UDim2.new(1, 0, 0, 28), BackgroundTransparency = 1,
-    TextColor3 = C.accent, Font = Enum.Font.GothamBlack, TextSize = 18,
-    TextXAlignment = Enum.TextXAlignment.Left, LayoutOrder = 1, ZIndex = 3,
-}, cfgCard)
-mk("TextLabel", {
-    Text = "Modo do catálogo", Size = UDim2.new(1, 0, 0, 18), BackgroundTransparency = 1,
-    TextColor3 = C.dim, Font = Enum.Font.GothamBold, TextSize = 12,
-    TextXAlignment = Enum.TextXAlignment.Left, LayoutOrder = 2, ZIndex = 3,
-}, cfgCard)
+-- Estrutura: cabecalho, MODO, FUNCOES (interruptor + 1 linha), RELAY e SCRIPT (info ao vivo), Fechar.
+-- Cada funcao nova entra com XT.cfgFuncRow(titulo, "o que faz em 1 linha", callback).
+XT.buildCfgPanel = function()
+    local order = 0
+    local function nextOrder() order = order + 1 return order end
 
-local modeRow = mk("Frame", {
-    Size = UDim2.new(1, 0, 0, 92), BackgroundTransparency = 1, LayoutOrder = 3, ZIndex = 3,
-}, cfgCard)
-local modeScreenBtn = button("🖥  CATALAGO na tela\n(menu 2D atual)", modeRow,
-    UDim2.new(0.5, -4, 1, 0), UDim2.fromOffset(0, 0), C.btn)
-modeScreenBtn.TextSize = 12
-modeScreenBtn.ZIndex = 4
-local modeMapBtn = button("🗺  CATALAGO 3D no mapa\n(menu inteiro no mundo)", modeRow,
-    UDim2.new(0.5, -4, 1, 0), UDim2.new(0.5, 4, 0, 0), C.btn)
-modeMapBtn.TextSize = 12
-modeMapBtn.ZIndex = 4
+    local card = mk("Frame", {
+        Size = UDim2.fromOffset(400, 0), AutomaticSize = Enum.AutomaticSize.Y,
+        AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5),
+        BackgroundColor3 = C.card, BorderSizePixel = 0, ZIndex = 2, Active = true,
+    }, cfgLayer)
+    corner(card, 14)
+    mk("UIStroke", { Color = C.accent, Thickness = 1.5, ApplyStrokeMode = Enum.ApplyStrokeMode.Border, Transparency = 0.15 }, card)
+    mk("UIPadding", {
+        PaddingTop = UDim.new(0, 14), PaddingBottom = UDim.new(0, 14),
+        PaddingLeft = UDim.new(0, 16), PaddingRight = UDim.new(0, 16),
+    }, card)
+    mk("UIListLayout", { Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder }, card)
 
-mk("TextLabel", {
-    Text = "No modo 3D o catálogo INTEIRO fica numa tela 3D no mapa (sem caixote), sempre virada para você. Use o menu colado no mundo.",
-    Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1,
-    TextColor3 = C.dim, Font = Enum.Font.Gotham, TextSize = 12, TextWrapped = true,
-    TextXAlignment = Enum.TextXAlignment.Left, LayoutOrder = 4, ZIndex = 3,
-}, cfgCard)
-
--- v5.11: interruptor do vigia dos itens (funcao propria: nao gasta local de topo)
-XT.buildGuardRow = function()
-    local row = mk("Frame", { Size = UDim2.new(1, 0, 0, 44), BackgroundTransparency = 1, LayoutOrder = 5, ZIndex = 3 }, cfgCard)
     mk("TextLabel", {
-        Text = "Vigia dos itens\nrecoloca itens deslocados por outros scripts",
-        Size = UDim2.new(1, -64, 1, 0), BackgroundTransparency = 1, TextColor3 = C.text,
-        Font = Enum.Font.GothamBold, TextSize = 12, TextWrapped = true,
-        TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 3,
-    }, row)
-    XT.guardToggle = makeToggle(row, UDim2.new(1, -52, 0.5, -14), function(on)
+        Text = "⚙  CONFIGURAÇÕES", Size = UDim2.new(1, 0, 0, 28), BackgroundTransparency = 1,
+        TextColor3 = C.accent, Font = Enum.Font.GothamBlack, TextSize = 18,
+        TextXAlignment = Enum.TextXAlignment.Left, LayoutOrder = nextOrder(), ZIndex = 3,
+    }, card)
+
+    local function section(text)
+        local row = mk("Frame", { Size = UDim2.new(1, 0, 0, 18), BackgroundTransparency = 1, LayoutOrder = nextOrder(), ZIndex = 3 }, card)
+        mk("TextLabel", {
+            Text = text, Size = UDim2.new(0, 0, 1, 0), AutomaticSize = Enum.AutomaticSize.X, BackgroundTransparency = 1,
+            TextColor3 = C.dim, Font = Enum.Font.GothamBold, TextSize = 11,
+            TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 3,
+        }, row)
+        mk("Frame", {   -- linha fina depois do titulo da secao
+            Size = UDim2.new(1, 0, 0, 1), Position = UDim2.new(0, 0, 1, -2),
+            BackgroundColor3 = C.rim, BorderSizePixel = 0, ZIndex = 3,
+        }, row)
+    end
+
+    -- MODO ---------------------------------------------------------------
+    section("MODO DO CATÁLOGO")
+    local modeRow = mk("Frame", { Size = UDim2.new(1, 0, 0, 54), BackgroundTransparency = 1, LayoutOrder = nextOrder(), ZIndex = 3 }, card)
+    modeScreenBtn = button("🖥  Na tela\nMenu 2D normal", modeRow, UDim2.new(0.5, -4, 1, 0), UDim2.fromOffset(0, 0), C.btn)
+    modeScreenBtn.TextSize = 12
+    modeScreenBtn.ZIndex = 4
+    modeMapBtn = button("🗺  3D no mapa\nMenu numa tela 3D", modeRow, UDim2.new(0.5, -4, 1, 0), UDim2.new(0.5, 4, 0, 0), C.btn)
+    modeMapBtn.TextSize = 12
+    modeMapBtn.ZIndex = 4
+
+    -- FUNCOES ------------------------------------------------------------
+    section("FUNÇÕES")
+    XT.cfgFuncRow = function(title, desc, cb)
+        local row = mk("Frame", { Size = UDim2.new(1, 0, 0, 40), BackgroundTransparency = 1, LayoutOrder = nextOrder(), ZIndex = 3 }, card)
+        mk("TextLabel", {
+            Text = title, Size = UDim2.new(1, -64, 0, 18), Position = UDim2.fromOffset(0, 2), BackgroundTransparency = 1,
+            TextColor3 = C.text, Font = Enum.Font.GothamBold, TextSize = 13, TextTruncate = Enum.TextTruncate.AtEnd,
+            TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 3,
+        }, row)
+        mk("TextLabel", {
+            Text = desc, Size = UDim2.new(1, -64, 0, 16), Position = UDim2.fromOffset(0, 21), BackgroundTransparency = 1,
+            TextColor3 = C.dim, Font = Enum.Font.Gotham, TextSize = 11, TextTruncate = Enum.TextTruncate.AtEnd,
+            TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 3,
+        }, row)
+        return makeToggle(row, UDim2.new(1, -52, 0.5, -14), cb)
+    end
+    XT.guardToggle = XT.cfgFuncRow("Vigia dos itens", "Recoloca itens movidos por outro script.", function(on)
         XT.cfg.guard = on
         XT.cfgSave()
         if on then for acc in pairs(XT.guard.recs) do XT.guardSchedule(acc) end end
         notify(on and "Vigia dos itens: LIGADO." or "Vigia dos itens: DESLIGADO.")
     end)
     XT.guardToggle.setState(XT.guardOn(), false)
-end
-XT.buildGuardRow()
 
-local cfgCloseBtn = button("Fechar", cfgCard, UDim2.new(1, 0, 0, 36), nil, C.accent)
-cfgCloseBtn.LayoutOrder = 10
-cfgCloseBtn.ZIndex = 4
+    -- INFO ---------------------------------------------------------------
+    local function infoRow(key, name)
+        local row = mk("Frame", { Size = UDim2.new(1, 0, 0, 18), BackgroundTransparency = 1, LayoutOrder = nextOrder(), ZIndex = 3 }, card)
+        mk("TextLabel", {
+            Text = name, Size = UDim2.new(0.38, 0, 1, 0), BackgroundTransparency = 1,
+            TextColor3 = C.dim, Font = Enum.Font.Gotham, TextSize = 12,
+            TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 3,
+        }, row)
+        XT.cfgVals[key] = mk("TextLabel", {
+            Text = "-", Size = UDim2.new(0.62, 0, 1, 0), Position = UDim2.fromScale(0.38, 0), BackgroundTransparency = 1,
+            TextColor3 = C.text, Font = Enum.Font.GothamBold, TextSize = 12, TextTruncate = Enum.TextTruncate.AtEnd,
+            TextXAlignment = Enum.TextXAlignment.Right, ZIndex = 3,
+        }, row)
+    end
+    section("RELAY (SKIN COMPARTILHADA)")
+    infoRow("relay", "Status")
+    infoRow("channel", "Canal")
+    infoRow("room", "Servidor")
+    infoRow("peers", "Jogadores com skin")
+    infoRow("tx", "Último envio")
+    infoRow("rx", "Última msg recebida")
+    section("SCRIPT")
+    infoRow("ver", "Versão")
+    infoRow("mode", "Modo")
+    infoRow("skin", "Skin ativa")
+    infoRow("guard", "Vigia dos itens")
+    infoRow("cfg", "Config salva")
+
+    cfgCloseBtn = button("Fechar", card, UDim2.new(1, 0, 0, 36), nil, C.accent)
+    cfgCloseBtn.LayoutOrder = nextOrder()
+    cfgCloseBtn.ZIndex = 4
+end
+XT.buildCfgPanel()
+
+-- info ao vivo: atualiza a cada 1s so enquanto o painel esta aberto
+XT.cfgInfoRefresh = function()
+    local V = XT.cfgVals
+    local YEL = Color3.fromRGB(240, 190, 60)
+    local function set(key, text, color)
+        local l = V[key]
+        if l then l.Text = text l.TextColor3 = color or C.text end
+    end
+    local function ago(t)
+        if not t then return "nunca", C.dim end
+        local s = os.clock() - t
+        if s < 2 then return "agora", C.text end
+        if s < 60 then return ("há %ds"):format(math.floor(s)), C.text end
+        return ("há %dmin"):format(math.floor(s / 60)), C.text
+    end
+
+    local SH = XT.share
+    if not SH then
+        set("relay", "● Indisponível", C.bad)
+    elseif not SH.running then
+        set("relay", "○ Desligado", C.dim)
+    elseif SH.ready then
+        set("relay", "● Conectado", C.good)
+    else
+        set("relay", ("● Conectando… (%d)%s"):format(SH.fails or 0, SH.err and (" · " .. SH.err) or ""), YEL)
+    end
+    set("channel", SH and tostring(SH.cfg.channel) or "-")
+    local job = game.JobId
+    set("room", job ~= "" and job:sub(1, 8) or ("place" .. tostring(game.PlaceId)))
+    local n = 0
+    if SH then for _ in pairs(SH.peers) do n = n + 1 end end
+    set("peers", tostring(n))
+    set("tx", ago(SH and SH.lastTx))
+    set("rx", ago(SH and SH.lastRx))
+
+    local exec
+    if type(identifyexecutor) == "function" then
+        local okE, nm = pcall(identifyexecutor)
+        if okE and nm then exec = tostring(nm) end
+    end
+    set("ver", "v" .. XT.VERSION .. (exec and (" · " .. exec) or ""))
+    set("mode", XT.cfg.mode == "map3d" and "3D no mapa" or "Na tela")
+    set("skin", active and "Sim" or "Não", active and C.good or C.dim)
+    if XT.guardOn() then
+        local items = 0
+        for _ in pairs(XT.guard.recs) do items = items + 1 end
+        set("guard", ("Ligado · %d %s"):format(items, items == 1 and "item" or "itens"), C.good)
+    else
+        set("guard", "Desligado", C.dim)
+    end
+    set("cfg", FS_OK and "Sim" or "Não (executor sem arquivos)", FS_OK and C.good or C.bad)
+end
+
+XT.cfgTick = 0
+XT.cfgStartTick = function()
+    XT.cfgTick = XT.cfgTick + 1
+    local tok = XT.cfgTick
+    task.spawn(function()
+        while XT.cfgTick == tok and cfgLayer.Parent and cfgLayer.Visible do
+            local ok, e = pcall(XT.cfgInfoRefresh)
+            if not ok then print("[CAT config] info: " .. tostring(e)) end
+            task.wait(1)
+        end
+    end)
+end
 
 local function refreshModeUI()
     local m = XT.cfg.mode
@@ -7159,10 +7279,13 @@ end
 XT.cfgOpen = function()
     refreshModeUI()
     if XT.guardToggle then XT.guardToggle.setState(XT.guardOn(), false) end
+    pcall(XT.cfgInfoRefresh)
     cfgLayer.Visible = true
+    XT.cfgStartTick()
 end
 XT.cfgClose = function()
     cfgLayer.Visible = false
+    XT.cfgTick = XT.cfgTick + 1   -- encerra o laco de atualizacao
 end
 gearBtn.MouseButton1Click:Connect(function()
     if cfgLayer.Visible then XT.cfgClose() else XT.cfgOpen() end

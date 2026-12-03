@@ -1,5 +1,5 @@
 --[[
-  CATALAGO v5.22 (PACK DE ANIMACAO EXCLUSIVO: as animacoes originais substituidas sao paradas, sem mistura na visao dos outros) / v5.21 (ITENS: mostra os itens do seu avatar real do Roblox para remover) / v5.20 (FIX: desequipar item deixava ele no boneco; agora o item e achado pelo proprio ID, nao pelo tipo do acessorio) / v5.19 (PREVIEW INCREMENTAL: o "Meu avatar" so tira/poe os itens que mudaram, sem clonar o personagem de novo) / v5.18 (APPLY INCREMENTAL: ao equipar/tirar acessorio ou roupa Classic so o que saiu/entrou e atualizado, sem refazer o boneco inteiro => sem congelar) / v5.17 (TELA 3D REFEITA: moldura de metal, luz de borda neon, scanner, cantoneiras que trocam de cor, halo que respira, sombra suave e particulas; a tela continua plana e todas as animacoes levam a moldura junto) / v5.16 (ENGRENAGEM REFEITA: painel organizado em Modo / Funcoes / Info, uma linha por funcao, status ao vivo do relay e do script) / v5.15 (skin compartilhada via relay WebSocket) / v5.14 (respawn: removidas as 2 rodadas extras de reaplicacao; uma unica aplicacao certeira apos o jogo estabilizar) / v5.13 (vigia dos itens nao age com o personagem morto) / v5.12 (respawn: espera o jogo estabilizar a aparencia antes de aplicar a skin; log [CAT respawn]) / v5.11 (VIGIA DOS ITENS: restaura a solda dos itens quando outro script os desloca; interruptor em Configuracoes) / v5.10d (animKind: leitor novo + fallback no antigo quando nao reconhece o formato; log [CAT anim] de aplicada/ignorada) / v5.10c (animKind nao destroi mais o clip lido) / v5.10b (animKind sem o aviso de KeyframeSequenceProvider deprecado; tela 3D passa a ficar atras do boneco) / v5.10 (preview "Meu avatar" NASCE na barra lateral, abaixo de PRESETS (continua movel e redimensionavel)) / v5.9 (TUDO no modo 3D no mapa: menu de bundle/pack, balao dos sliders, tutorial, configuracoes, quick menu de skins e launcher agora aparecem NA tela 3D; arrastos (janela do preview, sliders do EDIT, cor da pele, seletores) usam o ponto do canvas sob o mouse via raio da camera) / v5.6 (TUTORIAL atualizado: passo da engrenagem/modo 3D no mapa, minimizar animado, 'novidades' versao 3) / v5.5 (MINIMIZAR no modo 3D: a tela do mapa encolhe e VOA ate a pilula na tela) / v5.4 (transicao ANIMADA entre o modo 2D na tela e o modo 3D no mapa, nos dois sentidos) / v5.3 (engrenagem CONFIG: modo CATALAGO na tela OU 3D no mapa) / v4.1 (botao COMPRAR dentro do menu de bundle/pack + tutorial atualizado: passos novos e 'novidades' para quem ja viu o tutorial) / v4.0 (menu de bundle/pack REFEITO: cabecalho com miniatura, linhas com interruptor, grupos com marcar/limpar, estado equipado, carregando animado, rodape com status) / v3.11 (removida a opcao 'Cores do corpo' do menu de bundle/pack) / v3.10 (COMPRAR: toque na etiqueta de preco abre o prompt oficial) / v3.9 (PRECO nos cards) / v3.8b (TUTORIAL na primeira vez: ver ou pular, destaque em cada funcao, botao Proximo apos 2s, flag em writefile) / v3.7 (pilula VERTICAL em LEFT/RIGHT, horizontal em TOP/BOTTOM; removido o botao hide duplicado) / v3.6 (botao MINIMIZAR: janela vira uma pilula pequena, 4 posicoes fixas) / v3.5 (EDIT mostra o nome real do item) / v3.4 (EDIT: edicoes salvas no preset, passo fino, miniatura 3D + busca) / v3.3 (EDIT com sliders) / v3.2 (interruptor animacao do rosto) / v3.1 (so cabeca dinamica) / v3.0 (bundle fiel: tipo/proporcao + cores do outfit) / v2.8 - 3D Flat + animacoes + preview ao vivo + favoritos + filtros + bundle completa  (Luau, executor)
+  CATALAGO v5.26 (MODO SO SKINS: escolhendo "Skins salvas" o catalogo nao abre por tras, nao aparece botao dele e o respawn so remonta o que estava aberto; abre pelo /CTopen) / v5.25 (SKINS SALVAS SIMPLES: abre, toca na skin e pronto; sem botoes Usar/Desequipar nem rodape) / v5.24 (COPIAR AVATAR agora traz TUDO: tambem altura, largura, profundidade, cabeca, tipo e proporcao do corpo) / v5.23 (TIPO DE CORPO NO CLIENTE: o triangulo Classico/Esguio/Normal agora muda mesmo o corpo, usando so client-side) / v5.22 (PACK DE ANIMACAO EXCLUSIVO: as animacoes originais substituidas sao paradas, sem mistura na visao dos outros) / v5.21 (ITENS: mostra os itens do seu avatar real do Roblox para remover) / v5.20 (FIX: desequipar item deixava ele no boneco; agora o item e achado pelo proprio ID, nao pelo tipo do acessorio) / v5.19 (PREVIEW INCREMENTAL: o "Meu avatar" so tira/poe os itens que mudaram, sem clonar o personagem de novo) / v5.18 (APPLY INCREMENTAL: ao equipar/tirar acessorio ou roupa Classic so o que saiu/entrou e atualizado, sem refazer o boneco inteiro => sem congelar) / v5.17 (TELA 3D REFEITA: moldura de metal, luz de borda neon, scanner, cantoneiras que trocam de cor, halo que respira, sombra suave e particulas; a tela continua plana e todas as animacoes levam a moldura junto) / v5.16 (ENGRENAGEM REFEITA: painel organizado em Modo / Funcoes / Info, uma linha por funcao, status ao vivo do relay e do script) / v5.15 (skin compartilhada via relay WebSocket) / v5.14 (respawn: removidas as 2 rodadas extras de reaplicacao; uma unica aplicacao certeira apos o jogo estabilizar) / v5.13 (vigia dos itens nao age com o personagem morto) / v5.12 (respawn: espera o jogo estabilizar a aparencia antes de aplicar a skin; log [CAT respawn]) / v5.11 (VIGIA DOS ITENS: restaura a solda dos itens quando outro script os desloca; interruptor em Configuracoes) / v5.10d (animKind: leitor novo + fallback no antigo quando nao reconhece o formato; log [CAT anim] de aplicada/ignorada) / v5.10c (animKind nao destroi mais o clip lido) / v5.10b (animKind sem o aviso de KeyframeSequenceProvider deprecado; tela 3D passa a ficar atras do boneco) / v5.10 (preview "Meu avatar" NASCE na barra lateral, abaixo de PRESETS (continua movel e redimensionavel)) / v5.9 (TUDO no modo 3D no mapa: menu de bundle/pack, balao dos sliders, tutorial, configuracoes, quick menu de skins e launcher agora aparecem NA tela 3D; arrastos (janela do preview, sliders do EDIT, cor da pele, seletores) usam o ponto do canvas sob o mouse via raio da camera) / v5.6 (TUTORIAL atualizado: passo da engrenagem/modo 3D no mapa, minimizar animado, 'novidades' versao 3) / v5.5 (MINIMIZAR no modo 3D: a tela do mapa encolhe e VOA ate a pilula na tela) / v5.4 (transicao ANIMADA entre o modo 2D na tela e o modo 3D no mapa, nos dois sentidos) / v5.3 (engrenagem CONFIG: modo CATALAGO na tela OU 3D no mapa) / v4.1 (botao COMPRAR dentro do menu de bundle/pack + tutorial atualizado: passos novos e 'novidades' para quem ja viu o tutorial) / v4.0 (menu de bundle/pack REFEITO: cabecalho com miniatura, linhas com interruptor, grupos com marcar/limpar, estado equipado, carregando animado, rodape com status) / v3.11 (removida a opcao 'Cores do corpo' do menu de bundle/pack) / v3.10 (COMPRAR: toque na etiqueta de preco abre o prompt oficial) / v3.9 (PRECO nos cards) / v3.8b (TUTORIAL na primeira vez: ver ou pular, destaque em cada funcao, botao Proximo apos 2s, flag em writefile) / v3.7 (pilula VERTICAL em LEFT/RIGHT, horizontal em TOP/BOTTOM; removido o botao hide duplicado) / v3.6 (botao MINIMIZAR: janela vira uma pilula pequena, 4 posicoes fixas) / v3.5 (EDIT mostra o nome real do item) / v3.4 (EDIT: edicoes salvas no preset, passo fino, miniatura 3D + busca) / v3.3 (EDIT com sliders) / v3.2 (interruptor animacao do rosto) / v3.1 (so cabeca dinamica) / v3.0 (bundle fiel: tipo/proporcao + cores do outfit) / v2.8 - 3D Flat + animacoes + preview ao vivo + favoritos + filtros + bundle completa  (Luau, executor)
   Cliente apenas (visual local). Tecla RightControl esconde/mostra.
   Pasta de dados no workspace do executor: CATALAGO/presets/<nome>.json
   NAO testado em executor real: ver status na conversa.
@@ -363,8 +363,13 @@ XT.nv = function(model, hum, valueName)
 end
 XT.mulV = function(a, b) return Vector3.new(a.X * b.X, a.Y * b.Y, a.Z * b.Z) end
 XT.vecFor = function(name, f)
-    if name == "Head" then return Vector3.new(f.Head, f.Head, f.Head) end
-    return Vector3.new(f.Width, f.Height, f.Depth)
+    local v
+    if name == "Head" then v = Vector3.new(f.Head, f.Head, f.Head)
+    else v = Vector3.new(f.Width, f.Height, f.Depth) end
+    -- v5.23: tipo de corpo = razao de tamanho por parte (calculada em XT.btCalc); nil => sem efeito
+    local r = XT.btRatio and XT.btRatio[name]
+    if r then v = Vector3.new(v.X * r.X, v.Y * r.Y, v.Z * r.Z) end
+    return v
 end
 XT.scaleCF = function(cf, v) return CFrame.new(XT.mulV(cf.Position, v)) * (cf - cf.Position) end
 
@@ -515,16 +520,76 @@ XT.bodyMetric = function(model)
     return sum
 end
 
+-- v5.23: TIPO DE CORPO (Classico / Esguio / Normal) so no cliente.
+-- O cliente nao troca BodyTypeScale/ProportionScale do personagem real, mas Players:CreateHumanoidModelFromDescription monta
+-- um R15 de referencia JA com esse tipo/proporcao. Medimos o tamanho de cada parte nesse modelo (cache por tipo|proporcao) e
+-- usamos a RAZAO entre o tipo desejado e o tipo original do personagem como fator extra de escala por parte (XT.btRatio).
+-- Assim o resto do pipeline (Size, Attachments, Motor6D, HipHeight, acessorios) continua igual e idempotente.
+XT.btRef = {}
+XT.btSizes = function(bt, pr)
+    local key = ("%.3f|%.3f"):format(bt, pr)
+    local c = XT.btRef[key]
+    if c ~= nil then return c or nil end
+    local out = false
+    pcall(function()
+        local d = Instance.new("HumanoidDescription")
+        d.HeightScale, d.WidthScale, d.DepthScale, d.HeadScale = 1, 1, 1, 1
+        d.BodyTypeScale = bt
+        d.ProportionScale = pr
+        local m
+        local ok1, r1 = pcall(function()
+            return Players:CreateHumanoidModelFromDescription(d, Enum.HumanoidRigType.R15, Enum.AssetTypeVerification.Always)
+        end)
+        if ok1 and r1 then m = r1 else m = Players:CreateHumanoidModelFromDescription(d, Enum.HumanoidRigType.R15) end
+        local t = {}
+        for _, n in ipairs(BODY_PARTS) do
+            local part = m:FindFirstChild(n)
+            if part and part:IsA("BasePart") then t[n] = part.Size end
+        end
+        local h = m:FindFirstChildOfClass("Humanoid")
+        t.__hip = h and h.HipHeight or nil
+        m:Destroy()
+        if next(t) then out = t end
+    end)
+    XT.btRef[key] = out
+    return out or nil
+end
+
+-- devolve ratio (tabela nome -> Vector3), hipRatio, nota. ratio nil => tipo/proporcao iguais aos originais
+XT.btCalc = function(want)
+    local o = orig and orig.scale or {}
+    local ob = XT.scaleOk("BodyType", o.BodyType) and o.BodyType or 0
+    local op = XT.scaleOk("Proportion", o.Proportion) and o.Proportion or 0
+    local wb = XT.scaleOk("BodyType", want.BodyType) and want.BodyType or ob
+    local wp = XT.scaleOk("Proportion", want.Proportion) and want.Proportion or op
+    if math.abs(wb - ob) < 1e-3 and math.abs(wp - op) < 1e-3 then return nil, 1, nil end
+    local refN, refO = XT.btSizes(wb, wp), XT.btSizes(ob, op)
+    if not refN or not refO then return nil, 1, "Tipo de corpo: o Roblox não montou o corpo de referência" end
+    local ratio, any = {}, false
+    for _, n in ipairs(BODY_PARTS) do
+        local a, b = refN[n], refO[n]
+        if a and b and b.X > 1e-3 and b.Y > 1e-3 and b.Z > 1e-3 then
+            local r = Vector3.new(a.X / b.X, a.Y / b.Y, a.Z / b.Z)
+            ratio[n] = r
+            if math.abs(r.X - 1) > 1e-3 or math.abs(r.Y - 1) > 1e-3 or math.abs(r.Z - 1) > 1e-3 then any = true end
+        end
+    end
+    if not any then return nil, 1, "Tipo de corpo: sem diferença de tamanho entre os tipos neste personagem" end
+    local hip = 1
+    if refN.__hip and refO.__hip and refO.__hip > 1e-3 then hip = refN.__hip / refO.__hip end
+    return ratio, hip, nil
+end
+
 -- v2.9: ESCALA MANUAL (so R15). O cliente NAO redimensiona as partes ao mudar os NumberValues (o aviso na tela confirmou),
 -- entao o script escala sozinho: Size das partes e do HumanoidRootPart, posicao dos Attachments, C0/C1 dos Motor6D e HipHeight,
 -- sempre a partir do original capturado em takeOriginal (idempotente: aplicar duas vezes da o mesmo resultado).
--- Os NumberValues do Humanoid nao sao mais alterados. BodyType/Proportion NAO sao aplicados (precisam de outras meshes).
+-- Os NumberValues do Humanoid nao sao mais alterados. BodyType/Proportion: v5.23 aplica por razao de tamanho (XT.btCalc).
 -- retorna ({ before, after, changed, note }|nil, {})
 XT.applyScale = function(model, st)
     local hum = model:FindFirstChildOfClass("Humanoid")
     if not hum or not orig then return nil, {} end
     if hum.RigType ~= Enum.HumanoidRigType.R15 then
-        XT.eff, XT.fac = nil, nil
+        XT.eff, XT.fac, XT.btRatio = nil, nil, nil
         if next(st.scale or {}) then return { note = "Escala: só funciona em rig R15" }, {} end
         return nil, {}
     end
@@ -538,6 +603,8 @@ XT.applyScale = function(model, st)
         eff[key], f[key] = t, t / base
     end
     XT.eff, XT.fac = eff, f
+    local btHip, btNote = 1, nil
+    XT.btRatio, btHip, btNote = XT.btCalc(want)   -- v5.23: tipo de corpo (pode yieldar na 1a vez; depois vem do cache)
     local before = XT.bodyMetric(model)
     local names = table.clone(BODY_PARTS)
     names[#names + 1] = "HumanoidRootPart"
@@ -565,15 +632,11 @@ XT.applyScale = function(model, st)
             end)
         end
     end
-    if type(orig.hip) == "number" then pcall(function() hum.HipHeight = orig.hip * f.Height end) end
+    if type(orig.hip) == "number" then pcall(function() hum.HipHeight = orig.hip * f.Height * btHip end) end
     local after = XT.bodyMetric(model)
     local res = { before = before, after = after, changed = math.abs(after - before) > 1e-3 }
-    for _, key in ipairs({ "BodyType", "Proportion" }) do
-        local w, o = want[key], orig.scale and orig.scale[key]
-        if XT.scaleOk(key, w) and math.abs(w - (o or 0)) > 1e-3 then
-            res.note = "Tipo/Proporção do corpo: não aplicados no cliente (só altura, largura, profundidade e cabeça)"
-        end
-    end
+    if btNote then res.note = btNote end   -- v5.23: so avisa quando o tipo de corpo nao pode ser aplicado
+    if XT.btRatio then res.changed = true end
     return res, {}
 end
 
@@ -586,7 +649,7 @@ XT.scaleAccessories = function(model)
     for _, k in ipairs({ "Height", "Width", "Depth", "Head" }) do
         if math.abs(f[k] - 1) > 1e-4 then trivial = false end
     end
-    if trivial then return end
+    if trivial and not XT.btRatio then return end   -- v5.23: tipo de corpo tambem escala acessorios
     for _, acc in ipairs(model:GetChildren()) do
         if acc:IsA("Accessory") and not acc:GetAttribute("CAT_ASC") then
             local h = acc:FindFirstChild("Handle")
@@ -1621,6 +1684,12 @@ local function descToState(d)
         local ok, c = pcall(function() return d[k] end)
         if ok and typeof(c) == "Color3" then st.colors[k] = { c.R, c.G, c.B } end
     end
+    -- v5.24: proporcoes do corpo (altura, largura, profundidade, cabeca, tipo, proporcao) vem junto na copia do avatar
+    st.scale = st.scale or {}
+    for key, prop in pairs(XT.SCALE_DESC) do
+        local ok, v = pcall(function() return d[prop] end)
+        if ok and XT.scaleOk(key, v) then st.scale[key] = v end
+    end
     return st
 end
 
@@ -2611,6 +2680,8 @@ local selectTab   -- v5.15: declarada antes de showRoot (antes era global nil na
 local function showRoot()
     rootToken += 1
     rootOpen = true
+    XT.skinsOnly = false   -- v5.26: abriu o catalogo de proposito => sai do modo so skins
+    XT.ov.own = false
     if XT.miniHide then XT.miniHide() end   -- v3.6: sai do modo minimizado
     -- v5.3: modo 3D no mapa => monta/anexa o catálogo INTEIRO na estrutura do mundo
     if XT.cfg and XT.cfg.mode == "map3d" then
@@ -7776,7 +7847,7 @@ XT.map3dStartFollow = function()
             if dist > CLOSE_HIDE then
                 -- menu fechado + muito longe => fecha/remove a tela sozinha
                 XT.map3dDestroy()
-                if fab then fab.Visible = true end
+                if fab and not XT.skinsOnly then fab.Visible = true end   -- v5.26: modo so skins nao mostra o botao do catalogo
             end
             return
         end
@@ -8170,7 +8241,7 @@ XT.map3dCancelMin = function()
 end
 
 -- vai para o modo 3D (menu 2D da tela -> tela 3D no mapa)
-XT.go3D = function()
+XT.go3D = function(overlayOnly)
     local m = XT.map3d
     if m.model and m.model.Parent then
         -- já está em 3D; se estava voltando para 2D e o jogador desistiu, a tela volta para o lugar
@@ -8190,7 +8261,8 @@ XT.go3D = function()
     local fromScreen = ((rootOpen and root.Visible) or XT.ov.launcher or XT.ov.quick) and XT.map3dCamCF() ~= nil
     fromScreen = fromScreen and true or false
     if fromScreen then XT.flash(C.accent, 0.15, 0.55) end
-    XT.map3dBuild(fromScreen)
+    -- v5.26: com o launcher aberto a tela 3D nasce SEM o catalogo (so serve de fundo do launcher / quick menu)
+    if XT.map3dBuild(fromScreen, overlayOnly and true or nil) and overlayOnly then XT.ov.own = true end
 end
 
 -- vai para o modo 2D (tela 3D no mapa -> menu 2D na tela)
@@ -8214,13 +8286,13 @@ XT.go2D = function()
     local wasOpen = rootOpen
     XT.map3dDestroy()
     root.Visible = wasOpen
-    if fab then fab.Visible = not wasOpen end
+    if fab then fab.Visible = not wasOpen and not XT.skinsOnly and not XT.ov.launcher end   -- v5.26
     if wasOpen and refreshLivePreview then refreshLivePreview() end
 end
 
-XT.applyDisplayMode = function()
+XT.applyDisplayMode = function(overlayOnly)
     if XT.cfg.mode == "map3d" then
-        XT.go3D()
+        XT.go3D(overlayOnly)
     else
         XT.go2D()
     end
@@ -8244,10 +8316,15 @@ modeMapBtn.MouseButton1Click:Connect(function()
 end)
 
 -- no respawn, remonta a loja 3D se o modo estiver ativo
+-- v5.26: so remonta o que ESTAVA aberto antes do respawn. Antes remontava o catalogo inteiro sempre (ele "abria sozinho").
 track(LP.CharacterAdded:Connect(function()
+    local wasRoot, wasQuick = rootOpen, XT.ov.quick
     task.delay(2.8, function()
-        if XT.cfg.mode == "map3d" and gui.Parent then
-            XT.map3dBuild(nil, XT.ov.own)   -- v5.9: se so o quick menu estava na tela 3D, remonta sem abrir o catalogo
+        if XT.cfg.mode ~= "map3d" or not gui.Parent then return end
+        if wasRoot then
+            XT.map3dBuild(nil, false)
+        elseif wasQuick then
+            if XT.map3dBuild(nil, true) then XT.ov.own = true end   -- so o quick menu, sem o catalogo
         end
     end)
 end))
@@ -8354,7 +8431,7 @@ mk("Frame", {
 
 -- lista de skins
 local qList = mk("ScrollingFrame", {
-    Size = UDim2.new(1, -16, 1, -112),
+    Size = UDim2.new(1, -16, 1, -66),
     Position = UDim2.fromOffset(8, 58),
     BackgroundTransparency = 1, BorderSizePixel = 0,
     ScrollBarThickness = 4,
@@ -8365,16 +8442,8 @@ local qList = mk("ScrollingFrame", {
 mk("UIListLayout", { Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder }, qList)
 mk("UIPadding", { PaddingTop = UDim.new(0, 6), PaddingLeft = UDim.new(0, 4), PaddingRight = UDim.new(0, 4), PaddingBottom = UDim.new(0, 6) }, qList)
 
--- rodapé: botão abrir catálogo completo
-mk("Frame", {
-    Size = UDim2.new(1, -32, 0, 1),
-    Position = UDim2.new(0, 16, 1, -50),
-    BackgroundColor3 = C.rim, BorderSizePixel = 0, ZIndex = 501,
-}, quickGui)
-local qOpenFullBtn = button("🗂  Abrir Catálogo Completo", quickGui,
-    UDim2.new(1, -32, 0, 36), UDim2.new(0, 16, 1, -46), C.accent)
-qOpenFullBtn.TextSize = 13
-qOpenFullBtn.ZIndex = 503
+-- v5.25: sem rodape. O catalogo completo abre pelo launcher.
+
 
 -- v5.9: no modo 3D o quick menu aparece NA tela 3D (o mesmo SurfaceGui do catalogo).
 -- alone = true: so o quick menu, sem o catalogo por tras (launcher "Skins salvas" ou /CTopen com o catalogo fechado).
@@ -8438,7 +8507,7 @@ local function buildQuickList()
     local ok, files = pcall(function() return listfiles(PRESETS) end)
     if not ok or #files == 0 then
         mk("TextLabel", {
-            Text = "Nenhuma skin salva encontrada.\nSalve skins na aba PRESETS do catálogo.", Size = UDim2.new(1, 0, 0, 60),
+            Text = "Nenhuma skin salva encontrada.\nPara salvar skins, escolha CATÁLOGO FULL ao abrir o script (aba PRESETS).", Size = UDim2.new(1, 0, 0, 60),
             BackgroundTransparency = 1, TextColor3 = C.dim, Font = Enum.Font.Gotham,
             TextSize = 13, TextWrapped = true, ZIndex = 502,
         }, qList)
@@ -8450,92 +8519,62 @@ local function buildQuickList()
         if n then names[#names + 1] = n end
     end
     table.sort(names)
-    for idx, skinName in ipairs(names) do
-        local isEq = equippedPreset == skinName
-        local row = mk("Frame", {
-            Size = UDim2.new(1, 0, 0, 52),
-            BackgroundColor3 = isEq and Color3.fromRGB(28, 28, 50) or C.card,
+
+    -- v5.25: UM toque escolhe a skin e fecha o menu. Sem botao "Usar"/"Desequipar".
+    local function pick(skinName)
+        local st = readPreset(skinName)
+        if not st then return end
+        state = deepcopy(st)
+        active = true
+        equippedPreset = skinName
+        scheduleApply()
+        closeQuickMenu()
+    end
+    local function makeRow(idx, title, on, onTap)
+        local row = mk("TextButton", {
+            Text = "", AutoButtonColor = false, Size = UDim2.new(1, 0, 0, 46),
+            BackgroundColor3 = on and Color3.fromRGB(28, 28, 50) or C.card,
             BorderSizePixel = 0, LayoutOrder = idx, ZIndex = 502,
         }, qList)
         corner(row, 10)
-        mk("UIStroke", { Color = isEq and C.accent or C.rim, Thickness = isEq and 2 or 1,
-            ApplyStrokeMode = Enum.ApplyStrokeMode.Border, Transparency = isEq and 0.1 or 0.5 }, row)
-
-        -- ícone de skin
-        local icoBox = mk("Frame", {
-            Size = UDim2.fromOffset(36, 36), Position = UDim2.fromOffset(8, 8),
-            BackgroundColor3 = isEq and C.accent or C.btn, BorderSizePixel = 0, ZIndex = 503,
-        }, row)
-        corner(icoBox, 8)
+        mk("UIStroke", { Color = on and C.accent or C.rim, Thickness = on and 2 or 1,
+            ApplyStrokeMode = Enum.ApplyStrokeMode.Border, Transparency = on and 0.1 or 0.5 }, row)
         mk("TextLabel", {
-            Text = isEq and "✓" or "👗", Size = UDim2.fromScale(1, 1),
-            BackgroundTransparency = 1, TextColor3 = C.text,
-            Font = Enum.Font.GothamBold, TextSize = isEq and 18 or 16,
-            TextXAlignment = Enum.TextXAlignment.Center, ZIndex = 504,
-        }, icoBox)
-
-        -- nome da skin
-        mk("TextLabel", {
-            Text = skinName, Size = UDim2.new(1, -120, 0, 22),
-            Position = UDim2.fromOffset(52, 8),
-            BackgroundTransparency = 1, TextColor3 = isEq and C.accent or C.text,
-            Font = isEq and Enum.Font.GothamBold or Enum.Font.GothamMedium, TextSize = 14,
-            TextXAlignment = Enum.TextXAlignment.Left,
-            TextTruncate = Enum.TextTruncate.AtEnd, ZIndex = 503,
+            Text = title, Size = UDim2.new(1, -52, 1, 0), Position = UDim2.fromOffset(14, 0),
+            BackgroundTransparency = 1, TextColor3 = on and C.accent or C.text,
+            Font = on and Enum.Font.GothamBold or Enum.Font.GothamMedium, TextSize = 15,
+            TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, ZIndex = 503,
         }, row)
-        mk("TextLabel", {
-            Text = isEq and "● equipada" or "toque para usar",
-            Size = UDim2.new(1, -120, 0, 16),
-            Position = UDim2.fromOffset(52, 29),
-            BackgroundTransparency = 1, TextColor3 = isEq and C.good or C.dim,
-            Font = Enum.Font.Gotham, TextSize = 11,
-            TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 503,
-        }, row)
+        if on then
+            mk("TextLabel", {
+                Text = "✓", Size = UDim2.fromOffset(32, 46), Position = UDim2.new(1, -38, 0, 0),
+                BackgroundTransparency = 1, TextColor3 = C.good, Font = Enum.Font.GothamBold,
+                TextSize = 20, ZIndex = 503,
+            }, row)
+        end
+        row.MouseButton1Click:Connect(onTap)
+    end
 
-        -- botão usar
-        local useRow = button(isEq and "Desequipar" or "Usar", row,
-            UDim2.fromOffset(isEq and 90 or 70, 32), UDim2.new(1, -(isEq and 100 or 80), 0, 10),
-            isEq and C.btn or C.accent)
-        useRow.TextSize = 12
-        useRow.ZIndex = 504
-        useRow.MouseButton1Click:Connect(function()
-            if isEq then
-                unequipAll()
-            else
-                local st = readPreset(skinName)
-                if not st then return end
-                state = deepcopy(st)
-                active = true
-                equippedPreset = skinName
-                scheduleApply()
-            end
-            buildQuickList()   -- atualiza visual mas não fecha
-            closeQuickMenu()   -- fecha ao escolher
-        end)
-
-        -- área clicável em todo o card
-        local hitArea = mk("TextButton", {
-            Text = "", Size = UDim2.new(1, -110, 1, 0), Position = UDim2.new(0, 0, 0, 0),
-            BackgroundTransparency = 1, ZIndex = 505,
-        }, row)
-        hitArea.MouseButton1Click:Connect(function()
-            if isEq then return end
-            local st = readPreset(skinName)
-            if not st then return end
-            state = deepcopy(st)
-            active = true
-            equippedPreset = skinName
-            scheduleApply()
+    -- skin equipada: uma linha no topo para voltar ao avatar normal
+    local o = 0
+    if equippedPreset then
+        o += 1
+        makeRow(o, "↩  Avatar normal", false, function()
+            unequipAll()
             closeQuickMenu()
+        end)
+    end
+    for _, skinName in ipairs(names) do
+        o += 1
+        local isEq = equippedPreset == skinName
+        makeRow(o, skinName, isEq, function()
+            if isEq then closeQuickMenu() return end   -- ja esta equipada: so fecha
+            pick(skinName)
         end)
     end
 end
 
 qCloseBtn.MouseButton1Click:Connect(function() closeQuickMenu() end)
-qOpenFullBtn.MouseButton1Click:Connect(function()
-    closeQuickMenu(true)   -- v5.9: no 3D mantem a tela do mapa: o catalogo abre nela
-    task.delay(0.2, showRoot)
-end)
 
 -- /CTopen abre o quick menu de skins salvas
 track(Players.LocalPlayer.Chatted:Connect(function(msg)
@@ -8731,11 +8770,13 @@ local function closeLauncher()
 end
 
 btnFull.MouseButton1Click:Connect(function()
+    XT.skinsOnly = false
     closeLauncher()
     task.delay(0.18, showRoot)
 end)
 
 btnSkins.MouseButton1Click:Connect(function()
+    XT.skinsOnly = true   -- v5.26: o catalogo nao interfere: sem botao, sem abrir no respawn; so /CTopen
     closeLauncher()
     task.delay(0.18, function()
         buildQuickList()
@@ -8772,6 +8813,6 @@ task.spawn(function()
     track(LP.CharacterAdded:Connect(function(c) task.spawn(hookChar, c, true) end))
     -- tutorial só corre depois que o usuário abrir o catálogo completo
     task.delay(1.0, function()
-        if gui.Parent and XT.applyDisplayMode then XT.applyDisplayMode() end
+        if gui.Parent and XT.applyDisplayMode then XT.applyDisplayMode(XT.ov.launcher) end   -- v5.26: launcher aberto => tela 3D sem catalogo
     end)
 end)

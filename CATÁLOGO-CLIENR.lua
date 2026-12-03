@@ -155,7 +155,7 @@ local XT = {
     toastOn = false,     -- v3.7: true => volta o aviso (toast) que sobe embaixo da tela
     statusOn = false,    -- v3.7: true => volta a linha de status embaixo do catalogo ("N itens carregados", erros de busca)
     pvDebug = false,     -- v3.3: true => imprime modo do apply (none/colors/anims/full) e tempo de cada rebuild do preview
-    faceAnimOn = true,   -- v3.2: interruptor das animacoes do rosto dinamico (ligado por padrao)
+    faceAnimOn = false,   -- v3.2: interruptor das animacoes do rosto dinamico (ligado por padrao)
 }
 -- AssetTypeId da animacao facial: lido do enum em runtime (nao fixo no codigo). nil se este cliente nao tiver o enum.
 do

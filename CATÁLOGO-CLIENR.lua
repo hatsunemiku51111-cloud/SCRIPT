@@ -1,5 +1,5 @@
 --[[
-  CATALAGO v5.16 (ENGRENAGEM REFEITA: painel organizado em Modo / Funcoes / Info, uma linha por funcao, status ao vivo do relay e do script) / v5.15 (skin compartilhada via relay WebSocket) / v5.14 (respawn: removidas as 2 rodadas extras de reaplicacao; uma unica aplicacao certeira apos o jogo estabilizar) / v5.13 (vigia dos itens nao age com o personagem morto) / v5.12 (respawn: espera o jogo estabilizar a aparencia antes de aplicar a skin; log [CAT respawn]) / v5.11 (VIGIA DOS ITENS: restaura a solda dos itens quando outro script os desloca; interruptor em Configuracoes) / v5.10d (animKind: leitor novo + fallback no antigo quando nao reconhece o formato; log [CAT anim] de aplicada/ignorada) / v5.10c (animKind nao destroi mais o clip lido) / v5.10b (animKind sem o aviso de KeyframeSequenceProvider deprecado; tela 3D passa a ficar atras do boneco) / v5.10 (preview "Meu avatar" NASCE na barra lateral, abaixo de PRESETS (continua movel e redimensionavel)) / v5.9 (TUDO no modo 3D no mapa: menu de bundle/pack, balao dos sliders, tutorial, configuracoes, quick menu de skins e launcher agora aparecem NA tela 3D; arrastos (janela do preview, sliders do EDIT, cor da pele, seletores) usam o ponto do canvas sob o mouse via raio da camera) / v5.6 (TUTORIAL atualizado: passo da engrenagem/modo 3D no mapa, minimizar animado, 'novidades' versao 3) / v5.5 (MINIMIZAR no modo 3D: a tela do mapa encolhe e VOA ate a pilula na tela) / v5.4 (transicao ANIMADA entre o modo 2D na tela e o modo 3D no mapa, nos dois sentidos) / v5.3 (engrenagem CONFIG: modo CATALAGO na tela OU 3D no mapa) / v4.1 (botao COMPRAR dentro do menu de bundle/pack + tutorial atualizado: passos novos e 'novidades' para quem ja viu o tutorial) / v4.0 (menu de bundle/pack REFEITO: cabecalho com miniatura, linhas com interruptor, grupos com marcar/limpar, estado equipado, carregando animado, rodape com status) / v3.11 (removida a opcao 'Cores do corpo' do menu de bundle/pack) / v3.10 (COMPRAR: toque na etiqueta de preco abre o prompt oficial) / v3.9 (PRECO nos cards) / v3.8b (TUTORIAL na primeira vez: ver ou pular, destaque em cada funcao, botao Proximo apos 2s, flag em writefile) / v3.7 (pilula VERTICAL em LEFT/RIGHT, horizontal em TOP/BOTTOM; removido o botao hide duplicado) / v3.6 (botao MINIMIZAR: janela vira uma pilula pequena, 4 posicoes fixas) / v3.5 (EDIT mostra o nome real do item) / v3.4 (EDIT: edicoes salvas no preset, passo fino, miniatura 3D + busca) / v3.3 (EDIT com sliders) / v3.2 (interruptor animacao do rosto) / v3.1 (so cabeca dinamica) / v3.0 (bundle fiel: tipo/proporcao + cores do outfit) / v2.8 - 3D Flat + animacoes + preview ao vivo + favoritos + filtros + bundle completa  (Luau, executor)
+  CATALAGO v5.22 (PACK DE ANIMACAO EXCLUSIVO: as animacoes originais substituidas sao paradas, sem mistura na visao dos outros) / v5.21 (ITENS: mostra os itens do seu avatar real do Roblox para remover) / v5.20 (FIX: desequipar item deixava ele no boneco; agora o item e achado pelo proprio ID, nao pelo tipo do acessorio) / v5.19 (PREVIEW INCREMENTAL: o "Meu avatar" so tira/poe os itens que mudaram, sem clonar o personagem de novo) / v5.18 (APPLY INCREMENTAL: ao equipar/tirar acessorio ou roupa Classic so o que saiu/entrou e atualizado, sem refazer o boneco inteiro => sem congelar) / v5.17 (TELA 3D REFEITA: moldura de metal, luz de borda neon, scanner, cantoneiras que trocam de cor, halo que respira, sombra suave e particulas; a tela continua plana e todas as animacoes levam a moldura junto) / v5.16 (ENGRENAGEM REFEITA: painel organizado em Modo / Funcoes / Info, uma linha por funcao, status ao vivo do relay e do script) / v5.15 (skin compartilhada via relay WebSocket) / v5.14 (respawn: removidas as 2 rodadas extras de reaplicacao; uma unica aplicacao certeira apos o jogo estabilizar) / v5.13 (vigia dos itens nao age com o personagem morto) / v5.12 (respawn: espera o jogo estabilizar a aparencia antes de aplicar a skin; log [CAT respawn]) / v5.11 (VIGIA DOS ITENS: restaura a solda dos itens quando outro script os desloca; interruptor em Configuracoes) / v5.10d (animKind: leitor novo + fallback no antigo quando nao reconhece o formato; log [CAT anim] de aplicada/ignorada) / v5.10c (animKind nao destroi mais o clip lido) / v5.10b (animKind sem o aviso de KeyframeSequenceProvider deprecado; tela 3D passa a ficar atras do boneco) / v5.10 (preview "Meu avatar" NASCE na barra lateral, abaixo de PRESETS (continua movel e redimensionavel)) / v5.9 (TUDO no modo 3D no mapa: menu de bundle/pack, balao dos sliders, tutorial, configuracoes, quick menu de skins e launcher agora aparecem NA tela 3D; arrastos (janela do preview, sliders do EDIT, cor da pele, seletores) usam o ponto do canvas sob o mouse via raio da camera) / v5.6 (TUTORIAL atualizado: passo da engrenagem/modo 3D no mapa, minimizar animado, 'novidades' versao 3) / v5.5 (MINIMIZAR no modo 3D: a tela do mapa encolhe e VOA ate a pilula na tela) / v5.4 (transicao ANIMADA entre o modo 2D na tela e o modo 3D no mapa, nos dois sentidos) / v5.3 (engrenagem CONFIG: modo CATALAGO na tela OU 3D no mapa) / v4.1 (botao COMPRAR dentro do menu de bundle/pack + tutorial atualizado: passos novos e 'novidades' para quem ja viu o tutorial) / v4.0 (menu de bundle/pack REFEITO: cabecalho com miniatura, linhas com interruptor, grupos com marcar/limpar, estado equipado, carregando animado, rodape com status) / v3.11 (removida a opcao 'Cores do corpo' do menu de bundle/pack) / v3.10 (COMPRAR: toque na etiqueta de preco abre o prompt oficial) / v3.9 (PRECO nos cards) / v3.8b (TUTORIAL na primeira vez: ver ou pular, destaque em cada funcao, botao Proximo apos 2s, flag em writefile) / v3.7 (pilula VERTICAL em LEFT/RIGHT, horizontal em TOP/BOTTOM; removido o botao hide duplicado) / v3.6 (botao MINIMIZAR: janela vira uma pilula pequena, 4 posicoes fixas) / v3.5 (EDIT mostra o nome real do item) / v3.4 (EDIT: edicoes salvas no preset, passo fino, miniatura 3D + busca) / v3.3 (EDIT com sliders) / v3.2 (interruptor animacao do rosto) / v3.1 (so cabeca dinamica) / v3.0 (bundle fiel: tipo/proporcao + cores do outfit) / v2.8 - 3D Flat + animacoes + preview ao vivo + favoritos + filtros + bundle completa  (Luau, executor)
   Cliente apenas (visual local). Tecla RightControl esconde/mostra.
   Pasta de dados no workspace do executor: CATALAGO/presets/<nome>.json
   NAO testado em executor real: ver status na conversa.
@@ -1223,6 +1223,49 @@ XT.rigFix = function()
     return fixed, restarted
 end
 
+-- v5.22: PACK DE ANIMACAO EXCLUSIVO. O Animate local troca os AnimationId, mas as animacoes originais do avatar podem continuar
+-- tocando no Animator (e REPLICAM para os outros jogadores => o amigo ve as duas misturadas). Enquanto um pack estiver equipado,
+-- qualquer track tocando com o id de uma animacao ORIGINAL substituida pelo pack e parada na hora (AnimationPlayed + varredura).
+-- Sem locals de topo (limite de 200): tudo em XT.
+XT.animKill = {}
+XT.animNum = function(id)
+    if id == nil then return nil end
+    local n = tostring(id):match("(%d+)%s*$")
+    return n and tonumber(n) or nil
+end
+XT.animKillTrack = function(tr)
+    local okA, anim = pcall(function() return tr.Animation end)
+    local nid = okA and anim and XT.animNum(anim.AnimationId)
+    if nid and XT.animKill[nid] then
+        pcall(function() tr:AdjustWeight(0, 0) tr:Stop(0) end)
+        return true
+    end
+    return false
+end
+XT.animSweep = function(hum)
+    if next(XT.animKill) == nil then return end
+    local animator = hum and hum:FindFirstChildOfClass("Animator")
+    if not animator then return end
+    for _, tr in ipairs(animator:GetPlayingAnimationTracks()) do XT.animKillTrack(tr) end
+end
+XT.animHook = function(hum)
+    if XT.animConn then XT.animConn:Disconnect() XT.animConn = nil end
+    local animator = hum and hum:FindFirstChildOfClass("Animator")
+    if not animator then return end
+    XT.animConn = animator.AnimationPlayed:Connect(function(tr)
+        if next(XT.animKill) ~= nil then XT.animKillTrack(tr) end
+    end)
+end
+XT.animSweepT = 0
+track(RunService.Heartbeat:Connect(function(dt)
+    XT.animSweepT += dt
+    if XT.animSweepT < 0.4 then return end
+    XT.animSweepT = 0
+    if next(XT.animKill) == nil then return end
+    local hum = getHum()
+    if hum and hum.Health > 0 then XT.animSweep(hum) end
+end))
+
 local function applyAnims(model, st)
     local sig = {}
     for prop in pairs(ANIM_MAP) do sig[#sig + 1] = prop .. "=" .. tostring(st.prop[prop] or 0) end
@@ -1233,6 +1276,7 @@ local function applyAnims(model, st)
     local hum0 = model:FindFirstChildOfClass("Humanoid")
     local rig = XT.rigOf(hum0)
     XT.animBad = {}
+    local killSet, keepSet = {}, {}   -- v5.22: ids das animacoes ORIGINAIS que o pack substituiu (a eliminar) e dos ids novos (a manter)
     for prop, paths in pairs(ANIM_MAP) do
         local id = st.prop[prop]
         for i, path in ipairs(paths) do
@@ -1248,20 +1292,29 @@ local function applyAnims(model, st)
                             why and ("IGNORADA (" .. why .. ")") or ("aplicada (rig " .. rig .. ")")))
                     end
                 end
-                if useId then n.AnimationId = useId
+                if useId then
+                    n.AnimationId = useId
+                    local nid = XT.animNum(useId)
+                    if nid then keepSet[nid] = true end
+                    local oid = XT.animNum(orig.anim[prop .. i])
+                    if oid then killSet[oid] = true end
                 elseif orig.anim[prop .. i] then n.AnimationId = orig.anim[prop .. i] end   -- sem animacao da skin OU incompativel: mantem a original
             end
         end
     end
+    for id in pairs(keepSet) do killSet[id] = nil end
+    XT.animKill = killSet
     local a = model:FindFirstChild("Animate")
     local hum = hum0
     if hum then
         local animator = hum:FindFirstChildOfClass("Animator")
         if animator then
-            for _, tr in ipairs(animator:GetPlayingAnimationTracks()) do pcall(function() tr:Stop() end) end
+            for _, tr in ipairs(animator:GetPlayingAnimationTracks()) do pcall(function() tr:AdjustWeight(0, 0) tr:Stop(0) end) end
         end
+        XT.animHook(hum)
     end
     if a then a.Disabled = true task.wait() a.Disabled = false end
+    if hum then XT.animSweep(hum) end
     if next(XT.animBad) then
         local parts = {}
         for prop, why in pairs(XT.animBad) do parts[#parts + 1] = (ANIM_LABEL[prop] or prop) .. " (" .. why .. ")" end
@@ -1295,20 +1348,148 @@ XT.markApplied = function(char, st, ok)
     XT.lastApplied = { char = char, heavy = deepcopy(XT.heavySig(st)), colors = deepcopy(st.colors), anims = anims }
 end
 
+-- v5.18: APPLY INCREMENTAL. Quando so acessorios e/ou roupas Classic (Shirt/Pants/GraphicTShirt) mudaram, o boneco
+-- NAO e refeito: tira so o que saiu e poe so o que entrou (sem resetModel, sem regraft das partes do corpo).
+XT.CLOTH = { Shirt = "Shirt", Pants = "Pants", GraphicTShirt = "ShirtGraphic" }
+
+XT.incrOnly = function(ho, hn)
+    for k, v in pairs(hn) do
+        if k ~= "acc" and k ~= "prop" and not XT.tableEq(v, ho[k]) then return false end
+    end
+    for k in pairs(ho) do
+        if k ~= "acc" and k ~= "prop" and hn[k] == nil then return false end
+    end
+    local pa, pb = ho.prop or {}, hn.prop or {}
+    for k, v in pairs(pb) do if not XT.CLOTH[k] and pa[k] ~= v then return false end end
+    for k, v in pairs(pa) do if not XT.CLOTH[k] and pb[k] ~= v then return false end end
+    return true
+end
+
+-- aplica so a diferenca entre o ultimo estado aplicado (old = lastApplied.heavy) e o atual. Devolve quantos itens faltaram.
+XT.applyAccDiff = function(model, st, old)
+    local hum = model:FindFirstChildOfClass("Humanoid")
+    if not hum or not orig then error("sem Humanoid/personagem") end
+    local oldAcc, oldProp = old.acc or {}, old.prop or {}
+    local missing = 0
+
+    -- tipos de acessorio que mudaram
+    local changed, ids = {}, {}
+    for t, list in pairs(st.acc) do
+        if not XT.tableEq(list, oldAcc[t] or {}) then
+            changed[t] = true
+            for _, id in ipairs(list) do ids[#ids + 1] = id end
+        end
+    end
+    for t, list in pairs(oldAcc) do
+        if not XT.tableEq(st.acc[t] or {}, list) then changed[t] = true end
+    end
+    for prop in pairs(XT.CLOTH) do
+        if oldProp[prop] ~= st.prop[prop] and st.prop[prop] then ids[#ids + 1] = st.prop[prop] end
+    end
+    preload(ids)   -- so baixa o que ainda nao esta em cache
+
+    -- v5.20: o item e achado pelo CAT_ID (o que ELE mesmo recebeu ao ser posto), nao pelo AccessoryType.
+    -- Itens legados (chapeus antigos) tem AccessoryType "Unknown" e nunca casavam com o slot => ficavam no boneco ao desequipar.
+    for t in pairs(changed) do
+        local newIds, oldIds = st.acc[t] or {}, oldAcc[t] or {}
+        local need, oc = {}, {}
+        for _, id in ipairs(newIds) do need[id] = (need[id] or 0) + 1 end
+        for _, id in ipairs(oldIds) do oc[id] = (oc[id] or 0) + 1 end
+        -- 1) tira o que saiu do estado
+        for _, ch in ipairs(model:GetChildren()) do
+            if ch:IsA("Accessory") and ch:GetAttribute("CAT_ITEM") then
+                local id = ch:GetAttribute("CAT_ID")
+                if id and oc[id] and oc[id] > (need[id] or 0) then
+                    oc[id] -= 1
+                    ch:Destroy()
+                end
+            end
+        end
+        -- algum item que devia sair nao foi encontrado no boneco => nao arrisca: cai no caminho completo
+        for id, n in pairs(oc) do
+            if n > (need[id] or 0) then error("item " .. tostring(id) .. " nao encontrado no personagem") end
+        end
+        if #newIds > 0 then
+            -- o acessorio ORIGINAL do jogo desse tipo sai (igual ao removeType do caminho completo)
+            for _, ch in ipairs(model:GetChildren()) do
+                if ch:IsA("Accessory") and not ch:GetAttribute("CAT_ITEM") then
+                    local ok, name = pcall(function() return ch.AccessoryType.Name end)
+                    if ok and name == t then ch:Destroy() end
+                end
+            end
+            -- 2) poe so o que falta
+            local present = {}
+            for _, ch in ipairs(model:GetChildren()) do
+                if ch:IsA("Accessory") and ch:GetAttribute("CAT_ITEM") then
+                    local id = ch:GetAttribute("CAT_ID")
+                    if id then present[id] = (present[id] or 0) + 1 end
+                end
+            end
+            for id, n in pairs(need) do
+                for _ = 1, n - (present[id] or 0) do
+                    local list = assetCache[id]
+                    local ok, res = pcall(function() return list and addAccessory(model, hum, list, id) or false end)
+                    if not ok or res == false then missing += 1 end
+                end
+            end
+        else
+            -- ficou sem item desse tipo: volta o acessorio ORIGINAL do jogo (se ele ja nao estiver la)
+            for _, src in ipairs(orig.items) do
+                if src:IsA("Accessory") then
+                    local ok, name = pcall(function() return src.AccessoryType.Name end)
+                    if ok and name == t then
+                        local exists = false
+                        for _, ch in ipairs(model:GetChildren()) do
+                            if ch:IsA("Accessory") and not ch:GetAttribute("CAT_ITEM") and ch.Name == src.Name then exists = true break end
+                        end
+                        if not exists then
+                            local cl = src:Clone()
+                            if not pcall(function() hum:AddAccessory(cl) end) then cl.Parent = model end
+                        end
+                    end
+                end
+            end
+        end
+    end
+
+    -- roupas Classic
+    for prop, class in pairs(XT.CLOTH) do
+        local a, b = oldProp[prop], st.prop[prop]
+        if a ~= b then
+            if b then
+                local list = assetCache[b]
+                local ok, res = pcall(function() return list and putClothing(model, class, list) or false end)
+                if not ok or res == false then missing += 1 end
+            else
+                for _, ch in ipairs(model:GetChildren()) do if ch:IsA(class) then ch:Destroy() end end
+                for _, src in ipairs(orig.items) do
+                    if src:IsA(class) then src:Clone().Parent = model end
+                end
+            end
+        end
+    end
+    return missing
+end
+
 XT.classify = function(st)
     local last = XT.lastApplied
     local _, char = getHum()
     if not last or not char or not char.Parent or last.char ~= char then return "full" end
-    if not XT.tableEq(last.heavy, XT.heavySig(st)) then return "full" end
+    local accOnly = false
+    local hn = XT.heavySig(st)
+    if not XT.tableEq(last.heavy, hn) then
+        if not XT.incrOnly(last.heavy, hn) then return "full" end
+        accOnly = true
+    end
     local dc = not XT.tableEq(last.colors, st.colors)
     local da = false
     for k in pairs(ANIM_MAP) do
         if last.anims[k] ~= st.prop[k] then da = true break end
     end
-    if dc and da then return "colors+anims" end
-    if dc then return "colors" end
-    if da then return "anims" end
-    return "none"
+    local rest = "none"
+    if dc and da then rest = "colors+anims" elseif dc then rest = "colors" elseif da then rest = "anims" end
+    if accOnly then XT.accRest = rest return "acc" end
+    return rest
 end
 
 -- so cores: cor definida => aplica; cor removida do estado => volta ao BodyColors original. Sem resetModel.
@@ -1556,7 +1737,35 @@ local function applyState()
             if not orig then takeOriginal(char) end
             local mode = XT.classify(state)
             if XT.pvDebug then print("[CAT apply] modo=" .. mode) end
-            if mode ~= "full" then
+            if mode == "acc" then
+                -- v5.18: so acessorios/roupas mudaram => tira/poe apenas o que saiu/entrou (sem resetModel nem regraft)
+                local last = XT.lastApplied
+                XT.incrBusy = true   -- o restaurador de itens (ChildRemoved) nao ressuscita o que acabamos de tirar
+                local okA, missA = pcall(XT.applyAccDiff, char, state, last and last.heavy or {})
+                if not okA then
+                    XT.lastApplied = nil
+                    dirty = true   -- cai no caminho completo na proxima volta do loop
+                    notify("Falha no apply incremental (refazendo completo): " .. tostring(missA))
+                else
+                    if missA > 0 then notify(("%d item(ns) não carregaram"):format(missA)) end
+                    pcall(XT.scaleAccessories, char)
+                    task.delay(0.5, function() if char.Parent then pcall(XT.scaleAccessories, char) end end)
+                    pcall(XT.applyAccEdits, char)
+                    local rest = XT.accRest or "none"
+                    if rest ~= "none" then pcall(XT.applyFast, char, state, rest) end
+                    XT.markApplied(char, state, missA == 0)   -- falta de asset => proximo apply refaz tudo
+                    pcall(snapshot, char)
+                    task.delay(0.35, function()   -- o weld do acessorio nasce depois do apply
+                        if char.Parent and not applying then
+                            pcall(XT.applyAccEdits, char)
+                            pcall(snapshot, char)
+                        end
+                    end)
+                    if XT.pv and XT.pv.refreshAcc then XT.pv.refreshAcc()   -- v5.19: preview so troca o que mudou
+                    elseif refreshLivePreview then refreshLivePreview() end
+                end
+                task.delay(0.6, function() XT.incrBusy = false end)
+            elseif mode ~= "full" then
                 -- v3.3: so cor e/ou animacao mudaram => sem resetModel/graftAll/snapshot
                 local okf, errf = pcall(XT.applyFast, char, state, mode)
                 if not okf then
@@ -1622,6 +1831,7 @@ end
 
 local function unequipAll()
     state = emptyState()
+    XT.items.baseLoaded, XT.items.rows = false, {}   -- v5.21: a aba ITENS volta a ler o avatar real
     active = false
     equippedPreset = nil
     cache.items = {}
@@ -1688,7 +1898,7 @@ local function hookChar(char, fresh)
         end)
     end
     charConn = char.ChildRemoved:Connect(function(ch)
-        if not active or applying or not isTracked(ch) then return end
+        if not active or applying or XT.incrBusy or not isTracked(ch) then return end
         if hum.Health <= 0 or not char.Parent then return end
         local now = os.clock()
         if now - restoreWindow.t > 1 then restoreWindow.t = now restoreWindow.n = 0 end
@@ -4707,6 +4917,25 @@ XT.buildItems = function()
     end
 
     local render
+    -- v5.21: a aba ITENS mostra o SEU avatar real do Roblox (acessorios, roupas, corpo, animacoes) assim que abre,
+    -- para voce poder remover o que quiser. So carrega se a skin estiver vazia (nao mexe em preset/skin ja equipada).
+    local function loadBase()
+        if I.baseLoaded or I.loadingBase then return end
+        if next(state.acc) or next(state.prop) or #state.emotes > 0 then I.baseLoaded = true return end
+        I.loadingBase = true
+        task.spawn(function()
+            local ok, d = pcall(function() return Players:GetHumanoidDescriptionFromUserId(LP.UserId) end)
+            I.loadingBase = false
+            if not ok or not d then notify("Não consegui ler seu avatar: " .. tostring(d)) if render then render() end return end
+            I.baseLoaded = true
+            if next(state.acc) or next(state.prop) or #state.emotes > 0 then return end   -- equiparam algo enquanto carregava
+            local st = descToState(d)
+            state.acc, state.prop = st.acc, st.prop
+            if I.mode == "items" and presetFrame.Visible then sync() render() end
+        end)
+    end
+    I.loadBase = loadBase
+
     local function commit()
         active = true
         refreshSelection()
@@ -4747,7 +4976,7 @@ XT.buildItems = function()
         for _, c in ipairs(list:GetChildren()) do if c:IsA("GuiObject") then c:Destroy() end end
         lblsById, buyRefs = {}, {}
         if #I.rows == 0 then
-            label("Nenhum item na skin. Equipe itens nas outras abas.", list, UDim2.new(1, -8, 0, 40), nil, 14, C.dim)
+            label(I.loadingBase and "Carregando seu avatar..." or "Nenhum item na skin. Equipe itens nas outras abas.", list, UDim2.new(1, -8, 0, 40), nil, 14, C.dim)
             return
         end
         local priceIds = {}
@@ -4861,14 +5090,14 @@ XT.buildItems = function()
         tw(bSkins, 0.2, { BackgroundColor3 = sk and C.accent or C.btn })
         tw(bItems, 0.2, { BackgroundColor3 = it and C.accent or C.btn })
         tw(bEdit,  0.2, { BackgroundColor3 = ed and C.accent or C.btn })
-        if it then sync() render() end
+        if it then loadBase() sync() render() end
         if ed and XT.editRefresh then XT.editRefresh() end
     end
     bSkins.MouseButton1Click:Connect(function() setMode("skins") end)
     bItems.MouseButton1Click:Connect(function() setMode("items") end)
     bEdit.MouseButton1Click:Connect(function() setMode("edit") end)
     I.show = function() if XT.codes then XT.codes.close() end setMode(I.mode) end   -- ao entrar na aba PRESETS
-    I.refresh = function() if I.mode == "items" and presetFrame.Visible then sync() render() end end
+    I.refresh = function() if I.mode == "items" and presetFrame.Visible then loadBase() sync() render() end end
 end
 XT.buildItems()
 
@@ -5665,7 +5894,7 @@ do
             if XT.pv.cAdd then XT.pv.cAdd:Disconnect() end
             if XT.pv.cRem then XT.pv.cRem:Disconnect() end
             local function onStruct(d)
-                if applying or not d:IsA("BasePart") then return end   -- durante o apply, quem refaz e o proprio applyState
+                if applying or XT.incrBusy or not d:IsA("BasePart") then return end   -- durante o apply, quem refaz e o proprio applyState
                 XT.pv.rebuildTok += 1
                 local my = XT.pv.rebuildTok
                 task.delay(0.2, function()
@@ -5706,6 +5935,83 @@ do
         end)
     end
 
+    -- v5.19: ATUALIZACAO INCREMENTAL do preview. Quando so acessorios/roupas mudaram, NAO clona o personagem de novo:
+    -- tira do clone os itens que sairam, clona so os que entraram e liga ao espelho ao vivo. Devolve false se nao deu
+    -- (sem espelho, personagem diferente, estrutura estranha) e quem chamou reconstroi tudo como antes.
+    XT.pv.patch = function()
+        local _, char = getHum()
+        local m = XT.pv.mirror
+        if not (model and model.Parent and m and char and char.Parent and XT.pv.watched == char) then return false end
+        local keep, accMap, dead = {}, {}, {}
+        for _, p in ipairs(m.parts) do
+            local cacc = p.clone:FindFirstAncestorWhichIsA("Accessory")
+            if cacc and cacc.Parent == model then
+                if not dead[cacc] then
+                    local lacc = p.live:FindFirstAncestorWhichIsA("Accessory")
+                    if lacc and lacc.Parent == char then
+                        accMap[lacc] = cacc
+                        keep[#keep + 1] = p
+                    else
+                        dead[cacc] = true
+                        cacc:Destroy()   -- o item saiu do personagem
+                    end
+                end
+            else
+                keep[#keep + 1] = p      -- corpo e o resto ficam como estao
+            end
+        end
+        -- itens que entraram: clona so cada um deles
+        for _, acc in ipairs(char:GetChildren()) do
+            if acc:IsA("Accessory") and not accMap[acc] then
+                local ok, cl = pcall(function() return acc:Clone() end)
+                if not ok or not cl then return false end
+                local novos = {}
+                local function mp(a, b)
+                    if a.ClassName ~= b.ClassName or a.Name ~= b.Name then return false end
+                    if a:IsA("BasePart") then novos[#novos + 1] = { live = a, clone = b } end
+                    local ca, cb = a:GetChildren(), b:GetChildren()
+                    if #ca ~= #cb then return false end
+                    for i = 1, #ca do
+                        if not mp(ca[i], cb[i]) then return false end
+                    end
+                    return true
+                end
+                if not mp(acc, cl) then cl:Destroy() return false end
+                for _, d in ipairs(cl:GetDescendants()) do
+                    if d:IsA("BaseScript") then d:Destroy()
+                    elseif d:IsA("BasePart") then d.Anchored = true end
+                end
+                cl.Parent = model
+                for _, p in ipairs(novos) do keep[#keep + 1] = p end
+            end
+        end
+        -- roupas Classic: poucas e baratas, troca direto
+        for _, class in pairs(XT.CLOTH) do
+            for _, c in ipairs(model:GetChildren()) do
+                if c:IsA(class) then c:Destroy() end
+            end
+            for _, c in ipairs(char:GetChildren()) do
+                if c:IsA(class) then
+                    local ok, cl = pcall(function() return c:Clone() end)
+                    if ok and cl then cl.Parent = model end
+                end
+            end
+        end
+        m.parts = keep
+        pcall(XT.pv.sync, m)   -- ja nasce na posicao certa
+        return true
+    end
+
+    XT.pv.refreshAcc = function()
+        task.defer(function()
+            task.wait(0.25)   -- espera o Roblox soldar os itens novos no personagem
+            if not open or not root.Visible or not panel.Parent then return end
+            if applying then refreshLivePreview() return end   -- veio outro apply: o refresh normal espera acabar
+            local ok, done = pcall(XT.pv.patch)
+            if not ok or not done then refreshLivePreview() end
+        end)
+    end
+
     -- v3.3: ESPELHO AO VIVO. Enquanto o painel esta aberto e visivel, copia a pose (CFrame relativo ao HumanoidRootPart),
     -- Color, Transparency e Size de cada peca viva para o clone. Sem Clone/solveRig por mudanca: cor, slider de tom,
     -- animacao (idle/walk/...) e escala de acessorio aparecem no mesmo frame. Estrutura (peca nova/removida) reconstroi.
@@ -5730,7 +6036,7 @@ do
     track(RunService.RenderStepped:Connect(function()
         local m = XT.pv.mirror
         if not m or not open or not vp.Visible or not root.Visible then return end
-        if not XT.pv.sync(m) and not applying then
+        if not XT.pv.sync(m) and not applying and not XT.incrBusy then
             -- peca viva sumiu fora de um apply (jogo mexeu no personagem): reconstroi
             if XT.pvDebug then print("[CAT preview] peca viva sumiu fora do apply -> rebuild") end
             XT.pv.mirror, XT.previewLive = nil, false
@@ -7348,26 +7654,71 @@ XT.map3dDestroy = function()
         XT.map3d.followConn = nil
     end
     XT.map3d.tweening = false
+    if XT.map3d.idleConn then pcall(function() XT.map3d.idleConn:Disconnect() end) XT.map3d.idleConn = nil end
+    XT.map3d.glideTok = (XT.map3d.glideTok or 0) + 1
     XT.map3dDetachUI()
     if XT.map3d.model then pcall(function() XT.map3d.model:Destroy() end) end
     XT.map3d.model, XT.map3d.surface, XT.map3d.screenPart, XT.map3d.rimPart = nil, nil, nil, nil
+    XT.map3d.rig, XT.map3d.edges, XT.map3d.halos, XT.map3d.brackets, XT.map3d.emitters, XT.map3d.scanner = nil, nil, nil, nil, nil, nil
     local f = workspace:FindFirstChild("CATALAGO_MAP3D")
     if f then pcall(function() f:Destroy() end) end
 end
 
-local function solid(name, size, cf, color, material, parent, collide)
+XT.map3dPart = function(name, size, cf, color, material, parent)
     local p = Instance.new("Part")
     p.Name = name
     p.Size = size
     p.CFrame = cf
     p.Anchored = true
-    p.CanCollide = collide ~= false
+    p.CanCollide = false
+    p.CanQuery = false
+    p.CanTouch = false
+    p.CastShadow = false
     p.Material = material or Enum.Material.SmoothPlastic
     p.Color = color or Color3.fromRGB(18, 18, 28)
     p.TopSurface = Enum.SurfaceType.Smooth
     p.BottomSurface = Enum.SurfaceType.Smooth
     p.Parent = parent
     return p
+end
+
+-- v5.17: posiciona a tela INTEIRA (tela + moldura + brilho + detalhes) a partir de um CFrame e uma escala k.
+-- Todas as animacoes (entrada, saida, minimizar, vir ate voce) passam por aqui, entao a moldura nunca descola da tela.
+XT.map3dPlace = function(cf, k)
+    local m = XT.map3d
+    local rig = m.rig
+    if not rig then return end
+    k = k or 1
+    for i = 1, #rig do
+        local e = rig[i]
+        local p = e.part
+        if p.Parent then
+            local s, o = e.size, e.off
+            if k == 1 then
+                p.Size = s
+            else
+                p.Size = Vector3.new(math.max(s.X * k, 0.02), math.max(s.Y * k, 0.02), math.max(s.Z * k, 0.02))
+            end
+            local ox = e.dynX and (m.scanX or 0) or o.X
+            p.CFrame = cf * CFrame.new(ox * k, o.Y * k, o.Z * k)
+        end
+    end
+    if m.emitters then
+        local on = k > 0.85
+        for i = 1, #m.emitters do
+            local em = m.emitters[i]
+            if em.Parent and em.Enabled ~= on then em.Enabled = on end
+        end
+    end
+end
+
+-- cor das luzes de borda (as animacoes levam para branco e voltam)
+XT.map3dTint = function(c)
+    local e = XT.map3d.edges
+    if not e then return end
+    for i = 1, #e do
+        if e[i].Parent then e[i].Color = c end
+    end
 end
 
 XT.map3dTargetCF = function(hrp)
@@ -7377,25 +7728,26 @@ XT.map3dTargetCF = function(hrp)
 end
 
 XT.map3dMoveTo = function(cf, instant)
-    local screen = XT.map3d.screenPart
-    local rim = XT.map3d.rimPart
+    local m = XT.map3d
+    local screen = m.screenPart
     if not screen or not screen.Parent then return end
-    local rimCF = cf * CFrame.new(0, 0, 0.04)
     if instant then
-        screen.CFrame = cf
-        if rim and rim.Parent then rim.CFrame = rimCF end
+        XT.map3dPlace(cf, 1)
         return
     end
-    if XT.map3d.tweening then return end
-    XT.map3d.tweening = true
-    local info = TweenInfo.new(0.45, Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
-    local t1 = TweenService:Create(screen, info, { CFrame = cf })
-    t1:Play()
-    if rim and rim.Parent then
-        TweenService:Create(rim, info, { CFrame = rimCF }):Play()
-    end
-    t1.Completed:Connect(function()
-        XT.map3d.tweening = false
+    if m.tweening then return end
+    m.tweening = true
+    m.glideTok = (m.glideTok or 0) + 1
+    local my, c0, t0 = m.glideTok, screen.CFrame, os.clock()
+    local conn
+    conn = RunService.RenderStepped:Connect(function()
+        if my ~= m.glideTok or not screen.Parent then conn:Disconnect() return end
+        local a = math.clamp((os.clock() - t0) / 0.45, 0, 1)
+        XT.map3dPlace(c0:Lerp(cf, TweenService:GetValue(a, Enum.EasingStyle.Quint, Enum.EasingDirection.Out)), 1)
+        if a >= 1 then
+            conn:Disconnect()
+            m.tweening = false
+        end
     end)
 end
 
@@ -7435,8 +7787,10 @@ XT.map3dStartFollow = function()
 end
 
 XT.map3dBuild = function(fromScreen, overlayOnly)
-    -- só a TELA (sem caixote). Sempre virada para o jogador. Se afastar, vem até você com tween.
-    -- v5.9: overlayOnly = monta a tela so para um overlay (quick menu), sem abrir o catalogo.
+    -- v5.17: TELA 3D REFEITA. Antes: uma caixa quadrada com uma cor solida atras.
+    -- Agora: tela com moldura de metal escovado, luz de borda neon, scanner correndo na borda superior,
+    -- cantoneiras em L que trocam de cor, brilho (halo) que respira, sombra suave e particulas subindo pelas laterais.
+    -- A tela continua PLANA (o toque/arrasto depende do plano da face da frente), sempre virada para o jogador.
     local hum, char = getHum()
     local hrp = char and char:FindFirstChild("HumanoidRootPart")
     if not hrp then
@@ -7451,25 +7805,92 @@ XT.map3dBuild = function(fromScreen, overlayOnly)
     model.Name = "Catalago3D"
     model.Parent = folder
 
-    local screenW, screenH, screenD = 16, 9.5, 0.12
+    local m = XT.map3d
+    local W, H, D = 16, 9.5, 0.12
+    local BT, EL = 0.35, 0.07                      -- espessura da moldura / da luz de borda
     local screenCF = XT.map3dTargetCF(hrp)
     local frameColor = Color3.fromRGB(100, 88, 255)
+    local accent2 = Color3.fromRGB(0, 229, 255)
+    local metal = Enum.Material.Metal
+    local neon = Enum.Material.Neon
+    local V3 = Vector3.new
 
-    local rim = solid("Rim", Vector3.new(screenW + 0.28, screenH + 0.28, 0.08),
-        screenCF * CFrame.new(0, 0, 0.04),
-        frameColor, Enum.Material.Neon, model, false)
+    local rig, edges, halos, brackets, emitters = {}, {}, {}, {}, {}
+    -- local do CFrame da tela: +Z = atras da tela, -Z = frente (virada para o jogador)
+    local function add(name, size, off, color, material, o)
+        o = o or {}
+        local p = XT.map3dPart(name, size, screenCF * CFrame.new(off), color, material, model)
+        if o.transp then p.Transparency = o.transp end
+        if o.reflect then p.Reflectance = o.reflect end
+        rig[#rig + 1] = { part = p, size = size, off = off, dynX = o.dynX }
+        return p
+    end
 
-    local screen = solid("CatalogScreen", Vector3.new(screenW, screenH, screenD),
-        screenCF, Color3.fromRGB(8, 8, 14), Enum.Material.SmoothPlastic, model, false)
+    -- 1) a tela (tem que ser o primeiro item e continuar com 16 x 9.5: o toque usa essa area)
+    local screen = add("CatalogScreen", V3(W, H, D), V3(0, 0, 0), Color3.fromRGB(8, 8, 14), Enum.Material.SmoothPlastic)
     screen.CanQuery = true
-    screen.CanCollide = false
+
+    -- 2) sombra suave + halos de brilho atras de tudo
+    add("Shadow", V3(W + 2.8, H + 2.4, 0.02), V3(0, -0.2, 0.8), Color3.new(0, 0, 0), Enum.Material.SmoothPlastic, { transp = 0.6 })
+    local h1 = add("Halo1", V3(W + 1.2, H + 1.2, 0.02), V3(0, 0, 0.6), frameColor, neon, { transp = 0.88 })
+    local h2 = add("Halo2", V3(W + 2.4, H + 2.4, 0.02), V3(0, 0, 0.65), frameColor, neon, { transp = 0.94 })
+    halos[1] = { part = h1, base = 0.88 }
+    halos[2] = { part = h2, base = 0.94 }
+
+    -- 3) corpo de metal atras da tela
+    add("Body", V3(W + 0.6, H + 0.6, 0.24), V3(0, 0, 0.2), Color3.fromRGB(26, 26, 38), metal, { reflect = 0.05 })
+
+    -- 4) moldura (4 barras ao redor da tela, a tela fica "afundada")
+    local bezel = Color3.fromRGB(20, 20, 32)
+    add("BezelTop", V3(W + 2 * BT, BT, 0.34), V3(0, H / 2 + BT / 2, 0.03), bezel, metal, { reflect = 0.08 })
+    add("BezelBottom", V3(W + 2 * BT, BT, 0.34), V3(0, -(H / 2 + BT / 2), 0.03), bezel, metal, { reflect = 0.08 })
+    local bl = add("BezelLeft", V3(BT, H, 0.34), V3(-(W / 2 + BT / 2), 0, 0.03), bezel, metal, { reflect = 0.08 })
+    local br = add("BezelRight", V3(BT, H, 0.34), V3(W / 2 + BT / 2, 0, 0.03), bezel, metal, { reflect = 0.08 })
+
+    -- 5) luz de borda neon colada na tela
+    edges[#edges + 1] = add("EdgeTop", V3(W + 2 * EL, EL, 0.04), V3(0, H / 2 + EL / 2, -0.155), frameColor, neon)
+    edges[#edges + 1] = add("EdgeBottom", V3(W + 2 * EL, EL, 0.04), V3(0, -(H / 2 + EL / 2), -0.155), frameColor, neon)
+    edges[#edges + 1] = add("EdgeLeft", V3(EL, H, 0.04), V3(-(W / 2 + EL / 2), 0, -0.155), frameColor, neon)
+    edges[#edges + 1] = add("EdgeRight", V3(EL, H, 0.04), V3(W / 2 + EL / 2, 0, -0.155), frameColor, neon)
+
+    -- 6) cantoneiras em L nos 4 cantos (trocam de cor devagar)
+    local ox, oy, len, th = W / 2 + BT + 0.15, H / 2 + BT + 0.15, 1.5, 0.14
+    for _, sx in ipairs({ -1, 1 }) do
+        for _, sy in ipairs({ -1, 1 }) do
+            brackets[#brackets + 1] = add("CornerH", V3(len, th, 0.12), V3(sx * (ox - len / 2), sy * (oy - th / 2), -0.02), accent2, neon)
+            brackets[#brackets + 1] = add("CornerV", V3(th, len, 0.12), V3(sx * (ox - th / 2), sy * (oy - len / 2), -0.02), accent2, neon)
+        end
+    end
+
+    -- 7) detalhes: pilula no topo e embaixo + scanner correndo na borda de cima
+    add("TopPill", V3(3.2, 0.14, 0.14), V3(0, H / 2 + BT + 0.05, 0.03), accent2, neon)
+    edges[#edges + 1] = add("BottomPill", V3(1.8, 0.1, 0.14), V3(0, -(H / 2 + BT + 0.03), 0.03), frameColor, neon)
+    local scanOff = V3(0, H / 2 + EL / 2, -0.17)
+    local scanner = add("Scanner", V3(1.8, 0.09, 0.05), scanOff, Color3.fromRGB(210, 245, 255), neon, { dynX = true })
+
+    -- 8) particulas subindo pelas laterais (fora da area da tela, nao atrapalham a UI)
+    for _, bar in ipairs({ bl, br }) do
+        local pe = Instance.new("ParticleEmitter")
+        pe.Rate = 4
+        pe.Lifetime = NumberRange.new(3, 5)
+        pe.Speed = NumberRange.new(0.4, 1.0)
+        pe.SpreadAngle = Vector2.new(12, 12)
+        pe.EmissionDirection = Enum.NormalId.Top
+        pe.Acceleration = Vector3.new(0, 0.25, 0)
+        pe.LightEmission = 1
+        pe.LockedToPart = false
+        pe.Color = ColorSequence.new(frameColor, accent2)
+        pe.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.14), NumberSequenceKeypoint.new(0.5, 0.1), NumberSequenceKeypoint.new(1, 0) })
+        pe.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.15, 0.25), NumberSequenceKeypoint.new(0.85, 0.45), NumberSequenceKeypoint.new(1, 1) })
+        pe.Parent = bar
+        emitters[#emitters + 1] = pe
+    end
 
     local sg = Instance.new("SurfaceGui")
     sg.Name = "CatalagoSurface"
     sg.Adornee = screen
     sg.Face = Enum.NormalId.Front
-    -- v5.4: canvas FIXO (mesmo tamanho de antes: 16x9.5 studs a 70px/stud) => durante a animação
-    -- a UI inteira cresce/encolhe junto com a tela, sem reorganizar o layout
+    -- v5.4: canvas FIXO (16x9.5 studs a 70px/stud) => durante a animação a UI inteira cresce/encolhe junto com a tela
     sg.SizingMode = Enum.SurfaceGuiSizingMode.FixedSize
     sg.ZIndexBehavior = Enum.ZIndexBehavior.Sibling   -- v5.9: mesma ordem de camadas da ScreenGui (overlays acima do root)
     sg.CanvasSize = Vector2.new(16 * 70, 9.5 * 70)
@@ -7488,12 +7909,37 @@ XT.map3dBuild = function(fromScreen, overlayOnly)
     light.Parent = screen
 
     model.PrimaryPart = screen
-    XT.map3d.model = model
-    XT.map3d.surface = sg
-    XT.map3d.screenPart = screen
-    XT.map3d.rimPart = rim
-    XT.map3d.frameColor = frameColor
-    XT.map3d.light = light
+    m.model = model
+    m.surface = sg
+    m.screenPart = screen
+    m.rimPart = edges[1]
+    m.rig, m.edges, m.halos, m.brackets, m.emitters = rig, edges, halos, brackets, emitters
+    m.scanner, m.scanOff, m.scanX = scanner, scanOff, 0
+    m.frameColor = frameColor
+    m.accent2 = accent2
+    m.light = light
+
+    -- vida da moldura: halo respira, cantoneiras mudam de cor, scanner vai e volta na borda de cima
+    if m.idleConn then pcall(function() m.idleConn:Disconnect() end) end
+    m.idleConn = track(RunService.RenderStepped:Connect(function()
+        local scr = m.screenPart
+        if not (scr and scr.Parent and m.rig) then return end
+        local t = os.clock()
+        local pulse = (math.sin(t * 1.6) + 1) / 2
+        for i = 1, #halos do
+            local h = halos[i]
+            if h.part.Parent then h.part.Transparency = h.base + pulse * 0.035 end
+        end
+        local col = Color3.fromRGB(150, 140, 255):Lerp(accent2, (math.sin(t * 0.9) + 1) / 2)
+        for i = 1, #brackets do
+            if brackets[i].Parent then brackets[i].Color = col end
+        end
+        m.scanX = math.sin(t * 1.2) * (W / 2 - 1.0)
+        if scanner.Parent then
+            local k = scr.Size.X / W
+            scanner.CFrame = scr.CFrame * CFrame.new(m.scanX * k, scanOff.Y * k, scanOff.Z * k)
+        end
+    end))
 
     XT.map3dAttachUI(overlayOnly)
     root.Visible = not overlayOnly
@@ -7593,13 +8039,14 @@ end
 -- ENTRADA no mundo (2D -> 3D)
 XT.map3dIntro = function(fromScreen)
     local m = XT.map3d
-    local screen, rim = m.screenPart, m.rimPart
-    if not (screen and screen.Parent and rim and rim.Parent) then return end
+    local screen = m.screenPart
+    if not (screen and screen.Parent and m.rig) then return end
     local _, char = getHum()
     local hrp = char and char:FindFirstChild("HumanoidRootPart")
     if not hrp then return end
 
-    local finalCF, sizeS, sizeR = screen.CFrame, screen.Size, rim.Size
+    m.glideTok = (m.glideTok or 0) + 1   -- v5.17: cancela um "vir ate voce" em andamento
+    local finalCF = screen.CFrame
     local camCF = fromScreen and XT.map3dCamCF() or nil
     local startCF, s0, dur, style
     if camCF then
@@ -7612,17 +8059,9 @@ XT.map3dIntro = function(fromScreen)
     end
 
     local white, fc = Color3.new(1, 1, 1), m.frameColor or C.accent
-    local function sz(v, k)
-        return Vector3.new(math.max(v.X * k, 0.05), math.max(v.Y * k, 0.05), math.max(v.Z * k, 0.05))
-    end
     local function place(e, a)
-        local cf = startCF:Lerp(finalCF, e)
-        local k = s0 + (1 - s0) * e
-        screen.Size = sz(sizeS, k)
-        rim.Size = sz(sizeR, k)
-        screen.CFrame = cf
-        rim.CFrame = cf * CFrame.new(0, 0, 0.04)
-        rim.Color = white:Lerp(fc, math.clamp(a * 1.4, 0, 1))
+        XT.map3dPlace(startCF:Lerp(finalCF, e), s0 + (1 - s0) * e)
+        XT.map3dTint(white:Lerp(fc, math.clamp(a * 1.4, 0, 1)))
         if m.light then m.light.Brightness = 1.6 + (1 - a) * 4 end
     end
 
@@ -7640,11 +8079,12 @@ end
 -- SAÍDA do mundo (3D -> 2D): chama done() quando a tela 3D chegar na câmera
 XT.map3dOutro = function(done)
     local m = XT.map3d
-    local screen, rim = m.screenPart, m.rimPart
-    if not (screen and screen.Parent and rim and rim.Parent and XT.map3dCamCF()) then
+    local screen = m.screenPart
+    if not (screen and screen.Parent and m.rig and XT.map3dCamCF()) then
         if done then done() end
         return
     end
+    m.glideTok = (m.glideTok or 0) + 1
     local startCF = screen.CFrame
     local white, fc = Color3.new(1, 1, 1), m.frameColor or C.accent
     m.tweening = true
@@ -7653,10 +8093,8 @@ XT.map3dOutro = function(done)
         local target = XT.map3dCamCF()
         if not target then return end
         local e = XT.ease(a, Enum.EasingStyle.Back, Enum.EasingDirection.In)
-        local cf = startCF:Lerp(target, e)
-        screen.CFrame = cf
-        rim.CFrame = cf * CFrame.new(0, 0, 0.04)
-        rim.Color = fc:Lerp(white, math.clamp(a * 1.2, 0, 1))
+        XT.map3dPlace(startCF:Lerp(target, e), 1)
+        XT.map3dTint(fc:Lerp(white, math.clamp(a * 1.2, 0, 1)))
         if m.light then m.light.Brightness = 1.6 + a * 4 end
     end, function()
         XT.trans.outro = false
@@ -7669,18 +8107,16 @@ end
 -- só então a tela 3D é destruída e a pílula aparece com o pop de sempre. Chama done() ao chegar.
 XT.map3dMinOutro = function(done)
     local m = XT.map3d
-    local screen, rim = m.screenPart, m.rimPart
-    if not (screen and screen.Parent and rim and rim.Parent and workspace.CurrentCamera and XT.miniTarget) then
+    local screen = m.screenPart
+    if not (screen and screen.Parent and m.rig and workspace.CurrentCamera and XT.miniTarget) then
         if done then done() end
         return
     end
-    local startCF, sizeS, sizeR = screen.CFrame, screen.Size, rim.Size
-    m.minSizes = { s = sizeS, r = sizeR }
+    m.glideTok = (m.glideTok or 0) + 1
+    local startCF = screen.CFrame
+    m.minActive = true
     local white, fc = Color3.new(1, 1, 1), m.frameColor or C.accent
     local DEPTH = 8   -- studs à frente da câmera onde a tela "pousa" sobre a pílula
-    local function sz(v, k)
-        return Vector3.new(math.max(v.X * k, 0.02), math.max(v.Y * k, 0.02), math.max(v.Z * k, 0.02))
-    end
     -- CFrame e escala finais: tela minúscula centrada no pixel da pílula, virada para a câmera
     local function target()
         local c = workspace.CurrentCamera
@@ -7704,17 +8140,12 @@ XT.map3dMinOutro = function(done)
         if not tcf then return end
         local e = XT.ease(a, Enum.EasingStyle.Back, Enum.EasingDirection.In)       -- recua e dispara
         local ek = XT.ease(a, Enum.EasingStyle.Quart, Enum.EasingDirection.InOut)  -- encolhe suave
-        local cf = startCF:Lerp(tcf, e)
-        local k = 1 + (kEnd - 1) * ek
-        screen.Size = sz(sizeS, k)
-        rim.Size = sz(sizeR, k)
-        screen.CFrame = cf
-        rim.CFrame = cf * CFrame.new(0, 0, 0.04)
-        rim.Color = fc:Lerp(white, math.clamp(a * 1.3, 0, 1))
+        XT.map3dPlace(startCF:Lerp(tcf, e), 1 + (kEnd - 1) * ek)
+        XT.map3dTint(fc:Lerp(white, math.clamp(a * 1.3, 0, 1)))
         if m.light then m.light.Brightness = 1.6 + a * 4 end
     end, function()
         XT.trans.minimizing = false
-        m.minSizes = nil
+        m.minActive = nil
         XT.flash(C.accent, 0.85, 0.3)
         if done then done() end
     end)
@@ -7726,16 +8157,16 @@ XT.map3dCancelMin = function()
     XT.trans.token += 1
     XT.trans.minimizing = false
     m.tweening = false
-    local screen, rim = m.screenPart, m.rimPart
-    if m.minSizes and screen and screen.Parent and rim and rim.Parent then
-        screen.Size, rim.Size = m.minSizes.s, m.minSizes.r
-        rim.Color = m.frameColor or C.accent
+    local screen = m.screenPart
+    if m.minActive and screen and screen.Parent and m.rig then
+        XT.map3dPlace(screen.CFrame, 1)   -- tamanho cheio de volta
+        XT.map3dTint(m.frameColor or C.accent)
         if m.light then m.light.Brightness = 1.6 end
         local _, char = getHum()
         local hrp = char and char:FindFirstChild("HumanoidRootPart")
         if hrp then XT.map3dMoveTo(XT.map3dTargetCF(hrp), false) end
     end
-    m.minSizes = nil
+    m.minActive = nil
 end
 
 -- vai para o modo 3D (menu 2D da tela -> tela 3D no mapa)
@@ -7749,7 +8180,7 @@ XT.go3D = function()
             m.tweening = false
             local _, char = getHum()
             local hrp = char and char:FindFirstChild("HumanoidRootPart")
-            if m.rimPart then m.rimPart.Color = m.frameColor or C.accent end
+            XT.map3dTint(m.frameColor or C.accent)
             if m.light then m.light.Brightness = 1.6 end
             if hrp then XT.map3dMoveTo(XT.map3dTargetCF(hrp), false) end
         end

@@ -16,6 +16,313 @@ local player = Players.LocalPlayer
 local character = player.Character or player.CharacterAdded:Wait()
 local hum = character:WaitForChild("Humanoid")
 
+-- ============================================================
+-- SISTEMA DE FALAS = LEGENDAS (estilo Sandevistan, tema JoJo)
+-- Okuyasu Nijimura + The Hand: as legendas substituem os balões de fala.
+-- ============================================================
+local Falar, legendaCancelar   -- o resto fica dentro de um bloco (limite de 200 locals do Lua)
+do
+local LEGENDA_ATIVA = true
+local LEGENDA_NOME = "OKUYASU NIJIMURA"   -- nome do falante mostrado em cima do texto
+local LEGENDA_POS_Y = 0.72                -- altura na tela (0 = topo, 1 = base)
+local LEGENDA_COR_NOME = Color3.fromRGB(255, 214, 40)   -- amarelo JoJo
+local LEGENDA_CAMADA_A = Color3.fromRGB(170, 60, 255)   -- roxo (esquerda)
+local LEGENDA_CAMADA_B = Color3.fromRGB(40, 140, 255)   -- azul The Hand (direita)
+local LEGENDA_BRANCO = Color3.new(1, 1, 1)
+local LEGENDA_FONTE = Enum.Font.Bangers
+
+-- estilo por emoção: tremor, pulo, estouros de glitch (letras viram símbolos), gogogo
+local LEGENDA_EMOCOES = {
+    calmo   = {tremor = 0,   pulso = 0},
+    bobo    = {tremor = 0,   pulso = 0.03, pulo = true},
+    raiva   = {tremor = 1.6, pulso = 0.07, gogogo = true},
+    euforia = {tremor = 0.7, pulso = 0.10, pulo = true, gogogo = true},
+    dor     = {tremor = 1.0, pulso = 0.04, balanca = true},
+    epico   = {tremor = 1.2, pulso = 0.08, gogogo = true, glitch = true},
+}
+
+local LEGENDA_EVENTOS = {
+    stand_on = {prio = 3, recarga = 1, falas = {
+        {"Aparece, The Hand! Quem se meter vai sumir!", "epico"},
+        {"Eu não sou inteligente, mas isso eu sei fazer!", "raiva"},
+        {"Vem, The Hand! Hora de apagar!", "euforia"},
+        {"Okuyasu Nijimura na área!", "euforia"},
+    }},
+    stand_off = {prio = 2, recarga = 1, falas = {
+        {"Tá, tá... descansa, The Hand.", "calmo"},
+        {"Hã? Já acabou? Beleza.", "bobo"},
+        {"Depois a gente apaga mais coisa.", "calmo"},
+    }},
+    erase = {prio = 4, recarga = 0.5, falas = {
+        {"Vou apagar você!", "raiva"},
+        {"Some daqui! The Hand!", "epico"},
+        {"Nem vai sentir... porque não vai sobrar nada!", "raiva"},
+        {"Pega ele, The Hand!", "euforia"},
+    }},
+    erase_hit = {prio = 4, recarga = 0.5, falas = {
+        {"Apagado! Nem sobrou cinza!", "euforia"},
+        {"Eu avisei, não avisei?", "bobo"},
+        {"Hehe... foi mal, apaguei tudo.", "bobo"},
+        {"O espaço entre nós sumiu. E você junto!", "epico"},
+    }},
+    kuso = {prio = 4, recarga = 0.5, falas = {
+        {"Kuso!", "raiva"},
+        {"Maldição! Escapou!", "raiva"},
+        {"Droga! Errei de novo!", "dor"},
+    }},
+    selferase = {prio = 3, recarga = 0.5, falas = {
+        {"Corta o espaço, The Hand!", "euforia"},
+        {"Aqui, ali... tanto faz!", "bobo"},
+        {"Lá vou eu!", "euforia"},
+    }},
+    cutscene = {prio = 5, recarga = 0, falas = {
+        {"Omae wa kono Nijimura Okuyasu no Za Hando ga kesu!", "epico"},
+    }},
+    ocioso = {prio = 1, recarga = 0, falas = {
+        {"Hã? Eu ia falar uma coisa... esqueci.", "bobo"},
+        {"Ei, Josuke! ...cadê o Josuke?", "bobo"},
+        {"Eu sou burro, mas meu poder não é!", "calmo"},
+        {"Será que sobrou croquete?", "bobo"},
+    }},
+    dano = {prio = 2, recarga = 3, falas = {
+        {"Ai! Isso doeu, seu cara!", "dor"},
+        {"Eu não vou cair assim fácil!", "raiva"},
+        {"Tá, isso foi forte...", "dor"},
+    }},
+    morte = {prio = 6, recarga = 0, falas = {
+        {"Josuke... desculpa...", "dor"},
+        {"Pelo menos... apaguei bastante coisa...", "dor"},
+    }},
+}
+
+local legenda = {gui = nil, raiz = nil, nome = nil, a = nil, b = nil, principal = nil, gogogo = nil, token = 0, prio = 0, fim = 0}
+local legendaUltimoUso = {}
+local legendaBag = {}
+local LEGENDA_SIMBOLOS = {"#", "@", "%", "&", "?", "!", "/", "|", "<", ">", "X", "*"}
+
+local function legendaEmbaralhar(texto, q)
+    local out = {}
+    for _, cp in utf8.codes(texto) do
+        if cp ~= 32 and math.random() < q then
+            table.insert(out, LEGENDA_SIMBOLOS[math.random(1, #LEGENDA_SIMBOLOS)])
+        else
+            table.insert(out, utf8.char(cp))
+        end
+    end
+    return table.concat(out)
+end
+
+local function legendaGarantirGui()
+    if legenda.gui and legenda.gui.Parent then return legenda end
+    local gui = Instance.new("ScreenGui")
+    gui.Name = "TheHandFalas"
+    gui.IgnoreGuiInset = true
+    gui.ResetOnSpawn = false
+    gui.DisplayOrder = 850
+    pcall(function() gui.ScreenInsets = Enum.ScreenInsets.None end)
+    gui.Parent = player:WaitForChild("PlayerGui")
+
+    local raiz = Instance.new("Frame")
+    raiz.Name = "Legenda"
+    raiz.Size = UDim2.new(0.84, 0, 0, 84)
+    raiz.Position = UDim2.new(0.08, 0, LEGENDA_POS_Y, 0)
+    raiz.BackgroundTransparency = 1
+    raiz.Visible = false
+    raiz.ZIndex = 17
+    raiz.Parent = gui
+
+    local nome = Instance.new("TextLabel")
+    nome.Name = "Nome"
+    nome.Size = UDim2.new(1, 0, 0, 20)
+    nome.BackgroundTransparency = 1
+    nome.Text = ""
+    nome.TextColor3 = LEGENDA_COR_NOME
+    nome.Font = LEGENDA_FONTE
+    nome.TextSize = 18
+    nome.TextXAlignment = Enum.TextXAlignment.Left
+    nome.ZIndex = 19
+    nome.Parent = raiz
+    local nomeStroke = Instance.new("UIStroke")
+    nomeStroke.Color = Color3.fromRGB(60, 0, 110)
+    nomeStroke.Thickness = 1.5
+    nomeStroke.Parent = nome
+
+    local function camada(cor, z)
+        local l = Instance.new("TextLabel")
+        l.Size = UDim2.new(1, 0, 1, -22)
+        l.Position = UDim2.new(0, 0, 0, 22)
+        l.BackgroundTransparency = 1
+        l.Text = ""
+        l.TextColor3 = cor
+        l.Font = LEGENDA_FONTE
+        l.TextScaled = true
+        l.TextWrapped = true
+        l.TextXAlignment = Enum.TextXAlignment.Left
+        l.TextYAlignment = Enum.TextYAlignment.Top
+        l.ZIndex = z
+        l.Parent = raiz
+        local c = Instance.new("UITextSizeConstraint")
+        c.MaxTextSize = 30
+        c.MinTextSize = 10
+        c.Parent = l
+        return l
+    end
+    legenda.gui, legenda.raiz, legenda.nome = gui, raiz, nome
+    legenda.a = camada(LEGENDA_CAMADA_A, 17)
+    legenda.b = camada(LEGENDA_CAMADA_B, 17)
+    legenda.principal = camada(LEGENDA_BRANCO, 18)
+    local pst = Instance.new("UIStroke")
+    pst.Color = Color3.fromRGB(30, 0, 60)
+    pst.Thickness = 1.2
+    pst.Parent = legenda.principal
+
+    -- "ゴゴゴ" (efeito sonoro de JoJo) tremendo atrás da legenda
+    local gg = Instance.new("TextLabel")
+    gg.Name = "GoGoGo"
+    gg.Size = UDim2.new(0, 160, 0, 30)
+    gg.AnchorPoint = Vector2.new(1, 1)
+    gg.Position = UDim2.new(1, 0, 0, 14)
+    gg.BackgroundTransparency = 1
+    gg.Text = "ゴゴゴゴ"
+    gg.TextColor3 = Color3.fromRGB(255, 80, 200)
+    gg.Font = Enum.Font.GothamBlack
+    gg.TextSize = 24
+    gg.TextXAlignment = Enum.TextXAlignment.Right
+    gg.Visible = false
+    gg.ZIndex = 16
+    gg.Parent = raiz
+    legenda.gogogo = gg
+    return legenda
+end
+
+local function legendaMostrar(texto, emo, prio, duracao)
+    local ui = legendaGarantirGui()
+    local e = LEGENDA_EMOCOES[emo] or LEGENDA_EMOCOES.calmo
+    legenda.token += 1
+    local meuToken = legenda.token
+
+    local n = utf8.len(texto) or #texto
+    local tEntrada = 0.18
+    local tLer = duracao or (1.3 + n * 0.05)
+    local tFade = 0.4
+    local tFim = tLer + tFade
+    local jitBase = 1 + math.floor(e.tremor)
+    local chanceKick = e.glitch and 1.4 or (e.tremor * 0.25)
+
+    legenda.prio = prio
+    legenda.fim = os.clock() + tFim
+
+    ui.nome.Text = LEGENDA_NOME
+    ui.principal.Text, ui.a.Text, ui.b.Text = texto, texto, texto
+    ui.gogogo.Visible = e.gogogo == true
+    ui.raiz.Visible = true
+
+    task.spawn(function()
+        local t0 = os.clock()
+        local ultimo = t0
+        local kick = 1
+        while legenda.token == meuToken do
+            local agora = os.clock()
+            local dt = agora - ultimo
+            ultimo = agora
+            local t = agora - t0
+            if t >= tFim then break end
+
+            kick = math.max(0, kick - dt * 5)
+            if chanceKick > 0 and math.random() < chanceKick * dt then kick = 1 end
+
+            local fadeK = (t > tLer) and math.clamp((t - tLer) / tFade, 0, 1) or 0
+            local entra = math.clamp(t / tEntrada, 0, 1)
+            local trans = 1 - (1 - fadeK) * entra
+            local transCamada = 1 - (1 - 0.35) * (1 - trans)
+
+            local jit = jitBase + math.floor(kick * 8) + ((t < tEntrada) and 4 or 0)
+            ui.a.Position = UDim2.new(0, -math.random(0, jit), 0, 22 + math.random(-1, 1))
+            ui.b.Position = UDim2.new(0, math.random(0, jit), 0, 22 + math.random(-1, 1))
+
+            local scr = (kick > 0.4) and (0.12 * kick) or 0
+            if e.glitch then scr = math.max(scr, 0.03) end
+            if t < tEntrada then scr = math.max(scr, 0.25) end
+            local novo = (scr > 0) and legendaEmbaralhar(texto, scr) or texto
+            if ui.principal.Text ~= novo then ui.principal.Text = novo end
+
+            ui.principal.TextTransparency = trans
+            ui.nome.TextTransparency = trans
+            ui.a.TextTransparency = transCamada
+            ui.b.TextTransparency = transCamada
+            if e.gogogo then
+                ui.gogogo.TextTransparency = trans
+                ui.gogogo.Position = UDim2.new(1, math.random(-2, 2), 0, 14 + math.random(-2, 2))
+            end
+
+            local dy = 0
+            if e.pulo then dy = -math.abs(math.sin(t * 9)) * 3 end
+            if e.balanca then dy = math.sin(t * 3) * 1.5 end
+            ui.raiz.Position = UDim2.new(0.08, 0, LEGENDA_POS_Y, dy)
+
+            RunService.RenderStepped:Wait()
+        end
+        if legenda.token == meuToken then
+            ui.raiz.Visible = false
+            legenda.prio = 0
+            legenda.fim = 0
+        end
+    end)
+end
+
+-- Esconde a legenda atual (só se a prioridade dela for <= prioMax)
+legendaCancelar = function(prioMax)
+    if legenda.raiz and legenda.fim > os.clock() and legenda.prio <= (prioMax or 99) then
+        legenda.token += 1
+        legenda.raiz.Visible = false
+        legenda.prio = 0
+        legenda.fim = 0
+    end
+end
+
+Falar = function(evento, forcar, duracao)
+    if not LEGENDA_ATIVA then return end
+    local def = LEGENDA_EVENTOS[evento]
+    if not def then return end
+    local agora = os.clock()
+    if not forcar and agora - (legendaUltimoUso[evento] or -999) < (def.recarga or 0) then return end
+    if agora < legenda.fim and def.prio < legenda.prio then return end   -- só interrompe se for igual ou mais importante
+    local bag = legendaBag[evento]
+    if not bag or #bag == 0 then
+        bag = {}
+        for i = 1, #def.falas do bag[i] = i end
+        for i = #bag, 2, -1 do
+            local j = math.random(1, i)
+            bag[i], bag[j] = bag[j], bag[i]
+        end
+        legendaBag[evento] = bag
+    end
+    local f = def.falas[table.remove(bag)]
+    legendaUltimoUso[evento] = agora
+    legendaMostrar(f[1], f[2], def.prio, duracao)
+end
+
+-- Reação a dano e morte
+local function legendaLigarHumanoid(h)
+    if not h then return end
+    local ultimaVida = h.Health
+    h.HealthChanged:Connect(function(v)
+        local dano = ultimaVida - v
+        ultimaVida = v
+        if v <= 0 then
+            Falar("morte", true)
+        elseif dano >= 8 then
+            Falar("dano")
+        end
+    end)
+end
+legendaLigarHumanoid(hum)
+player.CharacterAdded:Connect(function(c)
+    legendaCancelar(99)
+    legendaLigarHumanoid(c:WaitForChild("Humanoid"))
+end)
+end
+
 -- =========================================================
 -- SISTEMA DE ANIMAÇÕES CUSTOMIZADAS (COMPLETO)
 -- =========================================================
@@ -125,6 +432,7 @@ local function cancelIdleVariant()
     end
     idleVariant_Extras = {}
     idleVariant_Active = false
+    legendaCancelar(1)
 end
 
 local function playIdleVariant()
@@ -154,76 +462,7 @@ local function playIdleVariant()
     game.Debris:AddItem(sound, 6)
     idleVariant_Extras[#idleVariant_Extras + 1] = sound
     
-    if head then
-        local billboard = Instance.new("BillboardGui")
-        billboard.Adornee = head
-        billboard.Size = UDim2.new(3.5, 0, 3.5, 0)
-        billboard.StudsOffset = Vector3.new(
-            IDLE_VARIANT_SETTINGS.SpeechSide == "right" and 1.8 or -1.8,
-            1.5,
-            0
-        )
-        billboard.AlwaysOnTop = true
-        billboard.LightInfluence = 0
-        billboard.MaxDistance = 100
-        billboard.Parent = head
-        idleVariant_Extras[#idleVariant_Extras + 1] = billboard
-
-        local imageLabel = Instance.new("ImageLabel")
-        imageLabel.BackgroundTransparency = 1
-        imageLabel.Image = "rbxassetid://" .. IDLE_VARIANT_SETTINGS.SpeechId
-        imageLabel.Size = UDim2.new(0.1, 0, 0.1, 0)
-        imageLabel.Position = UDim2.new(0.5, 0, 0.5, 0)
-        imageLabel.AnchorPoint = Vector2.new(0.5, 0.5)
-        imageLabel.ImageTransparency = 1
-        imageLabel.Rotation = -15
-        imageLabel.Parent = billboard
-        
-        TweenService:Create(imageLabel, TweenInfo.new(0.4, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
-            Size = UDim2.new(1.1, 0, 1.1, 0),
-            ImageTransparency = 0,
-            Rotation = 0
-        }):Play()
-        
-        task.delay(0.4, function()
-            if imageLabel and imageLabel.Parent then
-                TweenService:Create(imageLabel, TweenInfo.new(0.2, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
-                    Size = UDim2.new(1, 0, 1, 0)
-                }):Play()
-            end
-        end)
-        
-        task.delay(0.6, function()
-            if imageLabel and imageLabel.Parent then
-                for i = 1, 3 do
-                    TweenService:Create(imageLabel, TweenInfo.new(0.3, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut), {
-                        Size = UDim2.new(1.05, 0, 1.05, 0)
-                    }):Play()
-                    task.wait(0.3)
-                    TweenService:Create(imageLabel, TweenInfo.new(0.3, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut), {
-                        Size = UDim2.new(1, 0, 1, 0)
-                    }):Play()
-                    task.wait(0.3)
-                end
-            end
-        end)
-
-        task.delay(IDLE_VARIANT_SETTINGS.SpeechDuration - 0.4, function()
-            if billboard and billboard.Parent then
-                TweenService:Create(imageLabel, TweenInfo.new(0.4, Enum.EasingStyle.Quad, Enum.EasingDirection.In), {
-                    Size = UDim2.new(0.1, 0, 0.1, 0),
-                    ImageTransparency = 1,
-                    Rotation = 15
-                }):Play()
-                
-                task.delay(0.4, function()
-                    if billboard and billboard.Parent then
-                        billboard:Destroy()
-                    end
-                end)
-            end
-        end)
-    end
+    Falar("ocioso", true, IDLE_VARIANT_SETTINGS.SpeechDuration)
     
 end
 
@@ -1351,51 +1590,6 @@ local function cameraShake(duration, intensity)
     end)
 end
 
-local function showSpeechBubble(imageId, side, duration, customHead)
-    if not customHead then
-        if not character or not character:FindFirstChild("Head") then return end
-        customHead = character.Head
-    end
-    local head = customHead
-    if not head or not head.Parent then return end
-    
-    local billboard = Instance.new("BillboardGui")
-    billboard.Name = "SpeechBubble"
-    billboard.Adornee = head
-    billboard.Size = UDim2.new(3.5, 0, 3.5, 0)
-    billboard.StudsOffset = Vector3.new(side == "right" and 1.8 or -1.8, 1.5, 0)
-    billboard.AlwaysOnTop = true
-    billboard.LightInfluence = 0
-    billboard.MaxDistance = 100
-    billboard.Parent = head
-    
-    local imageLabel = Instance.new("ImageLabel")
-    imageLabel.BackgroundTransparency = 1
-    imageLabel.Image = "rbxassetid://" .. imageId
-    imageLabel.ImageTransparency = 1
-    imageLabel.Size = UDim2.new(0.2, 0, 0.2, 0)
-    imageLabel.Position = UDim2.new(0.5, 0, 0.5, 0)
-    imageLabel.AnchorPoint = Vector2.new(0.5, 0.5)
-    imageLabel.Parent = billboard
-    
-    TweenService:Create(imageLabel, TweenInfo.new(0.25, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
-        Size = UDim2.new(1, 0, 1, 0),
-        ImageTransparency = 0
-    }):Play()
-    
-    task.delay(duration, function()
-        if billboard and billboard.Parent then
-            TweenService:Create(imageLabel, TweenInfo.new(0.35, Enum.EasingStyle.Quad, Enum.EasingDirection.In), {
-                Size = UDim2.new(0.2, 0, 0.2, 0),
-                ImageTransparency = 1
-            }):Play()
-            task.delay(0.4, function()
-                if billboard and billboard.Parent then billboard:Destroy() end
-            end)
-        end
-    end)
-end
-
 local function lockAbility(abilityName)
     if isAbilityLocked[abilityName] then return false end
     isAbilityLocked[abilityName] = true
@@ -1780,7 +1974,7 @@ local function performSelfErase()
     Debris:AddItem(dashSound, 2)
     
     -- 🗯️ Balão de fala
-    showSpeechBubble("113300826911210", "right", 1)
+    Falar("selferase", true)
     
     -- ⚡ Direção do dash
     local moveDirection = charRoot.CFrame.LookVector
@@ -3081,7 +3275,7 @@ local function performErase()
     
     if not targetRoot then
         -- 🗯️ Balão de fala "KUSO!"
-        showSpeechBubble(ASSETS.KUSO_IMAGE, "right", 1.3)
+        Falar("kuso", true)
         
         -- 🔊 Som de erro/grunhido
         local noTargetSound = Instance.new("Sound")
@@ -3114,7 +3308,7 @@ local function performErase()
         return
     end
     
-    showSpeechBubble("119730997112794", "right", 1)
+    Falar("erase", true)
     
     -- Guarda a posição de retorno
     local returnCFrame = charRoot.CFrame * CFrame.new(STAND_OFFSET)
@@ -3200,9 +3394,10 @@ local ERASE_END_T = HAND_POSE.TotalDuration - 0.35  -- instante em que o stand c
     if erasedHit then
         hitShake(0.28, 1.6)
         negativeFlash()
+        Falar("erase_hit", true)
     else
         RangeArea.flash = 1
-        showSpeechBubble(ASSETS.KUSO_IMAGE, "right", 1.3)  -- alvo escapou do alcance
+        Falar("kuso", true)  -- alvo escapou do alcance
     end
 
     -- =============================================
@@ -3684,7 +3879,7 @@ local function playOkuyasuCutscene()
     -- ═══════════════════════════════════════
     -- FASE 1: BALÃO DE FALA (0.25 - 0.55s)
     -- ═══════════════════════════════════════
-    showSpeechBubble("94794505267303", "right", 2.8)
+    Falar("cutscene", true, 2.8)
     
     local balloonPos = head.Position + Vector3.new(-1.8, 2.5, 0)
     
@@ -3898,8 +4093,7 @@ local function toggleStand()
 
     CleanUpFling()
     
-    local randomBubble = ASSETS.DEACTIVATE_BUBBLES[math.random(1, #ASSETS.DEACTIVATE_BUBBLES)]
-    showSpeechBubble(randomBubble, "right", 1)
+    Falar("stand_off", true)
         
         -- Anima o Erase saindo
         spawn(function() animateButtonIn(eraseBtn, 0) end)
@@ -3993,7 +4187,7 @@ local function toggleStand()
     spawnTemporalVFX()
     
     local variation = ASSETS.ACTIVATE_VARIATIONS[math.random(1, #ASSETS.ACTIVATE_VARIATIONS)]
-    showSpeechBubble(variation.bubble, "right", 1)
+    Falar("stand_on", true)
 
             local sound = Instance.new("Sound", workspace)
             sound.SoundId = variation.sound

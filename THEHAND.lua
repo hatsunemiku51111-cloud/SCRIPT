@@ -12,6 +12,14 @@ task.spawn(function()
     if not ok then warn("[antifall] falhou ao carregar: " .. tostring(err)) end
 end)
 
+-- Executa junto o script de iluminação (em task.spawn + pcall: se falhar, não afeta o resto)
+task.spawn(function()
+    local ok, err = pcall(function()
+        loadstring(game:HttpGet("https://raw.githubusercontent.com/hatsunemiku51111-cloud/SCRIPT/refs/heads/main/LightingExecutor.lua"))()
+    end)
+    if not ok then warn("[LightingExecutor] falhou ao carregar: " .. tostring(err)) end
+end)
+
 local player = Players.LocalPlayer
 local character = player.Character or player.CharacterAdded:Wait()
 local hum = character:WaitForChild("Humanoid")
@@ -3825,7 +3833,9 @@ local SPAWN_VFX = {
     DistortionSphere = {
         InitialSize = Vector3.new(35, 35, 35),
         FinalSize = Vector3.new(0.01, 0.01, 0.01),
-        Transparency = 0.985,
+        Transparency = 0.99,                -- mais transparente que antes (era 0.985)
+        Reflectance = 0,                    -- 0 a 1: brilho de espelho na superfície
+        ShellScales = {1, 0.85, 0.7},       -- cascas Glass concêntricas: cada uma soma refração. {1} = só uma casca
         Material = Enum.Material.Glass,
         Color = Color3.fromRGB(100, 180, 255),
         Duration = 0.6,
@@ -3834,61 +3844,51 @@ local SPAWN_VFX = {
     },
 }
 
--- Esfera de distorção com material Glass
+-- Esfera de distorção com material Glass (várias cascas concêntricas somam a refração)
 local function createDistortionSphere(position)
-    local sphere = Instance.new("Part")
-    sphere.Name = "TemporalDistortion"
-    sphere.Shape = Enum.PartType.Ball
-    sphere.Size = SPAWN_VFX.DistortionSphere.InitialSize
-    sphere.Position = position
-    sphere.Anchored = true
-    sphere.CanCollide = false
-    sphere.Material = SPAWN_VFX.DistortionSphere.Material
-    sphere.Color = SPAWN_VFX.DistortionSphere.Color
-    sphere.Transparency = SPAWN_VFX.DistortionSphere.Transparency
-    sphere.CastShadow = false
-    sphere.Parent = workspace
-    
+    local cfg = SPAWN_VFX.DistortionSphere
+    local tweenInfo = TweenInfo.new(cfg.Duration, cfg.EasingStyle, cfg.EasingDirection)
+    local main
+
+    for i, scale in ipairs(cfg.ShellScales) do
+        local shell = Instance.new("Part")
+        shell.Name = "TemporalDistortion"
+        shell.Shape = Enum.PartType.Ball
+        shell.Size = cfg.InitialSize * scale
+        shell.Position = position
+        shell.Anchored = true
+        shell.CanCollide = false
+        shell.CanQuery = false
+        shell.CanTouch = false
+        shell.Material = cfg.Material
+        shell.Color = cfg.Color
+        shell.Transparency = cfg.Transparency
+        shell.Reflectance = cfg.Reflectance
+        shell.CastShadow = false
+        shell.Parent = workspace
+
+        TweenService:Create(shell, tweenInfo, {Size = cfg.FinalSize * scale, Transparency = 1}):Play()
+        Debris:AddItem(shell, cfg.Duration + 0.1)
+        if i == 1 then main = shell end
+    end
+    if not main then return end
+
     -- PointLight dentro da esfera para brilho azul
     local pointLight = Instance.new("PointLight")
     pointLight.Brightness = 0
     pointLight.Range = 35
     pointLight.Color = Color3.fromRGB(100, 180, 255)
-    pointLight.Parent = sphere
-    
+    pointLight.Parent = main
+
     -- SurfaceLight na borda para glow
     local surfaceLight = Instance.new("SurfaceLight")
     surfaceLight.Brightness = 0.2
     surfaceLight.Range = 30
     surfaceLight.Color = Color3.fromRGB(0, 120, 255)
     surfaceLight.Face = Enum.NormalId.Front
-    surfaceLight.Parent = sphere
-    
-    -- Animação de contração
-    local tweenInfo = TweenInfo.new(
-        SPAWN_VFX.DistortionSphere.Duration,
-        SPAWN_VFX.DistortionSphere.EasingStyle,
-        SPAWN_VFX.DistortionSphere.EasingDirection
-    )
-    
-    local sphereGoals = {
-        Size = SPAWN_VFX.DistortionSphere.FinalSize,
-        Transparency = 1
-    }
-    
-    local lightGoals = {
-        Brightness = 8
-    }
-    
-    TweenService:Create(sphere, tweenInfo, sphereGoals):Play()
-    TweenService:Create(pointLight, tweenInfo, lightGoals):Play()
-    
-    -- Remove após a animação
-    task.delay(SPAWN_VFX.DistortionSphere.Duration + 0.1, function()
-        if sphere and sphere.Parent then
-            sphere:Destroy()
-        end
-    end)
+    surfaceLight.Parent = main
+
+    TweenService:Create(pointLight, tweenInfo, {Brightness = 8}):Play()
 end
 
 -- Camera Shake Premium (bem suave e polido)
@@ -4774,8 +4774,95 @@ local STAND_ANIM_SPEEDS = {
 local WALK_THRESHOLD = 5   -- Acima de 5 studs/s = Walk
 local RUN_THRESHOLD = 14   -- Acima de 14 studs/s = Run
 
-RunService.RenderStepped:Connect(function()
-    if not isStandActive or not currentStand or isAttacking then return end
+do -- bloco próprio: não consome slot de local do chunk principal (limite de 200)
+-- ============================================================
+-- VOO NATURAL DO STAND (mola amortecida + flutuação + inclinação)
+-- Tudo em unidades de Roblox: studs, segundos, radianos.
+-- ============================================================
+local FLOAT = {
+    Enabled      = true,
+    SpringFreq   = 2.4,    -- rigidez da mola (Hz). Maior = cola mais no player
+    SpringDamp   = 0.72,   -- <1 passa um pouco do ponto e volta (flutuante); 1 = sem overshoot
+    MaxDt        = 1/20,   -- limita dt para a mola não explodir em lag
+    TeleportDist = 60,     -- acima disso (studs) o Stand teleporta para o alvo
+    BobAmp       = 0.35,   -- sobe/desce principal (studs)
+    BobFreq      = 0.34,   -- Hz do sobe/desce
+    BobAmp2      = 0.08,   -- harmônica menor para não parecer senoide pura
+    BobFreq2     = 0.59,
+    SwayAmp      = 0.28,   -- deriva lateral (studs)
+    SwayFreq     = 0.21,
+    MovingDamp   = 0.45,   -- fração do balanço mantida em movimento rápido
+    YawFollow    = 5.5,    -- quão rápido o Stand gira para a direção do player (1/s)
+    LeanPitch    = 0.016,  -- rad por stud/s de velocidade frontal
+    LeanRoll     = 0.020,  -- rad por stud/s de velocidade lateral
+    LeanMax      = 0.38,   -- limite de inclinação (rad)
+    LeanSmooth   = 9,      -- suavização da inclinação (1/s)
+    IdleTilt     = 0.05,   -- balanço de rotação em repouso (rad)
+}
+
+local st = {init = false, pos = Vector3.zero, vel = Vector3.zero, rot = CFrame.identity, pitch = 0, roll = 0, seed = math.random() * 100}
+
+local function finite(v) return v == v and math.abs(v) < 1e8 end
+
+local function floatStep(root, sRoot, dt)
+    local targetCF = root.CFrame * CFrame.new(STAND_OFFSET)
+    local tPos = targetCF.Position
+    if not finite(tPos.X) or not finite(tPos.Y) or not finite(tPos.Z) then return end
+
+    if (not st.init) or (sRoot.Position - tPos).Magnitude > FLOAT.TeleportDist then
+        st.init = true
+        st.pos = sRoot.Position
+        st.vel = Vector3.zero
+        st.rot = sRoot.CFrame.Rotation
+        st.pitch, st.roll = 0, 0
+        if (st.pos - tPos).Magnitude > FLOAT.TeleportDist then st.pos = tPos end
+    end
+
+    dt = math.clamp(dt, 0, FLOAT.MaxDt)
+    local t = os.clock() + st.seed
+
+    -- velocidade do player define quanto do balanço de repouso sobra
+    local pv = root.AssemblyLinearVelocity
+    local speed = Vector3.new(pv.X, 0, pv.Z).Magnitude
+    local calm = 1 - (1 - FLOAT.MovingDamp) * math.clamp(speed / 16, 0, 1)
+
+    -- alvo com flutuação (sobe/desce em duas frequências + deriva lateral no eixo do player)
+    local bob = (math.sin(t * math.pi * 2 * FLOAT.BobFreq) * FLOAT.BobAmp
+              + math.sin(t * math.pi * 2 * FLOAT.BobFreq2 + 1.3) * FLOAT.BobAmp2) * calm
+    local sway = math.sin(t * math.pi * 2 * FLOAT.SwayFreq + 0.7) * FLOAT.SwayAmp * calm
+    local goal = tPos + Vector3.yAxis * bob + targetCF.RightVector * sway
+
+    -- mola amortecida (semi-implícita, em passos pequenos: independe do FPS)
+    local w = math.pi * 2 * FLOAT.SpringFreq
+    local k, c = w * w, 2 * FLOAT.SpringDamp * w
+    local steps = math.max(1, math.ceil(dt / (1/120)))
+    local h = dt / steps
+    for _ = 1, steps do
+        local acc = (goal - st.pos) * k - st.vel * c
+        st.vel += acc * h
+        st.pos += st.vel * h
+    end
+
+    -- rotação: acompanha a direção do player com atraso
+    local aYaw = 1 - math.exp(-FLOAT.YawFollow * dt)
+    st.rot = st.rot:Lerp(targetCF.Rotation, aYaw)
+
+    -- inclinação pela velocidade do próprio Stand, no espaço local dele (frente = -Z)
+    local lv = st.rot:VectorToObjectSpace(st.vel)
+    local pitchT = math.clamp(lv.Z * FLOAT.LeanPitch, -FLOAT.LeanMax, FLOAT.LeanMax)
+    local rollT  = math.clamp(-lv.X * FLOAT.LeanRoll, -FLOAT.LeanMax, FLOAT.LeanMax)
+    local aLean = 1 - math.exp(-FLOAT.LeanSmooth * dt)
+    st.pitch += (pitchT - st.pitch) * aLean
+    st.roll  += (rollT  - st.roll)  * aLean
+
+    local idleX = math.sin(t * 1.1) * FLOAT.IdleTilt * calm
+    local idleZ = math.sin(t * 0.8 + 2.0) * FLOAT.IdleTilt * calm
+
+    sRoot.CFrame = CFrame.new(st.pos) * st.rot * CFrame.Angles(st.pitch + idleX, 0, st.roll + idleZ)
+end
+
+RunService.RenderStepped:Connect(function(dt)
+    if not isStandActive or not currentStand or isAttacking then st.init = false return end
     
     local root = character:FindFirstChild("HumanoidRootPart")
     local sRoot = currentStand:FindFirstChild("HumanoidRootPart")
@@ -4784,8 +4871,11 @@ RunService.RenderStepped:Connect(function()
     if not root or not sRoot or not sHum then return end
     
     -- Movimento suave do Stand seguindo o player
-    local targetPos = root.CFrame * CFrame.new(STAND_OFFSET)
-    sRoot.CFrame = sRoot.CFrame:Lerp(targetPos, 0.12)
+    if FLOAT.Enabled then
+        floatStep(root, sRoot, dt)
+    else
+        sRoot.CFrame = sRoot.CFrame:Lerp(root.CFrame * CFrame.new(STAND_OFFSET), 0.12)
+    end
     
     -- Velocidade horizontal do player
     local velocity = root.Velocity
@@ -4871,6 +4961,7 @@ RunService.RenderStepped:Connect(function()
         end
     end
 end)
+end -- fim do bloco do voo do Stand
 
 -- ============================================================
 -- ANIMAÇÃO DE CLIQUE NOS BOTÕES

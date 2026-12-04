@@ -569,7 +569,6 @@ local ASSETS = {
     ERASE_IMAGE = "rbxassetid://107526909795121",
     OI_IMAGE = "94794505267303",
     KUSO_IMAGE = "83774881013358",
-    ERASE_TRAIL_BORDER_TEXTURE = "rbxassetid://127128586223557",  -- ID da imagem TheHand_TrailBorder.png enviada ao Roblox; vazio = trail antigo
  
     ACTIVATE_BUBBLES = {
     "94794505267303",   
@@ -1056,6 +1055,56 @@ local function applyStandAssets(model)
     end
 end
 
+-- ============================================================
+-- 🖊️ BORDA PRETA DO STAND (estilo item de catálogo / desenho)
+-- Um único Highlight no modelo inteiro: só o contorno, sem preenchimento.
+-- Pega o corpo e todos os acessórios juntos, como um traço só em volta da silhueta.
+-- ============================================================
+local STAND_OUTLINE = {
+    Enabled      = true,
+    Color        = Color3.fromRGB(0, 0, 0),          -- preto puro
+    Transparency = 0,                                -- 0 = traço sólido; 0.3 = mais suave
+    DepthMode    = Enum.HighlightDepthMode.Occluded, -- Occluded: some atrás de paredes | AlwaysOnTop: aparece através de tudo
+    SyncWithFade = true,  -- a borda acompanha o fade-in/fade-out do stand (não fica um "fantasma" preto)
+    RefPart      = "UpperTorso", -- parte usada como referência de transparência
+}
+
+local function addStandOutline(model)
+    local cfg = STAND_OUTLINE
+    if not cfg.Enabled or not model then return end
+
+    local old = model:FindFirstChild("StandOutline")
+    if old then old:Destroy() end
+
+    local hl = Instance.new("Highlight")
+    hl.Name = "StandOutline"
+    hl.Adornee = model
+    hl.FillTransparency = 1                 -- sem preenchimento: só a linha
+    hl.OutlineColor = cfg.Color
+    hl.OutlineTransparency = cfg.SyncWithFade and 1 or cfg.Transparency
+    hl.DepthMode = cfg.DepthMode
+    hl.Parent = model
+
+    if not cfg.SyncWithFade then return end
+
+    -- Acompanha a transparência do corpo do stand a cada frame.
+    -- Assim funciona com TODOS os fades do script (ativar, desativar, respawn, Erase)
+    -- sem precisar mexer em cada um deles.
+    local conn
+    conn = RunService.RenderStepped:Connect(function()
+        if not hl.Parent then   -- Highlight ou stand destruído: para de rodar
+            conn:Disconnect()
+            return
+        end
+        local ref = model:FindFirstChild(cfg.RefPart) or model:FindFirstChild("Head")
+        local t = ref and ref.Transparency or 1
+        hl.OutlineTransparency = cfg.Transparency + (1 - cfg.Transparency) * t
+    end)
+    model.Destroying:Connect(function()
+        if conn then conn:Disconnect() end
+    end)
+end
+
 local function getStandModel(depth)
     depth = depth or 0
     
@@ -1124,7 +1173,9 @@ local function getStandModel(depth)
         sHum.AutoRotate = false
         sHum.HipHeight = 0
     end
-    
+
+    addStandOutline(model)
+
     return model
 end
 
@@ -2573,6 +2624,43 @@ end
 
 local HAND_HIT_T = 0.72  -- segundos desde o início da pose: mão cruzando o alvo
 
+-- ============================================================
+-- 🎞️ FLASH NEGATIVO: a tela inverte as cores (negativo de foto) na hora do golpe
+-- ColorCorrection com Contrast = -2 vira a conta "cor = 1 - cor" (inverte tudo)
+-- ============================================================
+local ERASE_NEGATIVE_FLASH = {
+    Enabled   = true,
+    Hold      = 0.08,  -- tempo em negativo total (segundos)
+    FadeOut   = 0.18,  -- tempo voltando ao normal
+    Flickers  = 1,     -- piscadas extras depois do primeiro flash (0 = só um)
+    TintColor = Color3.fromRGB(200, 225, 255), -- leve tom azulado no negativo (branco = sem tom)
+}
+
+local function negativeFlash()
+    local cfg = ERASE_NEGATIVE_FLASH
+    if not cfg.Enabled then return end
+    task.spawn(function()
+        local cc = Instance.new("ColorCorrectionEffect")
+        cc.Name = "TheHandNegativeFlash"
+        cc.TintColor = cfg.TintColor
+        cc.Parent = Lighting
+        for i = 0, cfg.Flickers do
+            cc.Contrast = -2              -- negativo total
+            task.wait(cfg.Hold)
+            if i < cfg.Flickers then
+                cc.Contrast = 0           -- pisca normal rapidinho
+                task.wait(0.04)
+            end
+        end
+        -- volta suave: -2 passa por -1 (tela cinza) até 0 (normal)
+        local tw = TweenService:Create(cc, TweenInfo.new(cfg.FadeOut, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
+            { Contrast = 0, TintColor = Color3.new(1, 1, 1) })
+        tw:Play()
+        tw.Completed:Wait()
+        cc:Destroy()
+    end)
+end
+
 -- Shake de impacto: um único tremor curto, amortecido, sem brigar com outros shakes
 local hitShakeToken = 0
 local function hitShake(duration, intensity)
@@ -2694,6 +2782,297 @@ end)
 
 player.CharacterAdded:Connect(rangeAreaDestroy)
 
+-- ============================================================
+-- TRAIL DE BLOCOS DA MÃO DO STAND (Parts quadradas, tamanho da mão)
+-- Visual: blocos de vidro com gradiente de cor (claro na ponta, escuro na cauda),
+-- surgem com "pop", variam levemente de tamanho/inclinação, derivam e giram
+-- enquanto somem, e uma onda de shimmer corre ao longo do rastro.
+-- ============================================================
+local ERASE_TRAIL_BLOCKS = {
+    UseCube           = true,   -- true: cubo com a maior dimensão da mão; false: exatamente o Size da mão
+    Spacing           = 0.12,   -- distância entre blocos como fração do tamanho do bloco (menor = rastro mais contínuo)
+    Lifetime          = 0.7,    -- segundos até sumir
+    StartTransparency = 0.5,    -- usado só quando Fill.Enabled = false
+    EndScale          = 0.1,    -- tamanho final relativo ao inicial
+    Color             = Color3.fromRGB(40, 110, 255),
+    Material          = Enum.Material.SmoothPlastic,
+
+    -- ===== ESTILO (o que deixa o rastro menos "quadradão") =====
+    Style = {
+        PopInStart = 0.45,  -- tamanho inicial do bloco (fração) antes do "pop"
+        PopInTime  = 0.12,  -- fração da vida usada pro pop (0.12 = primeiros 12%)
+        TaperPower = 1.7,   -- curva do encolhimento: 1 = linear | 2 = segura o tamanho e some no fim
+        SizeJitter = 0.16,  -- variação aleatória de tamanho por bloco (±16%). 0 = todos iguais
+        TiltJitter = 14,    -- inclinação aleatória em graus por eixo. 0 = todos alinhados com a mão
+        Drift      = 1.4,   -- studs/s de deriva aleatória enquanto o bloco some. 0 = fica parado
+        Spin       = 70,    -- graus/s de giro aleatório. 0 = não gira
+        Gradient   = true,  -- cor muda da ponta (HeadColor) pra cauda (TailColor) ao longo da vida
+        HeadColor  = Color3.fromRGB(15, 50, 170),
+        TailColor  = Color3.fromRGB(5, 15, 80),
+    },
+
+    Fill = {
+        Enabled           = true,
+        -- "Glass" = vidro que distorce o fundo | "Flat" = cor chapada | "Paper" = opaco e fosco
+        Mode              = "Flat",
+        -- ===== modo Paper =====
+        PaperColor        = Color3.fromRGB(35, 55, 185),
+        PaperTransparency = 0,
+        PaperFadeStart    = 0.75,
+        -- ===== modo Glass =====
+        -- Com Style.Gradient = true a cor do vidro vem do gradiente; GlassColor só vale com Gradient = false.
+        GlassColor        = Color3.fromRGB(35, 55, 185),
+        GlassTransparency = 0.45,  -- 0.2 = vidro bem marcado | 0.45 = equilibrado | 0.7 = quase invisível
+        GlassFadeStart    = 0.6,   -- fica "ligado" até 60% da vida, depois apaga
+        Shimmer           = true,
+        ShimmerSpeed      = 14,    -- velocidade da onda (maior = corre mais rápido)
+        ShimmerAlpha      = 0.12,  -- quanto a transparência oscila (±)
+        ShimmerScale      = 0.05,  -- quanto o tamanho oscila (±5%)
+        WaveStep          = 0.45,  -- defasagem entre blocos vizinhos: faz a onda correr pelo rastro (0 = todos juntos)
+        -- ===== modo Flat =====
+        Color             = Color3.fromRGB(10, 35, 140),
+        StartTransparency = -1000,
+    },
+
+    -- Arestas claras e finas: dão forma ao bloco de vidro sem o peso da borda preta.
+    Outline = {
+        Enabled           = true,
+        Color             = Color3.fromRGB(190, 235, 255),  -- cor da aresta na ponta do rastro
+        TailColor         = Color3.fromRGB(40, 80, 220),    -- cor da aresta no fim da vida
+        Thickness         = 0.03,  -- 0.02 fina | 0.06 grossa
+        StartTransparency = 0.1,
+    },
+
+    MaxAlive          = 500,    -- teto de blocos vivos ao mesmo tempo
+    MaxPerFrame       = 30,     -- teto de blocos criados por frame
+    MaxDuration       = 8,      -- segurança: para de criar blocos depois disso
+
+    -- Highlight (um só no contêiner): contorno preto, sem preenchimento.
+    Highlight = {
+        Enabled             = true,
+        FillColor           = Color3.fromRGB(10, 35, 140),
+        OutlineColor        = Color3.fromRGB(0, 0, 0),
+        FillTransparency    = 1,
+        OutlineTransparency = 0,
+        DepthMode           = Enum.HighlightDepthMode.Occluded,
+    },
+}
+
+-- Solta blocos atrás da mão enquanto ela se move. Devolve uma função que para de criar blocos;
+-- os que já existem terminam de sumir sozinhos. Um único Heartbeat anima todos (sem um Tween por bloco).
+local function startBlockTrail(handPart)
+    if not (handPart and handPart:IsA("BasePart")) then return nil end
+    local cfg  = ERASE_TRAIL_BLOCKS
+    local st   = cfg.Style
+    local fill = cfg.Fill
+
+    local maxDim = math.max(handPart.Size.X, handPart.Size.Y, handPart.Size.Z)
+    local blockSize = cfg.UseCube and Vector3.one * maxDim or handPart.Size
+    local spacing = math.max(0.1, maxDim * cfg.Spacing)
+
+    local glass = fill.Enabled and fill.Mode == "Glass"
+    local paper = fill.Enabled and fill.Mode == "Paper"
+    local flat  = fill.Enabled and not glass and not paper
+    local useGradient = st.Gradient and not paper
+
+    local container = workspace:FindFirstChild("TheHandTrailBlocks")
+    if not container then
+        container = Instance.new("Model")
+        container.Name = "TheHandTrailBlocks"
+        container.Parent = workspace
+    end
+    if cfg.Highlight.Enabled then
+        local hl = container:FindFirstChildOfClass("Highlight") or Instance.new("Highlight")
+        hl.Name = "TrailHighlight"
+        hl.Adornee = container
+        hl.FillColor = cfg.Highlight.FillColor
+        hl.OutlineColor = cfg.Highlight.OutlineColor
+        hl.FillTransparency = cfg.Highlight.FillTransparency
+        hl.OutlineTransparency = cfg.Highlight.OutlineTransparency
+        hl.DepthMode = cfg.Highlight.DepthMode
+        hl.Parent = container
+    end
+
+    local blocks = {}
+    local count = 0
+    local spawnIndex = 0
+    local startedAt = os.clock()
+    local lastCF = handPart.CFrame
+    local stopped = false
+    local conn
+
+    local function rand1() return math.random() * 2 - 1 end
+
+    local function spawnBlock(cf, now)
+        spawnIndex += 1
+
+        local sizeMul = 1 + rand1() * st.SizeJitter
+        local tilt = CFrame.Angles(
+            math.rad(rand1() * st.TiltJitter),
+            math.rad(rand1() * st.TiltJitter),
+            math.rad(rand1() * st.TiltJitter)
+        )
+        local baseCF = cf * tilt
+
+        local dir = Vector3.new(rand1(), rand1(), rand1())
+        local vel = dir.Magnitude > 0.01 and dir.Unit * st.Drift * math.random() or Vector3.zero
+        local axis = Vector3.new(rand1(), rand1(), rand1())
+        if axis.Magnitude < 0.01 then axis = Vector3.yAxis else axis = axis.Unit end
+        local spin = math.rad(st.Spin) * rand1()
+
+        local b = Instance.new("Part")
+        b.Name = "TheHandTrailBlock"
+        b.Anchored = true
+        b.CanCollide = false
+        b.CanTouch = false
+        b.CanQuery = false
+        b.CastShadow = false
+        b.Material = cfg.Material
+        b.Color = useGradient and st.HeadColor or cfg.Color
+        b.Size = blockSize * sizeMul * st.PopInStart
+
+        if paper then
+            if not pcall(function() b.Material = Enum.Material.Plaster end) then
+                b.Material = Enum.Material.SmoothPlastic
+            end
+            b.Color = fill.PaperColor
+            b.Reflectance = 0
+            b.Transparency = fill.PaperTransparency
+        elseif glass then
+            b.Material = Enum.Material.Glass
+            b.Color = useGradient and st.HeadColor or fill.GlassColor
+            b.Reflectance = 0
+            b.Transparency = fill.GlassTransparency
+        else
+            b.Transparency = flat and 1 or cfg.StartTransparency
+        end
+        b.CFrame = baseCF
+
+        local box
+        if flat or cfg.Outline.Enabled then
+            box = Instance.new("SelectionBox")
+            box.Name = "BlockFillOutline"
+            box.Adornee = b
+            box.SurfaceColor3 = useGradient and st.HeadColor or fill.Color
+            box.SurfaceTransparency = flat and math.max(0, fill.StartTransparency) or 1
+            box.Color3 = cfg.Outline.Color
+            box.LineThickness = cfg.Outline.Enabled and cfg.Outline.Thickness or 0
+            box.Transparency = cfg.Outline.Enabled and cfg.Outline.StartTransparency or 1
+            box.Parent = b
+        end
+
+        b.Parent = container
+        count += 1
+        blocks[count] = {
+            part = b, box = box, born = now,
+            phase = spawnIndex * fill.WaveStep,
+            sizeMul = sizeMul, baseCF = baseCF,
+            vel = vel, axis = axis, spin = spin,
+        }
+    end
+
+    conn = RunService.Heartbeat:Connect(function()
+        local now = os.clock()
+
+        -- 1) cria blocos ao longo do caminho, espaçados por igual
+        if not stopped then
+            if not handPart.Parent or now - startedAt > cfg.MaxDuration then
+                stopped = true
+            else
+                local curCF = handPart.CFrame
+                local dist = (curCF.Position - lastCF.Position).Magnitude
+                if dist >= spacing then
+                    local possible = math.floor(dist / spacing)
+                    local steps = math.min(possible, cfg.MaxPerFrame)
+                    for i = 1, steps do
+                        if count >= cfg.MaxAlive then break end
+                        spawnBlock(lastCF:Lerp(curCF, (i * spacing) / dist), now)
+                    end
+                    if steps == possible then
+                        -- avança só o que foi usado: o resto da distância vira o próximo bloco
+                        lastCF = lastCF:Lerp(curCF, (steps * spacing) / dist)
+                    else
+                        lastCF = curCF -- passou do teto por frame: não acumula atraso
+                    end
+                end
+            end
+        end
+
+        -- 2) anima e remove os que expiraram
+        local write = 0
+        for read = 1, count do
+            local entry = blocks[read]
+            local age = now - entry.born
+            local t = age / cfg.Lifetime
+            if t >= 1 or not entry.part.Parent then
+                entry.part:Destroy()
+            else
+                local e = t * t
+
+                -- tamanho: pop-in no começo, encolhe até EndScale
+                local pop = 1
+                if t < st.PopInTime then
+                    local u = t / st.PopInTime
+                    pop = st.PopInStart + (1 - st.PopInStart) * (1 - (1 - u) ^ 3)
+                end
+                local scale = entry.sizeMul * pop * (1 - (1 - cfg.EndScale) * t ^ st.TaperPower)
+
+                if glass or paper then
+                    local g  = paper and fill.PaperTransparency or fill.GlassTransparency
+                    local fs = paper and fill.PaperFadeStart or fill.GlassFadeStart
+                    local k = t < fs and 0 or (t - fs) / (1 - fs)
+                    local tr = g + (1 - g) * k
+                    if glass and fill.Shimmer then
+                        local w = math.sin(now * fill.ShimmerSpeed + entry.phase)
+                        tr = tr + w * fill.ShimmerAlpha * (1 - k)
+                        scale = scale * (1 + math.cos(now * fill.ShimmerSpeed * 0.8 + entry.phase) * fill.ShimmerScale)
+                    end
+                    entry.part.Transparency = math.clamp(tr, 0, 1)
+                elseif not fill.Enabled then
+                    entry.part.Transparency = cfg.StartTransparency + (1 - cfg.StartTransparency) * e
+                end
+
+                entry.part.Size = blockSize * scale
+                entry.part.CFrame = CFrame.new(entry.vel * age) * entry.baseCF * CFrame.fromAxisAngle(entry.axis, entry.spin * age)
+
+                if useGradient then
+                    local c = st.HeadColor:Lerp(st.TailColor, t)
+                    if flat and entry.box then
+                        entry.box.SurfaceColor3 = c
+                    elseif not paper then
+                        entry.part.Color = c
+                    end
+                end
+
+                if entry.box then
+                    if flat then
+                        local f = fill.StartTransparency
+                        entry.box.SurfaceTransparency = math.max(0, f + (1 - f) * e)
+                    end
+                    if cfg.Outline.Enabled then
+                        local s = cfg.Outline.StartTransparency
+                        entry.box.Transparency = s + (1 - s) * e
+                        entry.box.Color3 = cfg.Outline.Color:Lerp(cfg.Outline.TailColor, t)
+                    end
+                end
+
+                write += 1
+                blocks[write] = entry
+            end
+        end
+        for i = write + 1, count do blocks[i] = nil end
+        count = write
+
+        if stopped and count == 0 then
+            conn:Disconnect()
+        end
+    end)
+
+    return function()
+        stopped = true
+    end
+end
+
 local function performErase()
     if not canUseStrict("Erase") then return end
     if not isStandActive or not currentStand or isAttacking then return end
@@ -2797,104 +3176,9 @@ local function performErase()
 -- FASE 2: GOLPE (a pose procedural já está rodando desde o dash)
 -- =============================================
 local ERASE_END_T = HAND_POSE.TotalDuration - 0.35  -- instante em que o stand começa a voltar
-    -- Trail na mão direita
+    -- Trail de blocos na mão direita
     local sRightHand = findRightHand(currentStand)
-    local trailMain, trailOutline, att0, att1, trailPart
-
-    if sRightHand then
-        local handSize = sRightHand.Size * 1.7
-
-        trailPart = Instance.new("Part")
-        trailPart.Name = "TheHandTrailPart"
-        trailPart.Size = handSize
-        trailPart.Transparency = 1
-        trailPart.CanCollide = false
-        trailPart.Anchored = false
-        trailPart.CFrame = sRightHand.CFrame
-        trailPart.Parent = currentStand
-
-        local weld = Instance.new("WeldConstraint")
-        weld.Part0 = trailPart
-        weld.Part1 = sRightHand
-        weld.Parent = trailPart
-
-        att0 = Instance.new("Attachment", trailPart)
-        att0.Position = Vector3.new(0, handSize.Y * 0.56, 0)
-        att1 = Instance.new("Attachment", trailPart)
-        att1.Position = Vector3.new(0, -handSize.Y * 0.56, 0)
-
-        trailOutline = Instance.new("Trail", trailPart)
-        trailOutline.Name = "TrailOutline"
-        trailOutline.Attachment0 = att0
-        trailOutline.Attachment1 = att1
-        trailOutline.Lifetime = 0.80
-        trailOutline.MinLength = 0.1
-        trailOutline.MaxLength = 27
-        trailOutline.LightEmission = 0
-        trailOutline.LightInfluence = 0
-        trailOutline.FaceCamera = true
-        trailOutline.Enabled = true
-        trailOutline.Texture = ""
-        trailOutline.Color = ColorSequence.new(Color3.fromRGB(0, 0, 0))
-        trailOutline.WidthScale = NumberSequence.new({
-            NumberSequenceKeypoint.new(0.00, 7.4),
-            NumberSequenceKeypoint.new(0.48, 5.9),
-            NumberSequenceKeypoint.new(0.78, 3.8),
-            NumberSequenceKeypoint.new(0.95, 1.3),
-            NumberSequenceKeypoint.new(1.00, 0.0)
-        })
-        trailOutline.Transparency = NumberSequence.new({
-            NumberSequenceKeypoint.new(0.00, 0.20),
-            NumberSequenceKeypoint.new(0.58, 0.48),
-            NumberSequenceKeypoint.new(1.00, 1.0)
-        })
-
-        trailMain = Instance.new("Trail", trailPart)
-        trailMain.Name = "TrailMain"
-        trailMain.Attachment0 = att0
-        trailMain.Attachment1 = att1
-        trailMain.Lifetime = 0.68
-        trailMain.MinLength = 0.07
-        trailMain.MaxLength = 24
-        trailMain.LightEmission = 0.96
-        trailMain.LightInfluence = 0
-        trailMain.FaceCamera = true
-        trailMain.Enabled = true
-        trailMain.Texture = ""
-        trailMain.Color = ColorSequence.new({
-            ColorSequenceKeypoint.new(0.00, Color3.fromRGB(140, 255, 255)),
-            ColorSequenceKeypoint.new(0.25, Color3.fromRGB(50, 255, 240)),
-            ColorSequenceKeypoint.new(0.52, Color3.fromRGB(0, 220, 255)),
-            ColorSequenceKeypoint.new(0.80, Color3.fromRGB(0, 155, 255)),
-            ColorSequenceKeypoint.new(1.00, Color3.fromRGB(30, 95, 210))
-        })
-        trailMain.WidthScale = NumberSequence.new({
-            NumberSequenceKeypoint.new(0.00, 4.4),
-            NumberSequenceKeypoint.new(0.35, 3.6),
-            NumberSequenceKeypoint.new(0.67, 2.0),
-            NumberSequenceKeypoint.new(0.89, 0.65),
-            NumberSequenceKeypoint.new(1.00, 0.0)
-        })
-        trailMain.Transparency = NumberSequence.new({
-            NumberSequenceKeypoint.new(0.00, 0.0),
-            NumberSequenceKeypoint.new(0.40, 0.06),
-            NumberSequenceKeypoint.new(0.72, 0.33),
-            NumberSequenceKeypoint.new(1.00, 1.0)
-        })
-
-        -- Borda preta de verdade: textura com moldura preta e miolo branco (a cor do trail tinge só o miolo)
-        if ASSETS.ERASE_TRAIL_BORDER_TEXTURE ~= "" then
-            trailOutline.Enabled = false
-            trailMain.Texture = ASSETS.ERASE_TRAIL_BORDER_TEXTURE
-            trailMain.TextureMode = Enum.TextureMode.Stretch
-            trailMain.LightEmission = 0.2  -- brilho alto (aditivo) apaga o preto; 0.2 é ponto de partida
-            trailMain.Transparency = NumberSequence.new({
-                NumberSequenceKeypoint.new(0.00, 0.0),
-                NumberSequenceKeypoint.new(0.72, 0.15),
-                NumberSequenceKeypoint.new(1.00, 1.0)
-            })
-        end
-    end
+    local stopTrail = sRightHand and startBlockTrail(sRightHand) or nil
 
     -- Som
     local eraseSound = Instance.new("Sound", workspace)
@@ -2915,6 +3199,7 @@ local ERASE_END_T = HAND_POSE.TotalDuration - 0.35  -- instante em que o stand c
     end
     if erasedHit then
         hitShake(0.28, 1.6)
+        negativeFlash()
     else
         RangeArea.flash = 1
         showSpeechBubble(ASSETS.KUSO_IMAGE, "right", 1.3)  -- alvo escapou do alcance
@@ -3044,17 +3329,10 @@ task.spawn(function()
     if followConn then followConn:Disconnect() followConn = nil end
     -- (a pose continua no retorno; ela termina sozinha ao fim da timeline)
     
-    -- Limpa trails
-    if trailMain then
-        trailMain.Enabled = false
-        Debris:AddItem(trailMain, 1)
-    end
-    if trailOutline then
-        trailOutline.Enabled = false
-        Debris:AddItem(trailOutline, 1.1)
-    end
-    if trailPart then
-        Debris:AddItem(trailPart, 1.3)
+    -- Para o trail (os blocos já criados somem sozinhos)
+    if stopTrail then
+        stopTrail()
+        stopTrail = nil
     end
     
     -- 🔊 Som de retorno
@@ -4594,6 +4872,8 @@ local function fullCleanup(preserveStand)
     end
     
     -- Limpa partes fantasmas (sempre)
+    local trailFolder = workspace:FindFirstChild("TheHandTrailBlocks")
+    if trailFolder then pcall(function() trailFolder:Destroy() end) end
     for _, obj in ipairs(workspace:GetChildren()) do
         if obj:GetAttribute("TheHand_FlingPart") or obj.Name == "SimFloor_Fling" then
             pcall(function() obj:Destroy() end)

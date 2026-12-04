@@ -16,55 +16,6 @@ local player = Players.LocalPlayer
 local character = player.Character or player.CharacterAdded:Wait()
 local hum = character:WaitForChild("Humanoid")
 
--- ============================================================
--- SISTEMA DE SALVAMENTO JSON
--- ============================================================
-local ARQUIVO_CONFIG = "the_hand_config.json"
-
-local function salvarStandId(userId)
-    userId = tonumber(userId) or 0
-    local config = {
-        lastUserId = userId,
-        lastUsed = os.time()
-    }
-    local sucesso, erro = pcall(function()
-        local jsonData = game:GetService("HttpService"):JSONEncode(config)
-        writefile(ARQUIVO_CONFIG, jsonData)
-    end)
-    if sucesso then
-        print("💾 ID do Stand salvo: " .. tostring(userId))
-        customStandUserId = userId > 0 and userId or nil
-    else
-        warn("❌ Erro ao salvar: " .. tostring(erro))
-    end
-end
-
-local function carregarStandId()
-    if not isfile(ARQUIVO_CONFIG) then
-        print("📄 Nenhum arquivo de configuração encontrado.")
-        return nil
-    end
-    local sucesso, conteudo = pcall(function()
-        return readfile(ARQUIVO_CONFIG)
-    end)
-    if not sucesso or not conteudo then return nil end
-    local sucesso2, config = pcall(function()
-        return game:GetService("HttpService"):JSONDecode(conteudo)
-    end)
-    if sucesso2 and config and config.lastUserId ~= nil then
-        print("📂 ID do Stand carregado: " .. tostring(config.lastUserId))
-        return tonumber(config.lastUserId)
-    end
-    return nil
-end
-
-local function deletarArquivoConfig()
-    if isfile(ARQUIVO_CONFIG) then
-        pcall(function() delfile(ARQUIVO_CONFIG) end)
-        print("🗑️ Arquivo de configuração deletado!")
-    end
-end
-
 -- =========================================================
 -- SISTEMA DE ANIMAÇÕES CUSTOMIZADAS (COMPLETO)
 -- =========================================================
@@ -653,9 +604,6 @@ local COLORS = {
 -- ============================================================
 -- VARIÁVEIS DO STAND
 -- ============================================================
-local idSalvo = carregarStandId()
-local customStandUserId = idSalvo and idSalvo > 0 and idSalvo or nil
-
 local STAND_OFFSET = Vector3.new(3, 2.5, 2.5)
 local isStandActive = false
 local isAttacking = false
@@ -663,7 +611,6 @@ local currentStand = nil
 local idleTrack = nil
 local walkTrack = nil
 local runTrack = nil  
-local standChangerGui = nil   
 local buttonDebounce = false
 local flingNoclipHumans = {}
 local flingNoclipConstraints = {}
@@ -974,6 +921,141 @@ end
 -- ============================================================
 local ACCESSORY_TAG = "TheHandAccessory"
 
+-- ============================================================
+-- VISUAL DO STAND (assets do catálogo informados pelo usuário)
+-- ============================================================
+local STAND_CLOTHES = {
+    Shirt = 6066472614,
+    Pants = 6066441244,
+}
+
+-- FallbackPart: parte do rig R15 usada só se o asset não tiver Attachment que case com o corpo
+local STAND_ACCESSORIES = {
+    { Name = "Cabeça",  Id = 78442790782716,  FallbackPart = "Head" },
+    { Name = "Torso",   Id = 139412598027616, FallbackPart = "UpperTorso" },
+    { Name = "Ombros",  Id = 98107532080663,  FallbackPart = "UpperTorso" },
+}
+
+local standAssetCache = {}
+
+local function fetchStandAsset(id)
+    local cached = standAssetCache[id]
+    if cached then return cached end
+    local ok, objects = pcall(function()
+        return game:GetObjects("rbxassetid://" .. id)
+    end)
+    if not ok or not objects or not objects[1] then
+        warn("❌ [TheHand] não consegui carregar o asset " .. tostring(id))
+        return nil
+    end
+    local root = objects[1]
+    for _, v in ipairs(root:GetDescendants()) do
+        if v:IsA("LuaSourceContainer") then v:Destroy() end
+    end
+    standAssetCache[id] = root
+    return root
+end
+
+local function loadStandAsset(id)
+    local root = fetchStandAsset(id)
+    return root and root:Clone() or nil
+end
+
+-- pré-carrega em segundo plano para a primeira ativação não demorar
+task.spawn(function()
+    for _, spec in ipairs(STAND_ACCESSORIES) do
+        pcall(fetchStandAsset, spec.Id)
+    end
+end)
+
+local function weldStandHandle(model, handle, fallbackPartName)
+    handle.CanCollide = false
+    handle.Massless = true
+
+    local targetPart, bodyAttachment
+    local itemAttachment = handle:FindFirstChildWhichIsA("Attachment")
+    if itemAttachment then
+        for _, part in ipairs(model:GetChildren()) do
+            if part:IsA("BasePart") and part ~= handle then
+                local found = part:FindFirstChild(itemAttachment.Name)
+                if found and found:IsA("Attachment") then
+                    targetPart, bodyAttachment = part, found
+                    break
+                end
+            end
+        end
+    end
+    if not targetPart then
+        targetPart = model:FindFirstChild(fallbackPartName)
+        if not (targetPart and targetPart:IsA("BasePart")) then
+            warn("❌ [TheHand] sem parte para prender " .. handle:GetFullName())
+            return false
+        end
+        warn("⚠️ [TheHand] " .. handle.Parent.Name .. " sem Attachment compatível; preso em " .. fallbackPartName .. " sem ajuste de posição")
+    end
+
+    local weld = Instance.new("Weld")
+    weld.Name = "StandAssetWeld"
+    weld.Part0 = targetPart
+    weld.Part1 = handle
+    if itemAttachment and bodyAttachment then
+        weld.C0 = bodyAttachment.CFrame
+        weld.C1 = itemAttachment.CFrame
+    end
+    weld.Parent = handle
+    return true
+end
+
+local function attachStandAsset(model, sHum, spec)
+    local asset = loadStandAsset(spec.Id)
+    if not asset then return end
+    print("🎒 [TheHand] " .. spec.Name .. " (" .. spec.Id .. ") = " .. asset.ClassName)
+
+    -- roupa clássica
+    if asset:IsA("Shirt") or asset:IsA("Pants") or asset:IsA("ShirtGraphic") then
+        for _, old in ipairs(model:GetChildren()) do
+            if old.ClassName == asset.ClassName then old:Destroy() end
+        end
+        asset.Parent = model
+        return
+    end
+
+    -- acessório padrão
+    if asset:IsA("Accessory") then
+        local handle = asset:FindFirstChild("Handle")
+        local attached = false
+        if sHum then
+            attached = pcall(function() sHum:AddAccessory(asset) end)
+        end
+        if not attached then asset.Parent = model end
+        if handle and not handle:FindFirstChildWhichIsA("Weld") then
+            weldStandHandle(model, handle, spec.FallbackPart)
+        end
+        return
+    end
+
+    -- Part solta, Model ou Tool com Handle
+    local handle = asset:IsA("BasePart") and asset or asset:FindFirstChild("Handle", true)
+    if handle and handle:IsA("BasePart") then
+        asset.Parent = model
+        weldStandHandle(model, handle, spec.FallbackPart)
+        return
+    end
+
+    warn("❌ [TheHand] asset " .. spec.Id .. " é " .. asset.ClassName .. " e não é suportado")
+    asset:Destroy()
+end
+
+local function applyStandAssets(model)
+    local sHum = model:FindFirstChildOfClass("Humanoid")
+    for _, spec in ipairs(STAND_ACCESSORIES) do
+        local ok, err = pcall(attachStandAsset, model, sHum, spec)
+        if not ok then
+            warn("❌ [TheHand] falha ao aplicar " .. spec.Name .. ": " .. tostring(err))
+        end
+    end
+end
+
 local function getStandModel(depth)
     depth = depth or 0
     
@@ -983,16 +1065,26 @@ local function getStandModel(depth)
         return nil
     end
     
-    local targetUserId = customStandUserId or player.UserId
     local success, model = pcall(function()
-        local description = Players:GetHumanoidDescriptionFromUserId(targetUserId)
-        local standModel = Players:CreateHumanoidModelFromDescription(description, Enum.HumanoidRigType.R15)
-        return standModel
+        -- HumanoidDescription própria (nunca o avatar de ninguém): só Shirt e Pants do stand
+        local function build(withClothes)
+            local description = Instance.new("HumanoidDescription")
+            if withClothes then
+                description.Shirt = STAND_CLOTHES.Shirt
+                description.Pants = STAND_CLOTHES.Pants
+            end
+            local standModel = Players:CreateHumanoidModelFromDescription(description, Enum.HumanoidRigType.R15)
+            description:Destroy()
+            return standModel
+        end
+        local ok, built = pcall(build, true)
+        if ok and built then return built end
+        warn("⚠️ [TheHand] Shirt/Pants falharam (" .. tostring(built) .. "); criando rig sem roupa")
+        return build(false)
     end)
     
     if not success or not model then
-        warn("❌ Falha ao criar Stand (tentativa " .. depth .. "). Usando fallback...")
-        customStandUserId = nil
+        warn("❌ Falha ao criar Stand (tentativa " .. depth .. "). Tentando de novo...")
         return getStandModel(depth + 1)  -- ✅ Agora tem limite de profundidade
     end
     
@@ -1001,6 +1093,9 @@ local function getStandModel(depth)
     
     -- Marca o modelo com tag para identificação
     model:SetAttribute(ACCESSORY_TAG, true)
+    
+    -- assets entram antes do loop abaixo: ele deixa tudo invisível e o fade-in do stand revela
+    applyStandAssets(model)
     
     for _, child in ipairs(model:GetChildren()) do
         if child:GetAttribute(ACCESSORY_TAG) then child:Destroy() end
@@ -3874,387 +3969,6 @@ player.CharacterAdded:Connect(function(newChar)
     end
 end)
 
--- ============================================================
--- STAND CHANGER GUI (COM ANIMAÇÃO ABRIR/FECHAR ESTILO THE HAND)
--- ============================================================
-local function createStandChangerGui()
-    -- Se já existe aberto, fecha com animação profissional
-    if standChangerGui and standChangerGui.Parent then
-        closeStandChangerGui()
-        return
-    end
-    
-    local gui = Instance.new("ScreenGui")
-    gui.Name = "StandChangerGUI"
-    gui.ResetOnSpawn = false
-    gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
-    gui.DisplayOrder = 998
-    gui.Parent = player.PlayerGui
-    
-    -- ═══════════════════════════════════════
--- FUNDO ESCURO QUE COBRE A TELA (clicável para fechar)
--- ═══════════════════════════════════════
-local background = Instance.new("Frame")
-background.Name = "Background"
-background.Size = UDim2.new(1, 500, 1, 500)  -- 250px extra em cada borda
-background.Position = UDim2.new(0, -250, 0, -250)  -- Centraliza o overflow
-background.BackgroundColor3 = Color3.fromRGB(0, 0, 0)
-background.BackgroundTransparency = 1
-background.BorderSizePixel = 0
-background.ZIndex = 995
-background.Parent = gui
-
--- Fade in do fundo escuro
-TweenService:Create(background, 
-    TweenInfo.new(0.25, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), 
-    {BackgroundTransparency = 0.55}
-):Play()
-
--- Clicar no fundo fecha o menu
-background.InputBegan:Connect(function(input)
-    if input.UserInputType == Enum.UserInputType.MouseButton1 then
-        closeStandChangerGui()
-    end
-end)
-    
-    -- ═══════════════════════════════════════
-    -- CONTAINER PRINCIPAL (COM ANIMAÇÃO DE ENTRADA)
-    -- ═══════════════════════════════════════
-    local mainFrame = Instance.new("Frame")
-    mainFrame.Name = "MainFrame"
-    mainFrame.Size = UDim2.fromOffset(350, 230)
-    mainFrame.Position = UDim2.fromScale(0.5, 0.45)
-    mainFrame.AnchorPoint = Vector2.new(0.5, 0.5)
-    mainFrame.BackgroundColor3 = Color3.fromRGB(18, 18, 28)
-    mainFrame.BorderSizePixel = 0
-    mainFrame.ZIndex = 1000
-    mainFrame.Parent = gui
-    
-    -- ANIMAÇÃO DE ENTRADA: Scale de 0 → 1 (estilo rasgo espacial)
-    mainFrame.Size = UDim2.fromOffset(0, 0)
-    mainFrame.BackgroundTransparency = 1
-    
-    local enterTween = TweenService:Create(mainFrame, 
-        TweenInfo.new(0.4, Enum.EasingStyle.Back, Enum.EasingDirection.Out), 
-        {
-            Size = UDim2.fromOffset(350, 230),
-            BackgroundTransparency = 0
-        }
-    )
-    enterTween:Play()
-    
-    -- Stroke pulsante (estilo The Hand)
-    local stroke = Instance.new("UIStroke", mainFrame)
-    stroke.Name = "MainStroke"
-    stroke.Color = Color3.fromRGB(0, 150, 255)
-    stroke.Thickness = 4
-    stroke.ZIndex = 1002
-    
-    -- Stroke glow externo (pulsante)
-    local glowStroke = Instance.new("UIStroke", mainFrame)
-    glowStroke.Name = "GlowStroke"
-    glowStroke.Color = Color3.fromRGB(0, 200, 255)
-    glowStroke.Thickness = 8
-    glowStroke.Transparency = 0.6
-    glowStroke.ZIndex = 1000
-    glowStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
-    
-    -- Animação de pulso no glow
-    spawn(function()
-        while glowStroke and glowStroke.Parent do
-            TweenService:Create(glowStroke, TweenInfo.new(0.8, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut), {
-                Transparency = 0.8,
-                Thickness = 10
-            }):Play()
-            task.wait(0.8)
-            TweenService:Create(glowStroke, TweenInfo.new(0.8, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut), {
-                Transparency = 0.4,
-                Thickness = 6
-            }):Play()
-            task.wait(0.8)
-        end
-    end)
-    
-    Instance.new("UICorner", mainFrame).CornerRadius = UDim.new(0, 12)
-    
-    -- ═══════════════════════════════════════
-    -- BOTÃO FECHAR (X) COM EFEITO THE HAND
-    -- ═══════════════════════════════════════
-    local closeBtn = Instance.new("TextButton")
-    closeBtn.Name = "CloseBtn"
-    closeBtn.Size = UDim2.fromOffset(32, 32)
-    closeBtn.Position = UDim2.new(1, -40, 0, 8)
-    closeBtn.AnchorPoint = Vector2.new(0.5, 0)
-    closeBtn.BackgroundColor3 = Color3.fromRGB(200, 40, 40)
-    closeBtn.Text = "✕"
-    closeBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
-    closeBtn.Font = Enum.Font.GothamBold
-    closeBtn.TextSize = 18
-    closeBtn.ZIndex = 1010
-    closeBtn.Parent = mainFrame
-    
-    Instance.new("UICorner", closeBtn).CornerRadius = UDim.new(1, 0)
-    
-    local closeStroke = Instance.new("UIStroke", closeBtn)
-    closeStroke.Color = Color3.fromRGB(255, 80, 80)
-    closeStroke.Thickness = 2
-    closeStroke.ZIndex = 1011
-    
-    -- ═══════════════════════════════════════
-    -- TÍTULO
-    -- ═══════════════════════════════════════
-    local title = Instance.new("TextLabel")
-    title.Size = UDim2.new(1, -60, 0, 40)
-    title.Position = UDim2.new(0, 30, 0, 5)
-    title.BackgroundTransparency = 1
-    title.Text = "⚡ THE HAND CHANGER ⚡"
-    title.TextColor3 = Color3.fromRGB(100, 180, 255)
-    title.Font = Enum.Font.Bangers
-    title.TextSize = 22
-    title.TextStrokeTransparency = 0
-    title.TextStrokeColor3 = Color3.fromRGB(0, 0, 0)
-    title.ZIndex = 1005
-    title.Parent = mainFrame
-    
-    -- ═══════════════════════════════════════
-    -- ID ATUAL (se quiserem usar)
-    -- ═══════════════════════════════════════
-    local idDisplay = Instance.new("TextLabel")
-    idDisplay.Size = UDim2.new(0.9, 0, 0, 20)
-    idDisplay.Position = UDim2.new(0.05, 0, 0.22, 0)
-    idDisplay.BackgroundTransparency = 1
-    idDisplay.Text = "ID: 3561963530 (The Hand Original)"
-    idDisplay.TextColor3 = Color3.fromRGB(255, 255, 100)
-    idDisplay.Font = Enum.Font.SourceSansBold
-    idDisplay.TextSize = 12
-    idDisplay.TextWrapped = true
-    idDisplay.ZIndex = 1005
-    idDisplay.Parent = mainFrame
-    
-    -- ═══════════════════════════════════════
-    -- STATUS
-    -- ═══════════════════════════════════════
-    local statusLabel = Instance.new("TextLabel")
-    statusLabel.Size = UDim2.new(0.9, 0, 0, 22)
-    statusLabel.Position = UDim2.new(0.05, 0, 0.32, 0)
-    statusLabel.BackgroundTransparency = 1
-    statusLabel.Text = customStandUserId and "⚡ Stand Customizado (ID: " .. customStandUserId .. ")" or "👤 Stand Padrão"
-    statusLabel.TextColor3 = customStandUserId and Color3.fromRGB(100, 180, 255) or Color3.fromRGB(150, 150, 150)
-    statusLabel.Font = Enum.Font.SourceSansBold
-    statusLabel.TextSize = 13
-    statusLabel.ZIndex = 1005
-    statusLabel.Parent = mainFrame
-    
-    -- ═══════════════════════════════════════
-    -- INPUT DE ID
-    -- ═══════════════════════════════════════
-    local idBox = Instance.new("TextBox")
-    idBox.Size = UDim2.new(0.9, 0, 0, 36)
-    idBox.Position = UDim2.new(0.05, 0, 0.45, 0)
-    idBox.BackgroundColor3 = Color3.fromRGB(25, 25, 38)
-    idBox.TextColor3 = Color3.fromRGB(255, 255, 255)
-    idBox.PlaceholderText = "Digite o User ID..."
-    idBox.PlaceholderColor3 = Color3.fromRGB(120, 120, 140)
-    idBox.Text = customStandUserId and tostring(customStandUserId) or "3561963530"
-    idBox.Font = Enum.Font.SourceSans
-    idBox.TextSize = 15
-    idBox.ZIndex = 1005
-    idBox.Parent = mainFrame
-    
-    Instance.new("UICorner", idBox).CornerRadius = UDim.new(0, 8)
-    
-    local idStroke = Instance.new("UIStroke", idBox)
-    idStroke.Color = Color3.fromRGB(0, 120, 200)
-    idStroke.Thickness = 1.5
-    idStroke.ZIndex = 1006
-    
-    -- ═══════════════════════════════════════
-    -- BOTÕES (ADD / RESET / SALVAR)
-    -- ═══════════════════════════════════════
-    local btnY = 0.68
-    
-    local addBtn = Instance.new("TextButton")
-    addBtn.Size = UDim2.new(0.28, 0, 0, 38)
-    addBtn.Position = UDim2.new(0.05, 0, btnY, 0)
-    addBtn.BackgroundColor3 = Color3.fromRGB(0, 150, 255)
-    addBtn.Text = "APPLY"
-    addBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
-    addBtn.Font = Enum.Font.Bangers
-    addBtn.TextSize = 18
-    addBtn.ZIndex = 1005
-    addBtn.Parent = mainFrame
-    Instance.new("UICorner", addBtn).CornerRadius = UDim.new(0, 8)
-    
-    local resetBtn = Instance.new("TextButton")
-    resetBtn.Size = UDim2.new(0.28, 0, 0, 38)
-    resetBtn.Position = UDim2.new(0.36, 0, btnY, 0)
-    resetBtn.BackgroundColor3 = Color3.fromRGB(200, 40, 40)
-    resetBtn.Text = "RESET"
-    resetBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
-    resetBtn.Font = Enum.Font.Bangers
-    resetBtn.TextSize = 18
-    resetBtn.ZIndex = 1005
-    resetBtn.Parent = mainFrame
-    Instance.new("UICorner", resetBtn).CornerRadius = UDim.new(0, 8)
-    
-    local saveBtn = Instance.new("TextButton")
-    saveBtn.Size = UDim2.new(0.28, 0, 0, 38)
-    saveBtn.Position = UDim2.new(0.67, 0, btnY, 0)
-    saveBtn.BackgroundColor3 = Color3.fromRGB(50, 180, 80)
-    saveBtn.Text = "💾 SAVE"
-    saveBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
-    saveBtn.Font = Enum.Font.Bangers
-    saveBtn.TextSize = 16
-    saveBtn.ZIndex = 1005
-    saveBtn.Parent = mainFrame
-    Instance.new("UICorner", saveBtn).CornerRadius = UDim.new(0, 8)
-    
-    -- ═══════════════════════════════════════
-    -- FUNÇÃO DE FECHAR COM ANIMAÇÃO
-    -- ═══════════════════════════════════════
-    function closeStandChangerGui()
-        if not gui or not gui.Parent then return end
-        
-        -- Fade out do fundo
-        TweenService:Create(background, 
-            TweenInfo.new(0.2, Enum.EasingStyle.Quad, Enum.EasingDirection.In), 
-            {BackgroundTransparency = 1}
-        ):Play()
-        
-        -- Animação de saída: efeito de "apagamento" (scale para 0 com rotação)
-        local exitTween = TweenService:Create(mainFrame, 
-            TweenInfo.new(0.35, Enum.EasingStyle.Back, Enum.EasingDirection.In), 
-            {
-                Size = UDim2.fromOffset(0, 0),
-                BackgroundTransparency = 1,
-                Rotation = 15
-            }
-        )
-        exitTween:Play()
-        
-        -- Destrói após a animação
-        exitTween.Completed:Connect(function()
-            if gui and gui.Parent then
-                gui:Destroy()
-            end
-        end)
-        
-        standChangerGui = nil
-    end
-    
-    -- ═══════════════════════════════════════
-    -- CONEXÕES DOS BOTÕES
-    -- ═══════════════════════════════════════
-    closeBtn.MouseButton1Click:Connect(function()
-        closeStandChangerGui()
-    end)
-    
-    addBtn.MouseButton1Click:Connect(function()
-        local input = idBox.Text:match("%d+")
-        local inputId = tonumber(input)
-        if inputId and inputId > 0 then
-            customStandUserId = inputId
-            salvarStandId(inputId)
-            statusLabel.Text = "⚡ Stand Customizado (ID: " .. inputId .. ")"
-            statusLabel.TextColor3 = Color3.fromRGB(100, 180, 255)
-            
-            -- Feedback visual de sucesso
-            addBtn.Text = "✓ OK!"
-            addBtn.BackgroundColor3 = Color3.fromRGB(0, 200, 100)
-            task.delay(0.8, function()
-                if addBtn and addBtn.Parent then
-                    addBtn.Text = "APPLY"
-                    addBtn.BackgroundColor3 = Color3.fromRGB(0, 150, 255)
-                end
-            end)
-            
-            -- Aplica o Stand se estiver ativo
-            if isStandActive then
-                toggleStand()
-                task.wait(0.35)
-                toggleStand()
-            end
-        else
-            -- Feedback de erro
-            addBtn.Text = "✕"
-            addBtn.BackgroundColor3 = Color3.fromRGB(255, 50, 50)
-            task.delay(0.5, function()
-                if addBtn and addBtn.Parent then
-                    addBtn.Text = "APPLY"
-                    addBtn.BackgroundColor3 = Color3.fromRGB(0, 150, 255)
-                end
-            end)
-        end
-    end)
-    
-    resetBtn.MouseButton1Click:Connect(function()
-        customStandUserId = nil
-        deletarArquivoConfig()
-        statusLabel.Text = "👤 Stand Padrão"
-        statusLabel.TextColor3 = Color3.fromRGB(150, 150, 150)
-        idBox.Text = "3561963530"
-        
-        if isStandActive then
-            toggleStand()
-            task.wait(0.35)
-            toggleStand()
-        end
-    end)
-    
-    saveBtn.MouseButton1Click:Connect(function()
-        local idToSave = tonumber(idBox.Text:match("%d+")) or customStandUserId or 3561963530
-        salvarStandId(idToSave)
-        saveBtn.Text = "✅ SALVO!"
-        saveBtn.BackgroundColor3 = Color3.fromRGB(0, 180, 80)
-        task.delay(1.5, function()
-            if saveBtn and saveBtn.Parent then
-                saveBtn.Text = "💾 SAVE"
-                saveBtn.BackgroundColor3 = Color3.fromRGB(50, 180, 80)
-            end
-        end)
-    end)
-    
-    -- Input especial: Enter no textbox = aplicar
-    idBox.FocusLost:Connect(function(enterPressed)
-        if enterPressed then
-            local input = idBox.Text:match("%d+")
-            local inputId = tonumber(input)
-            if inputId and inputId > 0 then
-                customStandUserId = inputId
-                salvarStandId(inputId)
-                statusLabel.Text = "⚡ Stand Customizado (ID: " .. inputId .. ")"
-                statusLabel.TextColor3 = Color3.fromRGB(100, 180, 255)
-                
-                if isStandActive then
-                    toggleStand()
-                    task.wait(0.35)
-                    toggleStand()
-                end
-            end
-        end
-    end)
-    
-    standChangerGui = gui
-    
-    -- 🔊 Som de abertura do menu (opcional - estilo "rasgando")
-    local openSound = Instance.new("Sound")
-    openSound.SoundId = "rbxassetid://1228344855"  -- Mesmo som do Stand
-    openSound.Volume = 0.6
-    openSound.PlaybackSpeed = 0.8
-    openSound.Parent = gui
-    openSound:Play()
-    Debris:AddItem(openSound, 2)
-end
-
--- ============================================================
--- CHAT COMMAND
--- ============================================================
-player.Chatted:Connect(function(message)
-    if message:lower() == "-changer" then
-        createStandChangerGui()
-    end
-end)
-
 -- ═══════════════════════════════════════════
 -- 🎒 SISTEMA DE ACESSÓRIOS (ANTI-CLONE)
 -- ═══════════════════════════════════════════
@@ -4376,7 +4090,7 @@ local function showTheHandNotification()
     gui.Parent = player.PlayerGui
     
     -- ═══════════════════════════════════════
-    -- FUNDO ESCURO (MESMO OVERLAY DO CHANGER)
+    -- FUNDO ESCURO (OVERLAY)
     -- ═══════════════════════════════════════
     local background = Instance.new("Frame")
     background.Name = "NotifBg"
@@ -4463,7 +4177,7 @@ local function showTheHandNotification()
     messageLabel.Size = UDim2.new(0.9, 0, 0, 60)
     messageLabel.Position = UDim2.new(0.05, 0, 0.42, 0)
     messageLabel.BackgroundTransparency = 1
-    messageLabel.Text = "Creator Mini Discord https://discord.gg/86Mmpe94cH\nStand invocado com sucesso!\nUse -changer para customizar"
+    messageLabel.Text = "Creator Mini Discord https://discord.gg/86Mmpe94cH\nStand invocado com sucesso!"
     messageLabel.TextColor3 = Color3.fromRGB(200, 210, 230)
     messageLabel.Font = Enum.Font.SourceSansBold
     messageLabel.TextSize = 14
@@ -4593,7 +4307,7 @@ local function createNotificationGui()
     
     notificationGui = gui
     
-    -- Overlay (mesmo do Changer)
+    -- Overlay
     local background = Instance.new("Frame")
     background.Name = "Background"
     background.Size = UDim2.new(1, 500, 1, 500)

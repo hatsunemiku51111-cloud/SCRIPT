@@ -724,7 +724,7 @@ local FF = {
 	-- Motor6D) continua indo e voltando; so a camera ignora.
 	DECOUPLE_CAMERA = true,
 
-	DEBUG = true,
+	DEBUG = false,
 
 	-- estado
 	session = 0,
@@ -2870,7 +2870,7 @@ local function getStandModel()
         return nil
     end
 
-    model.Name = "Stand"
+    model.Name = "TheWorld"
     model.Archivable = true
 
     -- 🚫 REMOVE APENAS OS ACESSÓRIOS COM A TAG "DioAccessory"
@@ -2932,6 +2932,55 @@ local function getStandModel()
 
     attachStandAssets(model)  -- cabeça + roupa 3D (depois da pintura dourada, para não pintar os acessórios)
     spFixRig(model)  -- correção de rig (juntas, Animator, massa/colisão)
+
+    -- ============================================================
+    -- 🖊️ BORDA PRETA DO STAND (a mesma do TheHand)
+    -- Um único Highlight no modelo inteiro: só o contorno, sem preenchimento.
+    -- Pega o corpo e todos os acessórios juntos, como um traço só em volta da silhueta.
+    -- (fica dentro desta função para não gastar mais um local do chunk principal)
+    -- ============================================================
+    do
+        local STAND_OUTLINE = {
+            Enabled      = true,
+            Color        = Color3.fromRGB(0, 0, 0),          -- preto puro
+            Transparency = 0,                                -- 0 = traço sólido; 0.3 = mais suave
+            DepthMode    = Enum.HighlightDepthMode.Occluded, -- Occluded: some atrás de paredes | AlwaysOnTop: aparece através de tudo
+            SyncWithFade = true,  -- a borda acompanha o fade-in/fade-out do stand (não fica um "fantasma" preto)
+            RefPart      = "UpperTorso", -- parte usada como referência de transparência
+        }
+        local cfg = STAND_OUTLINE
+        if cfg.Enabled then
+            local old = model:FindFirstChild("StandOutline")
+            if old then old:Destroy() end
+
+            local hl = Instance.new("Highlight")
+            hl.Name = "StandOutline"
+            hl.Adornee = model
+            hl.FillTransparency = 1                 -- sem preenchimento: só a linha
+            hl.OutlineColor = cfg.Color
+            hl.OutlineTransparency = cfg.SyncWithFade and 1 or cfg.Transparency
+            hl.DepthMode = cfg.DepthMode
+            hl.Parent = model
+
+            if cfg.SyncWithFade then
+                -- Acompanha a transparência do corpo do stand a cada frame: funciona com todos os
+                -- fades (ativar, desativar, respawn) sem mexer em cada um deles.
+                local conn
+                conn = RunService.RenderStepped:Connect(function()
+                    if not hl.Parent then   -- Highlight ou stand destruído: para de rodar
+                        conn:Disconnect()
+                        return
+                    end
+                    local ref = model:FindFirstChild(cfg.RefPart) or model:FindFirstChild("Head")
+                    local t = ref and ref.Transparency or 1
+                    hl.OutlineTransparency = cfg.Transparency + (1 - cfg.Transparency) * t
+                end)
+                model.Destroying:Connect(function()
+                    if conn then conn:Disconnect() end
+                end)
+            end
+        end
+    end
 
     return model
 end
@@ -4973,7 +5022,7 @@ local BARRAGEM = {
         ArmFadeIn     = 0.12,   -- fração do arco em que o braço vai de 0→1 de opacidade (0.12 = 12%)
         ArmFadeOut    = 0.12,   -- fração final em que vai de 1→0 (some ao "acertar")
         TintColor     = nil,    -- nil = cor do Stand | Color3.fromRGB(255,214,60) = dourado neon
-        Debug         = true,   -- mostra notificação com nº de braços/rigs a cada barragem (volte p/ false depois)
+        Debug         = false,  -- true = mostra notificação com nº de braços/rigs a cada barragem
     },
 }
 
@@ -5029,7 +5078,9 @@ function BARRAGEM.createArms(stand, targetRoot)
     folder.Parent = workspace
 
     local function notify(text)
+        -- erros continuam no console; o popup de diagnóstico só aparece com Debug = true
         print("[BARRAGEM] " .. text)
+        if not cfg.Debug then return end
         pcall(function()
             game:GetService("StarterGui"):SetCore("SendNotification", { Title = "BARRAGEM debug", Text = text, Duration = 5 })
         end)

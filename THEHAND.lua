@@ -1415,6 +1415,31 @@ local function getStandModel(depth)
 
     addStandOutline(model)
 
+    -- ANTI-COLISÃO: o Humanoid do stand religa o CanCollide das peças sozinho (e o stand é teletransportado
+    -- na frente do player no SelfErase). Setar uma vez não segura, então reforça a cada Stepped (antes da física).
+    local standParts = {}
+    for _, d in ipairs(model:GetDescendants()) do
+        if d:IsA("BasePart") then standParts[#standParts + 1] = d end
+    end
+    model.DescendantAdded:Connect(function(d)
+        if d:IsA("BasePart") then standParts[#standParts + 1] = d end
+    end)
+    local seenInWorld, noCollideConn = false, nil
+    noCollideConn = RunService.Stepped:Connect(function()
+        if model.Parent then
+            seenInWorld = true
+        elseif seenInWorld then
+            noCollideConn:Disconnect()
+            return
+        else
+            return  -- ainda não foi colocado no workspace
+        end
+        for i = 1, #standParts do
+            local part = standParts[i]
+            if part.CanCollide then part.CanCollide = false end
+        end
+    end)
+
     return model
 end
 
@@ -1950,187 +1975,6 @@ eraseBtn.TextColor3 = Color3.fromRGB(255, 255, 200)
 eraseBtn.Visible = false
 eraseBtn.Size = UDim2.fromOffset(0, 0)
 eraseBtn.BackgroundTransparency = 1
-
--- ============================================================
--- HABILIDADE SELF ERASE (DASH DE APAGAMENTO) - VELOCITY
--- ============================================================
-
-local function performSelfErase()
-    if not canUseStrict("SelfErase") then return end
-    if isAttacking then return end
-    
-    lockAbility("SelfErase")
-    isAttacking = true
-    
-    local charRoot = character:FindFirstChild("HumanoidRootPart")
-    if not charRoot then isAttacking = false return end
-    
-    -- 🔊 Som de dash
-    local dashSound = Instance.new("Sound", workspace)
-    dashSound.SoundId = "rbxassetid://70940902232180"
-    dashSound.Volume = 1.5
-    dashSound.PlaybackSpeed = 1.1
-    dashSound:Play()
-    Debris:AddItem(dashSound, 2)
-    
-    -- 🗯️ Balão de fala
-    Falar("selferase", true)
-    
-    -- ⚡ Direção do dash
-    local moveDirection = charRoot.CFrame.LookVector
-    
-    -- 🌌 ATIVA EFEITO ESPAÇO-TEMPO
-    playSpaceTimeSlash(moveDirection)
-    
-    -- 💥 Camera shake
-    cameraShake(0.4, 2)
-    
-    -- 🌌 VFX DE APAGAMENTO NA POSIÇÃO ATUAL (antes do dash)
-    local startPos = charRoot.Position
-    local vfxPart = Instance.new("Part")
-    vfxPart.Name = "SelfEraseVFX"
-    vfxPart.Size = Vector3.new(0.5, 0.5, 0.5)
-    vfxPart.Position = startPos
-    vfxPart.Anchored = true
-    vfxPart.CanCollide = false
-    vfxPart.Transparency = 1
-    vfxPart.Parent = workspace
-    Debris:AddItem(vfxPart, 2)
-    
-    -- Partículas de onde você saiu
-    local attach1 = Instance.new("Attachment", vfxPart)
-    local pe1 = Instance.new("ParticleEmitter", attach1)
-    pe1.Texture = "rbxassetid://14317181033"
-    pe1.Color = ColorSequence.new(Color3.fromRGB(0, 150, 255))
-    pe1.Size = NumberSequence.new({NumberSequenceKeypoint.new(0, 3), NumberSequenceKeypoint.new(1, 0)})
-    pe1.Lifetime = NumberRange.new(0.3, 0.6)
-    pe1.Rate = 80
-    pe1.Speed = NumberRange.new(1, 3)
-    pe1.SpreadAngle = Vector2.new(180, 180)
-    pe1.LightEmission = 1
-    pe1.Transparency = NumberSequence.new({NumberSequenceKeypoint.new(0, 0), NumberSequenceKeypoint.new(1, 1)})
-    task.delay(0.5, function() pe1.Enabled = false end)
-    
-    -- 🔸 Highlight no personagem
-    local selfHighlight = Instance.new("Highlight", character)
-    selfHighlight.Name = "SelfEraseHighlight"
-    selfHighlight.OutlineColor = Color3.fromRGB(0, 200, 255)
-    selfHighlight.OutlineTransparency = 1
-    selfHighlight.FillColor = Color3.fromRGB(0, 150, 255)
-    selfHighlight.FillTransparency = 1
-
-    TweenService:Create(selfHighlight, TweenInfo.new(0.2, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
-        OutlineTransparency = 0.3,
-        FillTransparency = 0.7
-    }):Play()
-
-    task.delay(0.3, function()
-        if selfHighlight and selfHighlight.Parent then
-            TweenService:Create(selfHighlight, TweenInfo.new(0.15, Enum.EasingStyle.Quad, Enum.EasingDirection.In), {
-                OutlineTransparency = 1,
-                FillTransparency = 1
-            }):Play()
-            task.delay(0.2, function()
-                if selfHighlight and selfHighlight.Parent then
-                    selfHighlight:Destroy()
-                end
-            end)
-        end
-    end)
-    
-    -- ═══════════════════════════════════════
-    -- 🚀 DASH COM VELOCITY (70 STUDS)
-    -- ═══════════════════════════════════════
-    
-    -- Congela controles por 0.25s (efeito de dash)
-    if hum then
-        hum.WalkSpeed = 0
-        hum.JumpPower = 0
-    end
-    
-    -- Aplica o impulso
-    local DASH_POWER = 70  -- Studs percorridos
-    local DASH_SPEED = 500  -- Velocidade do impulso (studs/s)
-    
-    charRoot.Velocity = moveDirection * DASH_SPEED
-    
-    -- Força o boneco a ir reto (sem cair)
-    local bodyVelocity = Instance.new("BodyVelocity")
-    bodyVelocity.Name = "DashForce"
-    bodyVelocity.Velocity = moveDirection * DASH_SPEED
-    bodyVelocity.MaxForce = Vector3.new(100000, 0, 100000)  -- Só empurra no X e Z
-    bodyVelocity.P = 10000
-    bodyVelocity.Parent = charRoot
-    
-    -- Mantém a altura constante durante o dash
-    local bodyGyro = Instance.new("BodyGyro")
-    bodyGyro.Name = "DashGyro"
-    bodyGyro.CFrame = charRoot.CFrame
-    bodyGyro.MaxTorque = Vector3.new(0, 100000, 0)
-    bodyGyro.P = 10000
-    bodyGyro.Parent = charRoot
-    
-    -- Remove as forças após percorrer a distância
-    local dashDuration = DASH_POWER / DASH_SPEED  -- Tempo calculado
-    task.delay(dashDuration, function()
-        if bodyVelocity and bodyVelocity.Parent then
-            bodyVelocity:Destroy()
-        end
-        if bodyGyro and bodyGyro.Parent then
-            bodyGyro:Destroy()
-        end
-        
-        -- Restaura controles
-        if hum then
-            hum.WalkSpeed = originalWalkSpeed_anim
-            hum.JumpPower = SETTINGS.JumpPower
-        end
-        
-        -- Pequeno freio pra parada brusca
-        charRoot.Velocity = Vector3.new(0, 0, 0)
-    end)
-    
-    -- 🌌 VFX NO DESTINO (calculado)
-    local targetPos = startPos + (moveDirection * DASH_POWER)
-    
-    task.delay(0.05, function()
-        local endVFX = Instance.new("Part")
-        endVFX.Name = "SelfEraseEnd"
-        endVFX.Size = Vector3.new(0.5, 0.5, 0.5)
-        endVFX.Position = targetPos
-        endVFX.Anchored = true
-        endVFX.CanCollide = false
-        endVFX.Transparency = 1
-        endVFX.Parent = workspace
-        Debris:AddItem(endVFX, 2)
-        
-        local attach2 = Instance.new("Attachment", endVFX)
-        local pe2 = Instance.new("ParticleEmitter", attach2)
-        pe2.Texture = "rbxassetid://14317181033"
-        pe2.Color = ColorSequence.new(Color3.fromRGB(0, 200, 255))
-        pe2.Size = NumberSequence.new({NumberSequenceKeypoint.new(0, 5), NumberSequenceKeypoint.new(1, 0)})
-        pe2.Lifetime = NumberRange.new(0.3, 0.5)
-        pe2.Rate = 100
-        pe2.Speed = NumberRange.new(2, 5)
-        pe2.SpreadAngle = Vector2.new(180, 180)
-        pe2.LightEmission = 1
-        pe2.Transparency = NumberSequence.new({NumberSequenceKeypoint.new(0, 0), NumberSequenceKeypoint.new(1, 1)})
-        pe2.Acceleration = Vector3.new(0, 10, 0)
-        task.delay(0.5, function() pe2.Enabled = false end)
-    end)
-    
-    -- ✅ Finaliza
-    lastUsed["SelfErase"] = tick()
-    
-    -- Libera o ataque após o dash terminar
-    task.delay(dashDuration + 0.05, function()
-        isAttacking = false
-    end)
-    
-    showCooldownOnButton(selfEraseBtn, "SelfErase")
-    
-    print("💨 Self Erase Dash (Velocity) realizado!")
-end
 
 -- ============================================================
 -- HABILIDADE DO THE HAND - ERASE (COM FLING)
@@ -2880,13 +2724,13 @@ end
 -- ALCANCE DO STAND (igual ao anime: cada Stand tem um alcance a partir do usuário)
 -- ============================================================
 local ERASE_RANGE = {
-    Range         = 30,    -- alcance do Stand (studs) a partir de VOCÊ: só dá pra apagar alvos dentro dessa área
-    LeashExtra    = 6,     -- tolerância: se o alvo fugir, o Stand ainda persegue até Range + isso (depois perde o alvo)
+    Range         = 18,    -- alcance do Stand (studs) a partir de VOCÊ: só dá pra apagar alvos dentro dessa área
+    LeashExtra    = 4,     -- tolerância: se o alvo fugir, o Stand ainda persegue até Range + isso (depois perde o alvo)
     StandDistance = 3.5,   -- distância do Stand ao alvo na hora do golpe (perto!)
     StandHeight   = 2.5,   -- altura do Stand em relação ao alvo
     Follow        = true,  -- Stand persegue o alvo se ele estiver andando
     LeadTime      = 0.12,  -- antecipa o movimento do alvo (segundos)
-    ShowArea      = true,  -- mostra a área de alcance no chão enquanto o Stand está ativo
+    ShowArea      = false, -- mostra a área de alcance no chão enquanto o Stand está ativo
     AreaColor     = Color3.fromRGB(0, 200, 255),
     AreaSegments  = 48,    -- tracinhos da borda
 }
@@ -3576,6 +3420,377 @@ task.spawn(function()
     showCooldownOnButton(eraseBtn, "Erase")
     
     print("✨ Stand já retornou! Fling continua em paralelo...")
+end
+
+-- ============================================================
+-- HABILIDADE SELF ERASE (DASH DE APAGAMENTO) - VELOCITY
+-- Fica DEPOIS do performErase de propósito: usa HandPose, standFlight e startBlockTrail,
+-- que são locals definidos acima. Antes ela ficava antes deles e enxergava tudo como nil.
+-- ============================================================
+
+local function performSelfErase()
+    if not canUseStrict("SelfErase") then return end
+    if isAttacking then return end
+
+    lockAbility("SelfErase")
+    isAttacking = true
+
+    local charRoot = character:FindFirstChild("HumanoidRootPart")
+    if not charRoot then isAttacking = false return end
+
+    -- ═══════════════════════════════════════════════════════
+    -- CONFIGURAÇÕES DO SELF ERASE (ajuste aqui se quiser)
+    -- ═══════════════════════════════════════════════════════
+    local STAND_LUNGE_DIST   = 5     -- studs à frente do player onde o stand vai parar
+    local STAND_LUNGE_TIME   = 0.18  -- tempo (s) do stand indo pra frente
+    local SLASH_WAIT         = 0.14  -- pausa entre o stand chegar e o corte acontecer
+    local DASH_POWER         = 70    -- studs do dash do player
+    local DASH_SPEED         = 500   -- velocidade (studs/s)
+    local SLASH_COLOR_A      = Color3.fromRGB(0, 220, 255)
+    local SLASH_COLOR_B      = Color3.fromRGB(180, 0, 255)
+    local STAND_RETURN_TIME  = 0.3   -- tempo (s) do stand voltando pro lado do player depois do dash
+    local SLASH_VARIANT      = 2     -- pose do corte (as mesmas do Erase): 1 = horizontal | 2 = vertical (combina com o rasgo vertical) | nil = sorteia
+    local TRAIL_DURING_DASH  = true  -- false = o trail para na hora do corte (menos blocos durante o dash)
+
+    local DASH_NEGATIVE_FLASH = true  -- flash negativo da tela (o mesmo do Erase) quando o dash começa
+    local DASH_STAND_GHOSTS   = true  -- imagens residuais do stand ao longo do dash
+
+    -- ⚡ Direção do dash (look vector do player)
+    local moveDirection = charRoot.CFrame.LookVector
+    local startPos      = charRoot.Position
+
+    -- 🗯️ Fala do Okuyasu
+    Falar("selferase", true)
+
+    -- ════════════════════════════════════════════════════════
+    -- FASE 1 — O STAND VAI PRA FRENTE DO PLAYER
+    -- ════════════════════════════════════════════════════════
+    local sRoot = currentStand and currentStand:FindFirstChild("HumanoidRootPart")
+    local sHum  = currentStand and currentStand:FindFirstChildOfClass("Humanoid")
+
+    -- ANIMAÇÃO DO STAND: reaproveita a pose procedural do Erase (HandPose).
+    -- A velocidade da pose é ajustada para o instante do golpe (HAND_HIT_T) cair
+    -- exatamente no corte do espaço (STAND_LUNGE_TIME + SLASH_WAIT).
+    local slashAt  = STAND_LUNGE_TIME + SLASH_WAIT
+    local standOn  = sRoot ~= nil and sHum ~= nil
+    local finished = false
+    local stopTrail, dashConn, bodyVelocity, bodyGyro
+
+    if standOn then
+        if idleTrack and idleTrack.IsPlaying then idleTrack:Stop(0.05) end
+        if walkTrack and walkTrack.IsPlaying then walkTrack:Stop(0.05) end
+        if runTrack and runTrack.IsPlaying then runTrack:Stop(0.05) end
+        for _, tr in ipairs(sHum:GetPlayingAnimationTracks()) do
+            pcall(function() tr:Stop(0.05) end)
+        end
+        local variant = SLASH_VARIANT and HAND_ERASE_VARIANTS[SLASH_VARIANT] or pickEraseVariant()
+        HandPose.start(currentStand, variant, math.clamp(HAND_HIT_T / slashAt, 1, 4))
+
+        -- TRAIL de blocos na mão direita (o mesmo do Erase): começa quando o stand chega à frente
+        task.delay(STAND_LUNGE_TIME, function()
+            if finished then return end
+            local hand = findRightHand(currentStand)
+            if hand then stopTrail = startBlockTrail(hand) end
+        end)
+    end
+
+    -- Posição alvo do stand: na frente do player, mesma altura
+    local standTargetCF = charRoot.CFrame * CFrame.new(0, 0, -STAND_LUNGE_DIST)
+
+    if sRoot and sHum then
+        -- Paralisa a IA do stand temporariamente
+        sHum.WalkSpeed = 0
+
+        -- Voa suavemente até a posição à frente
+        local t0 = os.clock()
+        local originCF = sRoot.CFrame
+        local conn
+        conn = RunService.Heartbeat:Connect(function()
+            local progress = math.clamp((os.clock() - t0) / STAND_LUNGE_TIME, 0, 1)
+            -- Easing Out Cubic para movimento fluido e impactante
+            local eased = 1 - (1 - progress)^3
+            if sRoot and sRoot.Parent then
+                sRoot.CFrame = originCF:Lerp(standTargetCF, eased)
+            end
+            if progress >= 1 then conn:Disconnect() end
+        end)
+    end
+
+    -- ════════════════════════════════════════════════════════
+    -- FASE 2 — CORTE DO ESPAÇO (depois que o stand chegou lá)
+    -- ════════════════════════════════════════════════════════
+    task.delay(slashAt, function()
+    local ok, err = pcall(function()
+            if not charRoot or not charRoot.Parent then return end
+
+            if not TRAIL_DURING_DASH and stopTrail then stopTrail() stopTrail = nil end
+
+            -- 🔊 Som do corte de espaço (impacto seco + whoosh)
+            local slashSound = Instance.new("Sound", workspace)
+            slashSound.SoundId = "rbxassetid://9114330698"
+            slashSound.Volume = 2.2
+            slashSound.PlaybackSpeed = 0.85
+            slashSound:Play()
+            Debris:AddItem(slashSound, 2)
+
+            local whooshSound = Instance.new("Sound", workspace)
+            whooshSound.SoundId = "rbxassetid://70940902232180"
+            whooshSound.Volume = 1.8
+            whooshSound.PlaybackSpeed = 1.3
+            whooshSound:Play()
+            Debris:AddItem(whooshSound, 2)
+
+            -- ✂️ VFX DO CORTE — rasgo no espaço à frente do stand
+            local slashPos = standTargetCF.Position
+            local slashPart = Instance.new("Part")
+            slashPart.Name   = "SpaceSlashVFX"
+            slashPart.Size   = Vector3.new(0.1, 6, 0.1)
+            slashPart.CFrame = CFrame.new(slashPos) * CFrame.Angles(0, math.atan2(moveDirection.X, moveDirection.Z), 0)
+            slashPart.Anchored   = true
+            slashPart.CanCollide = false
+            slashPart.Transparency = 1
+            slashPart.Parent = workspace
+            Debris:AddItem(slashPart, 1.2)
+
+            -- Rastros do corte (linhas de partículas verticais, como o espaço rasgando)
+            for _, offsetY in ipairs({-2.5, -1.5, 0, 1.5, 2.5}) do
+                local att = Instance.new("Attachment", slashPart)
+                att.Position = Vector3.new(0, offsetY, 0)
+
+                local pe = Instance.new("ParticleEmitter", att)
+                pe.Texture      = "rbxassetid://14317181033"
+                pe.Color        = ColorSequence.new({
+                    ColorSequenceKeypoint.new(0, SLASH_COLOR_A),
+                    ColorSequenceKeypoint.new(0.5, Color3.fromRGB(255, 255, 255)),
+                    ColorSequenceKeypoint.new(1, SLASH_COLOR_B),
+                })
+                pe.Size         = NumberSequence.new({
+                    NumberSequenceKeypoint.new(0, 1.6),
+                    NumberSequenceKeypoint.new(0.4, 0.8),
+                    NumberSequenceKeypoint.new(1, 0),
+                })
+                pe.Lifetime     = NumberRange.new(0.2, 0.45)
+                pe.Rate         = 0
+                pe.Speed        = NumberRange.new(3, 7)
+                pe.SpreadAngle  = Vector2.new(60, 10)
+                pe.LightEmission = 1
+                pe.RotSpeed     = NumberRange.new(-180, 180)
+                pe.Rotation     = NumberRange.new(0, 360)
+                pe.Transparency = NumberSequence.new({
+                    NumberSequenceKeypoint.new(0, 0),
+                    NumberSequenceKeypoint.new(0.7, 0.2),
+                    NumberSequenceKeypoint.new(1, 1),
+                })
+                -- Burst único (efeito de corte instantâneo)
+                pe:Emit(18)
+            end
+
+            -- Linha central do rasgo (Beam entre dois attachments)
+            local beamPartA = Instance.new("Part")
+            beamPartA.Size = Vector3.new(0.05, 0.05, 0.05)
+            beamPartA.CFrame = CFrame.new(slashPos + Vector3.new(0, 3.5, 0))
+            beamPartA.Anchored = true
+            beamPartA.CanCollide = false
+            beamPartA.Transparency = 1
+            beamPartA.Parent = workspace
+            Debris:AddItem(beamPartA, 1)
+
+            local beamPartB = Instance.new("Part")
+            beamPartB.Size = Vector3.new(0.05, 0.05, 0.05)
+            beamPartB.CFrame = CFrame.new(slashPos + Vector3.new(0, -3.5, 0))
+            beamPartB.Anchored = true
+            beamPartB.CanCollide = false
+            beamPartB.Transparency = 1
+            beamPartB.Parent = workspace
+            Debris:AddItem(beamPartB, 1)
+
+            local attA = Instance.new("Attachment", beamPartA)
+            local attB = Instance.new("Attachment", beamPartB)
+            local beam = Instance.new("Beam", beamPartA)
+            beam.Attachment0 = attA
+            beam.Attachment1 = attB
+            beam.Color = ColorSequence.new({
+                ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 255, 255)),
+                ColorSequenceKeypoint.new(0.3, SLASH_COLOR_A),
+                ColorSequenceKeypoint.new(0.7, SLASH_COLOR_B),
+                ColorSequenceKeypoint.new(1, Color3.fromRGB(255, 255, 255)),
+            })
+            beam.Width0 = 0.9
+            beam.Width1 = 0.9
+            beam.FaceCamera = true
+            beam.LightInfluence = 0
+            beam.LightEmission = 1
+            beam.Transparency = NumberSequence.new({
+                NumberSequenceKeypoint.new(0, 0),
+                NumberSequenceKeypoint.new(0.6, 0.1),
+                NumberSequenceKeypoint.new(1, 1),
+            })
+            -- Fade out do beam
+            TweenService:Create(beam, TweenInfo.new(0.5, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+                Width0 = 0, Width1 = 0
+            }):Play()
+
+            -- 💥 Camera shake no momento do corte
+            cameraShake(0.5, 2.5)
+
+            -- 🌌 Efeito espaço-tempo (FOV + chroma)
+            playSpaceTimeSlash(moveDirection)
+
+            -- ════════════════════════════════════════════════════════
+            -- FASE 3 — DASH DO PLAYER (e o stand junto, preso na frente)
+            -- ════════════════════════════════════════════════════════
+
+            -- VFX da posição inicial (onde o player estava antes do dash)
+            local vfxOrigin = Instance.new("Part")
+            vfxOrigin.Name        = "SelfEraseVFX"
+            vfxOrigin.Size        = Vector3.new(0.5, 0.5, 0.5)
+            vfxOrigin.Position    = startPos
+            vfxOrigin.Anchored    = true
+            vfxOrigin.CanCollide  = false
+            vfxOrigin.Transparency = 1
+            vfxOrigin.Parent      = workspace
+            Debris:AddItem(vfxOrigin, 2)
+
+            local att1 = Instance.new("Attachment", vfxOrigin)
+            local pe1  = Instance.new("ParticleEmitter", att1)
+            pe1.Texture      = "rbxassetid://14317181033"
+            pe1.Color        = ColorSequence.new(SLASH_COLOR_A)
+            pe1.Size         = NumberSequence.new({NumberSequenceKeypoint.new(0, 3), NumberSequenceKeypoint.new(1, 0)})
+            pe1.Lifetime     = NumberRange.new(0.3, 0.6)
+            pe1.Rate         = 0
+            pe1.Speed        = NumberRange.new(1, 3)
+            pe1.SpreadAngle  = Vector2.new(180, 180)
+            pe1.LightEmission = 1
+            pe1.Transparency = NumberSequence.new({NumberSequenceKeypoint.new(0, 0), NumberSequenceKeypoint.new(1, 1)})
+            pe1:Emit(60)
+
+            -- Congela controles do player para o dash
+            if hum then
+                hum.WalkSpeed = 0
+                hum.JumpPower = 0
+            end
+
+            local dashDuration = DASH_POWER / DASH_SPEED
+
+            -- Aplica impulso no player
+            charRoot.Velocity = moveDirection * DASH_SPEED
+
+            bodyVelocity = Instance.new("BodyVelocity")
+            bodyVelocity.Name     = "DashForce"
+            bodyVelocity.Velocity  = moveDirection * DASH_SPEED
+            bodyVelocity.MaxForce  = Vector3.new(100000, 0, 100000)
+            bodyVelocity.P        = 10000
+            bodyVelocity.Parent   = charRoot
+
+            bodyGyro = Instance.new("BodyGyro")
+            bodyGyro.Name       = "DashGyro"
+            bodyGyro.CFrame     = charRoot.CFrame
+            bodyGyro.MaxTorque  = Vector3.new(0, 100000, 0)
+            bodyGyro.P          = 10000
+            bodyGyro.Parent     = charRoot
+
+            -- Durante o dash: mantém o stand travado à frente do player (acompanha o movimento)
+            local lastGhost, ghostN = 0, 0
+            if standOn and sRoot.Parent then
+                dashConn = RunService.Heartbeat:Connect(function()
+                    if not charRoot or not charRoot.Parent or not sRoot or not sRoot.Parent then
+                        if dashConn then dashConn:Disconnect() dashConn = nil end
+                        return
+                    end
+                    -- O stand fica STAND_LUNGE_DIST studs à frente do player o tempo todo
+                    sRoot.CFrame = charRoot.CFrame * CFrame.new(0, 0, -STAND_LUNGE_DIST)
+
+                    -- imagens residuais do stand (o spawnStandGhost do Erase), a cada 0.03 s, alternando as duas cores
+                    if DASH_STAND_GHOSTS and os.clock() - lastGhost >= 0.03 then
+                        lastGhost = os.clock()
+                        ghostN += 1
+                        spawnStandGhost(currentStand, ghostN % 2 == 0 and SLASH_COLOR_A or SLASH_COLOR_B)
+                    end
+                end)
+            end
+
+            -- VFX no destino do dash
+            local targetPos = startPos + (moveDirection * DASH_POWER)
+
+            if DASH_NEGATIVE_FLASH then negativeFlash() end
+
+            task.delay(dashDuration * 0.6, function()
+                local endVFX = Instance.new("Part")
+                endVFX.Name        = "SelfEraseEnd"
+                endVFX.Size        = Vector3.new(0.5, 0.5, 0.5)
+                endVFX.Position    = targetPos
+                endVFX.Anchored    = true
+                endVFX.CanCollide  = false
+                endVFX.Transparency = 1
+                endVFX.Parent      = workspace
+                Debris:AddItem(endVFX, 2)
+
+                local att2 = Instance.new("Attachment", endVFX)
+                local pe2  = Instance.new("ParticleEmitter", att2)
+                pe2.Texture       = "rbxassetid://14317181033"
+                pe2.Color         = ColorSequence.new(SLASH_COLOR_B)
+                pe2.Size          = NumberSequence.new({NumberSequenceKeypoint.new(0, 5), NumberSequenceKeypoint.new(1, 0)})
+                pe2.Lifetime      = NumberRange.new(0.3, 0.5)
+                pe2.Rate          = 0
+                pe2.Speed         = NumberRange.new(2, 5)
+                pe2.SpreadAngle   = Vector2.new(180, 180)
+                pe2.LightEmission = 1
+                pe2.Transparency  = NumberSequence.new({NumberSequenceKeypoint.new(0, 0), NumberSequenceKeypoint.new(1, 1)})
+                pe2.Acceleration  = Vector3.new(0, 10, 0)
+                pe2:Emit(80)
+            end)
+
+            -- Remove as forças de dash e restaura o player
+            task.delay(dashDuration, function()
+                if bodyVelocity and bodyVelocity.Parent then bodyVelocity:Destroy() end
+                if bodyGyro     and bodyGyro.Parent     then bodyGyro:Destroy()     end
+
+                if hum then
+                    hum.WalkSpeed = originalWalkSpeed_anim
+                    hum.JumpPower = SETTINGS.JumpPower
+                end
+
+                charRoot.Velocity = Vector3.new(0, 0, 0)
+            end)
+
+            lastUsed["SelfErase"] = tick()
+            showCooldownOnButton(selfEraseBtn, "SelfErase")
+
+            print("⚔️ The Hand cortou o espaço e o dash foi executado!")
+
+            -- Espera o dash acabar, solta o trail (os blocos já criados somem sozinhos)
+            -- e o stand VOA de volta pro lado do player (igual ao retorno do Erase)
+            task.wait(dashDuration + 0.05)
+            if dashConn then dashConn:Disconnect() dashConn = nil end
+            if stopTrail then stopTrail() stopTrail = nil end
+            if standOn and sRoot.Parent then
+                standFlight(currentStand, sRoot, function()
+                    local r = character and character:FindFirstChild("HumanoidRootPart") or charRoot
+                    return r.CFrame * CFrame.new(STAND_OFFSET)
+                end, STAND_RETURN_TIME, easeOutBack, 2, -3)
+            end
+    end)
+
+    -- LIMPEZA ÚNICA (roda mesmo se algo acima falhar: nada fica travado)
+    finished = true
+    if not ok then
+        warn("[TheHand] SelfErase falhou: " .. tostring(err))
+        if hum and hum.Parent then
+            hum.WalkSpeed = originalWalkSpeed_anim
+            hum.JumpPower = SETTINGS.JumpPower
+        end
+    end
+    if dashConn then dashConn:Disconnect() dashConn = nil end
+    if stopTrail then stopTrail() stopTrail = nil end
+    if bodyVelocity and bodyVelocity.Parent then bodyVelocity:Destroy() end
+    if bodyGyro and bodyGyro.Parent then bodyGyro:Destroy() end
+    if standOn and sHum and sHum.Parent then
+        sHum.WalkSpeed = 16
+        HandPose.stop(HAND_POSE.FadeOut)
+        idleTrack = playAnim(sHum, ASSETS.STAND_IDLE, 1, true, Enum.AnimationPriority.Idle)
+    end
+    isAttacking = false
+    end)
 end
 
 -- ============================================================

@@ -4000,299 +4000,615 @@ local function createCutsceneBands()
     return handle
 end
 
--- ==================== CUTSCENE OKUYASU - THE HAND (CORTES SUAVES NO MEIO) ====================
+-- ==================== CUTSCENE OKUYASU - THE HAND (CINEMÁTICA ESTILO ANIME) ====================
+-- Sequência medida frame a frame (0.1s) no vídeo de referência: rosto/olhos do Okuyasu -> sorriso + Stand aparece ->
+-- palma vindo na câmera -> macro -> pulseira -> costas da mão -> olhos do Stand -> tilt no corpo -> punho -> palma
+-- com rastros -> pull-back -> Okuyasu entra -> plano heroico com linhas radiais -> volta pro gameplay.
+-- Sem nenhum ID de animação: o Stand usa a pose procedural (HandPose) e o player só inclina a cabeça.
 local function playOkuyasuCutscene()
     if not character or not character:FindFirstChild("HumanoidRootPart") or not character:FindFirstChild("Head") then return end
-    
+
     local root = character.HumanoidRootPart
     local head = character.Head
     local camera = workspace.CurrentCamera
-    if not camera then return end
-    
+    if not camera or not hum then return end
+
+    local Lighting = game:GetService("Lighting")
+    local standModel = currentStand
+    local sRoot = standModel and standModel:FindFirstChild("HumanoidRootPart")
+    local rad, sin, cos, clamp = math.rad, math.sin, math.cos, math.clamp
+    local up = Vector3.new(0, 1, 0)
+
     isAttacking = true
-    
+
     -- ==================== CONGELA O PLAYER ====================
-    if hum then
-        hum.WalkSpeed = 0
-        hum.JumpPower = 0
-        hum.AutoRotate = false
-    end
+    hum.WalkSpeed = 0
+    hum.JumpPower = 0
+    hum.AutoRotate = false
     local animate = character:FindFirstChild("Animate")
     if animate then animate.Disabled = true end
-    
+    for _, tr in ipairs(hum:GetPlayingAnimationTracks()) do
+        pcall(function() tr:Stop(0) end)
+    end
+
     -- ==================== SALVA CÂMERA ====================
     local originalCameraType = camera.CameraType
     local originalCameraSubject = camera.CameraSubject
+    local originalFOV = camera.FieldOfView
     camera.CameraType = Enum.CameraType.Scriptable
-    
-    -- ==================== FAIXAS (ENTRAM AQUI, SAEM NO FINAL) ====================
+
+    -- ==================== FAIXAS CINEMA ====================
     local cutsceneBands = createCutsceneBands()
-    
+
+    -- ==================== ESCALAS (câmera se adapta ao tamanho dos rigs) ====================
+    local pScale, sScale = 1, 1
+    pcall(function() pScale = clamp(character:GetExtentsSize().Y / 5.4, 0.6, 3) end)
+    pcall(function() if standModel then sScale = clamp(standModel:GetExtentsSize().Y / 5.4, 0.6, 4) end end)
+
+    local fwd = root.CFrame.LookVector
+    local rgt = root.CFrame.RightVector
+    local sBase = sRoot and sRoot.CFrame or (root.CFrame * CFrame.new(STAND_OFFSET))
+    local sFwd, sRgt = fwd, rgt -- câmera usa o referencial do player (o Stand se move e gira)
+
+    local function standPoint(name, fallback)
+        local p = standModel and standModel:FindFirstChild(name, true)
+        if p and p:IsA("BasePart") then return p.Position end
+        return sBase:PointToWorldSpace(fallback)
+    end
+
+    local function lerp(a, b, t) return a + (b - a) * t end
+    local function smooth(a) return a * a * (3 - 2 * a) end
+
     -- ==================== SOM ====================
-    local okuyasuVoice = Instance.new("Sound")
-    okuyasuVoice.SoundId = "rbxassetid://5375544504"
-    okuyasuVoice.Volume = 0.3
-    okuyasuVoice.PlaybackSpeed = 1
-    okuyasuVoice.Parent = head
-    okuyasuVoice:Play()
-    Debris:AddItem(okuyasuVoice, 5)
-    
-    -- ==================== FUNÇÃO DE CORTE BLACK NO MEIO ====================
-    local function createBlackFrame()
-        local frame = Instance.new("Frame")
-        frame.Size = UDim2.new(1, 120, 1, 120)
-        frame.Position = UDim2.new(0, -60, 0, -60)
-        frame.BackgroundColor3 = Color3.fromRGB(0, 0, 0)
-        frame.BackgroundTransparency = 1
-        frame.ZIndex = 1500
-        frame.Parent = screenGui
-        return frame
+    local function playSfx(id, vol, speed)
+        local s = Instance.new("Sound")
+        s.SoundId = id
+        s.Volume = vol or 1
+        s.PlaybackSpeed = speed or 1
+        s.Parent = head
+        s:Play()
+        Debris:AddItem(s, 5)
     end
-    
-    -- Corte black no meio: fade out 0.1s → (posiciona câmera) → preto 0.04s → fade in 0.1s
-    local function smoothBlackCut(newCameraCFrame)
-        local frame = createBlackFrame()
-        
-        -- FADE OUT: Tela escurece em 0.1s
-        local fadeOut = TweenService:Create(frame, 
-            TweenInfo.new(0.1, Enum.EasingStyle.Quad, Enum.EasingDirection.In), 
-            {BackgroundTransparency = 0})
-        fadeOut:Play()
-        fadeOut.Completed:Wait()
-        
-        -- 🔄 POSICIONA A CÂMERA ENQUANTO ESTÁ PRETO (não se vê o corte)
-        camera.CFrame = newCameraCFrame
-        
-        -- Pequena pausa no preto
-        task.wait(0.04)
-        
-        -- FADE IN: Tela clareia em 0.1s
-        local fadeIn = TweenService:Create(frame, 
-            TweenInfo.new(0.1, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), 
-            {BackgroundTransparency = 1})
-        fadeIn:Play()
-        fadeIn.Completed:Wait()
-        
-        frame:Destroy()
+    playSfx("rbxassetid://5375544504", 0.3, 1)
+
+    -- ==================== GUI DE EFEITOS (linhas de velocidade + flash) ====================
+    local fxGui = Instance.new("ScreenGui")
+    fxGui.Name = "TheHandCutsceneFX"
+    fxGui.ResetOnSpawn = false
+    fxGui.IgnoreGuiInset = true
+    fxGui.DisplayOrder = 900
+    fxGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+    fxGui.Parent = player:WaitForChild("PlayerGui")
+    Debris:AddItem(fxGui, 20)
+
+    local linesHolder = Instance.new("Frame")
+    linesHolder.BackgroundTransparency = 1
+    linesHolder.Size = UDim2.fromScale(1, 1)
+    linesHolder.ClipsDescendants = true
+    linesHolder.ZIndex = 1
+    linesHolder.Parent = fxGui
+
+    local flash = Instance.new("Frame")
+    flash.Size = UDim2.new(1, 120, 1, 120)
+    flash.Position = UDim2.new(0, -60, 0, -60)
+    flash.BorderSizePixel = 0
+    flash.BackgroundColor3 = Color3.new(0, 0, 0)
+    flash.BackgroundTransparency = 0
+    flash.ZIndex = 20
+    flash.Parent = fxGui
+
+    local function flashCut(color, strength, dur)
+        flash.BackgroundColor3 = color
+        flash.BackgroundTransparency = 1 - strength
+        TweenService:Create(flash, TweenInfo.new(dur, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
+            { BackgroundTransparency = 1 }):Play()
     end
-    
-    -- ═══════════════════════════════════════
-    -- FASE 0: FRAME PRETO INICIAL (0.0 - 0.25s)
-    -- ═══════════════════════════════════════
-    camera.CFrame = CFrame.new(root.Position + Vector3.new(0, 0.5, -6), root.Position + Vector3.new(0, 2, 0))
-    
-    local black0 = createBlackFrame()
-    black0.BackgroundTransparency = 0
-    task.wait(0.15)
-    local fade0 = TweenService:Create(black0, 
-        TweenInfo.new(0.1, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), 
-        {BackgroundTransparency = 1})
-    fade0:Play()
-    fade0.Completed:Wait()
-    black0:Destroy()
-    
-    -- ═══════════════════════════════════════
-    -- FASE 1: BALÃO DE FALA (0.25 - 0.55s)
-    -- ═══════════════════════════════════════
-    Falar("cutscene", true, 2.8)
-    
-    local balloonPos = head.Position + Vector3.new(-1.8, 2.5, 0)
-    
-    -- Desliza suavemente até o balão
-    local tweenToBalloon = TweenService:Create(camera, 
-        TweenInfo.new(0.3, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut), 
-        {CFrame = CFrame.new(balloonPos + Vector3.new(0, 0.3, -3), balloonPos)})
-    tweenToBalloon:Play()
-    tweenToBalloon.Completed:Wait()
-    task.wait(0.1)
-    
-    -- ═══════════════════════════════════════
-    -- FASE 2: CORTE → ROSTO DO PLAYER (0.65 - 1.05s)
-    -- ═══════════════════════════════════════
-    local facePos = head.Position
-    
-    -- Câmera vai ficar perto do rosto
-    local faceCameraCFrame = CFrame.new(facePos + Vector3.new(0, 0.2, -0.5), facePos + Vector3.new(0, 0.2, 0))
-    
-    -- Corta com black, posiciona câmera no rosto enquanto está preto
-    smoothBlackCut(faceCameraCFrame)
-    
-    -- 🎬 INICIA ANIMAÇÃO DO PLAYER
-    local playerAnim = Instance.new("Animation")
-    playerAnim.AnimationId = "rbxassetid://114636753459405"
-    local playerTrack = hum:LoadAnimation(playerAnim)
-    playerTrack.Looped = false
-    playerTrack.Priority = Enum.AnimationPriority.Action
-    playerTrack:Play(0.15)
-    
-    task.wait(0.08)
-    
-    -- Desliza suavemente do rosto para trás
-    local tween_face_out = TweenService:Create(camera, 
-        TweenInfo.new(0.35, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut), 
-        {CFrame = CFrame.new(facePos + Vector3.new(0, 0.3, -2.2), facePos + Vector3.new(0, 0.2, 0))})
-    tween_face_out:Play()
-    tween_face_out.Completed:Wait()
-    
-    -- ═══════════════════════════════════════
-    -- FASE 3: DESLIZA PARA O TORSO (1.15 - 1.55s)
-    -- ═══════════════════════════════════════
-    local upperTorso = character:FindFirstChild("UpperTorso") or character:FindFirstChild("Torso")
-    local torsoPos = (upperTorso and upperTorso.Position) or root.Position + Vector3.new(0, 1.5, 0)
-    
-    local tween_to_torso = TweenService:Create(camera, 
-        TweenInfo.new(0.35, Enum.EasingStyle.Quad, Enum.EasingDirection.InOut), 
-        {CFrame = CFrame.new(torsoPos + Vector3.new(0.5, 0.2, -3), torsoPos)})
-    tween_to_torso:Play()
-    tween_to_torso.Completed:Wait()
-    task.wait(0.05)
-    
-    -- ═══════════════════════════════════════
-    -- FASE 4: CORTE → STAND SPAWN (1.6 - 3.0s)
-    -- ═══════════════════════════════════════
-    
-    -- Prepara o Stand
-    if currentStand then
-        local sRoot = currentStand:FindFirstChild("HumanoidRootPart")
-        if sRoot then
-            sRoot.CFrame = root.CFrame * CFrame.new(STAND_OFFSET)
-            sRoot.Anchored = true
-        end
-        for _, p in ipairs(currentStand:GetDescendants()) do
-            if p:IsA("BasePart") and p.Name ~= "HumanoidRootPart" then p.Transparency = 1
-            elseif p:IsA("Decal") then p.Transparency = 1 end
+
+    local WHITE, BLACK = Color3.new(1, 1, 1), Color3.new(0, 0, 0)
+    local PAL_GREY     = { Color3.fromRGB(25, 25, 30), Color3.fromRGB(110, 110, 120), Color3.fromRGB(235, 235, 240) }
+    local PAL_GREYBLUE = { Color3.fromRGB(25, 25, 30), Color3.fromRGB(120, 120, 130), Color3.fromRGB(240, 240, 245), Color3.fromRGB(110, 210, 255) }
+    local PAL_CYAN     = { Color3.fromRGB(90, 220, 255), Color3.fromRGB(170, 240, 255), Color3.fromRGB(255, 255, 255) }
+    local PAL_HERO  = { Color3.fromRGB(10, 20, 120), Color3.fromRGB(70, 150, 255), Color3.fromRGB(190, 240, 255), Color3.fromRGB(255, 220, 90) }
+
+    local lineFrames, lineMode, linePalette = {}, nil, nil
+    local function setLines(mode, palette)
+        for _, f in ipairs(lineFrames) do f:Destroy() end
+        table.clear(lineFrames)
+        lineMode, linePalette = mode, palette
+        if not mode then return end
+        for _ = 1, (mode == "radial") and 56 or 40 do
+            local f = Instance.new("Frame")
+            f.BorderSizePixel = 0
+            f.AnchorPoint = Vector2.new(0.5, 0.5)
+            f.ZIndex = 1
+            f.Parent = linesHolder
+            if mode == "radial" then
+                local g = Instance.new("UIGradient")
+                g.Rotation = 90 -- topo (ponta de fora) visível, base (centro) some
+                g.Transparency = NumberSequence.new({
+                    NumberSequenceKeypoint.new(0, 0), NumberSequenceKeypoint.new(1, 1) })
+                g.Parent = f
+            end
+            table.insert(lineFrames, f)
         end
     end
-    
-    local standBasePos = root.CFrame * CFrame.new(STAND_OFFSET)
-    
-    -- Câmera olhando pra baixo (onde o Stand vai surgir)
-    local spawnCameraCFrame = CFrame.new(
-        standBasePos.Position + Vector3.new(0, 4.5, 2.5),
-        standBasePos.Position + Vector3.new(0, 1.5, 0)
-    )
-    
-    -- Corta com black, posiciona câmera no spawn enquanto está preto
-    smoothBlackCut(spawnCameraCFrame)
-    
-    -- 🎬 SPAWN VFX + ANIMAÇÃO DO STAND
-    spawnTemporalVFX()
-    
-    if currentStand then
-        local sHum = currentStand:FindFirstChildOfClass("Humanoid")
-        if sHum then
-            local standAnim = Instance.new("Animation")
-            standAnim.AnimationId = "rbxassetid://106157895353915"
-            local standTrack = sHum:LoadAnimation(standAnim)
-            standTrack.Looped = false
-            standTrack.Priority = Enum.AnimationPriority.Action
-            standTrack:Play(0.15)
-        end
-        
-        -- Stand aparece com transparência
-        for _, p in ipairs(currentStand:GetDescendants()) do
-            if p:IsA("BasePart") and p.Name ~= "HumanoidRootPart" then
-                TweenService:Create(p, TweenInfo.new(0.35, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), 
-                    {Transparency = 0}):Play()
-            elseif p:IsA("Decal") then
-                TweenService:Create(p, TweenInfo.new(0.35, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), 
-                    {Transparency = 0}):Play()
+
+    -- "boil" das linhas: reposiciona a cada ~0.05s, como no anime
+    local function boilLines()
+        if not lineMode then return end
+        local vp = camera.ViewportSize
+        local diag = vp.Magnitude
+        for _, f in ipairs(lineFrames) do
+            f.BackgroundColor3 = linePalette[math.random(#linePalette)]
+            f.BackgroundTransparency = 0.12 + math.random() * 0.4
+            if lineMode == "vertical" then
+                f.Rotation = 0
+                f.Size = UDim2.fromOffset(math.random(2, 12), vp.Y * (0.55 + math.random() * 0.6))
+                f.Position = UDim2.fromOffset(math.random() * vp.X, vp.Y * (0.5 + (math.random() - 0.5) * 0.35))
+            elseif lineMode == "horizontal" then
+                f.Rotation = 0
+                f.Size = UDim2.fromOffset(vp.X * (0.15 + math.random() * 0.45), math.random(3, 14))
+                f.Position = UDim2.fromOffset(math.random() * vp.X, math.random() * vp.Y)
+            else
+                local ang = math.random() * math.pi * 2
+                local r = diag * (0.2 + math.random() * 0.2)
+                local len = diag * (0.2 + math.random() * 0.4)
+                local mid = r + len / 2
+                f.Size = UDim2.fromOffset(math.random(2, 10), len)
+                f.Position = UDim2.fromOffset(vp.X / 2 + sin(ang) * mid, vp.Y / 2 - cos(ang) * mid)
+                f.Rotation = math.deg(ang)
             end
         end
     end
-    
-    -- Shake durante o spawn
-    cameraShakePremium(0.45, 1.5)
-    task.wait(0.25)
-    
-    -- ═══════════════════════════════════════
-    -- FASE 5: CÂMERA DESLIZA DA CABEÇA ATÉ OS PÉS DO STAND (3.0 - 3.8s)
-    -- ═══════════════════════════════════════
-    local standHeadPos = standBasePos.Position + Vector3.new(0, 5, 0)
-    local standFeetPos = standBasePos.Position + Vector3.new(0, 0.2, 0)
-    
-    -- Começa na cabeça
-    camera.CFrame = CFrame.new(
-        standHeadPos + Vector3.new(0, 0.3, -3.5),
-        standHeadPos
-    )
-    task.wait(0.08)
-    
-    -- Desliza até os pés
-    local revealDuration = 0.7
-    local revealStart = tick()
-    local revealConnection
-    revealConnection = RunService.RenderStepped:Connect(function()
-        local elapsed = tick() - revealStart
-        local progress = math.clamp(elapsed / revealDuration, 0, 1)
-        local easedProgress = progress < 0.5 and 2*progress*progress or -1+(4-2*progress)*progress
-        
-        local currentY = standHeadPos.Y + (standFeetPos.Y - standHeadPos.Y) * easedProgress
-        local currentLookY = currentY
-        
-        camera.CFrame = CFrame.new(
-            Vector3.new(standBasePos.Position.X, currentY + 1.8, standBasePos.Position.Z - 3.5),
-            Vector3.new(standBasePos.Position.X, currentLookY, standBasePos.Position.Z)
-        )
-        
-        if progress >= 1 then revealConnection:Disconnect() end
+
+    -- ==================== COR (tint/contraste por plano) ====================
+    local cc = Instance.new("ColorCorrectionEffect")
+    cc.Name = "TheHandCutsceneCC"
+    cc.Parent = Lighting
+    local function grade(tint, contrast, sat, dur)
+        TweenService:Create(cc, TweenInfo.new(dur or 0.15, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
+            { TintColor = tint, Contrast = contrast, Saturation = sat }):Play()
+    end
+
+    -- ==================== STAND: esconde até o reveal ====================
+    local origTransparency = {}
+    if standModel then
+        for _, p in ipairs(standModel:GetDescendants()) do
+            if (p:IsA("BasePart") and p.Name ~= "HumanoidRootPart") or p:IsA("Decal") then
+                origTransparency[p] = 0
+                p.Transparency = 1
+            end
+        end
+    end
+    local function revealStand(fadeTime)
+        for p, tr in pairs(origTransparency) do
+            if p.Parent then
+                TweenService:Create(p, TweenInfo.new(fadeTime, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
+                    { Transparency = 0 }):Play()
+            end
+        end
+    end
+
+    -- mão direita sai de dentro do Okuyasu; o resto do corpo aparece logo depois
+    local function revealStandPart(rightArmOnly, fadeTime)
+        for p, _ in pairs(origTransparency) do
+            local isArm = p:IsA("BasePart") and p.Name:find("^Right") and (p.Name:find("Arm") or p.Name:find("Hand"))
+            if p.Parent and ((rightArmOnly and isArm) or (not rightArmOnly and not isArm)) then
+                TweenService:Create(p, TweenInfo.new(fadeTime, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
+                    { Transparency = 0 }):Play()
+            end
+        end
+    end
+
+    -- Trajetória do Stand (tempo da cutscene em segundos):
+    -- 0.28-1.0  sai de dentro do Okuyasu DEITADO (de lado), olhando pra câmera, e avança pra frente
+    -- 1.0-2.05  flutua deitado na frente do Okuyasu
+    -- 2.05-2.75 levanta (fica de pé)
+    -- 2.75-3.3  contorna o player voando suave (pela direita) até as COSTAS dele, de pé, mãos abertas
+    local cut0, standMove = os.clock(), false
+    local rootRot = root.CFrame - root.CFrame.Position
+    local STAND_BACK = Vector3.new(1.1, 1.0, 1.9) -- costas, levemente à esquerda na tela (igual à foto) do Okuyasu, na altura do ombro (espaço local do player)
+    local STAND_END = root.CFrame * CFrame.new(STAND_BACK)
+    local LYING = 75 -- graus de "deitado"
+    local function W(v) return root.CFrame:PointToWorldSpace(v) end
+    local P0, P1, P2 = Vector3.new(0, 0.3, 0.3), Vector3.new(0, 1.2, -2.8), Vector3.new(0, 1.4, -3.4)
+    local function standCFAt(t)
+        if t < 2.05 then
+            local pos
+            if t < 1.0 then
+                local a = clamp((t - 0.28) / 0.72, 0, 1)
+                pos = P0:Lerp(P1, 1 - (1 - a) ^ 3)
+            else
+                pos = P1:Lerp(P2, smooth((t - 1.0) / 1.05))
+            end
+            pos = pos + Vector3.new(0, sin(t * 3) * 0.08, 0)
+            return CFrame.new(W(pos)) * rootRot * CFrame.Angles(0, 0, -rad(LYING))
+        elseif t < 2.75 then
+            local a = smooth(clamp((t - 2.05) / 0.7, 0, 1))
+            local pos = P2 + Vector3.new(0, 0.7 * a, 0)
+            return CFrame.new(W(pos)) * rootRot * CFrame.Angles(0, 0, -rad(LYING * (1 - a)))
+        elseif t < 3.3 then
+            local a = smooth(clamp((t - 2.75) / 0.55, 0, 1))
+            local phi = a * math.pi
+            local R = lerp(3.4, STAND_BACK.Z, a)
+            local y = lerp(P2.Y + 0.7, STAND_BACK.Y, a)
+            return CFrame.new(W(Vector3.new(R * sin(phi) + STAND_BACK.X * a, y, -R * cos(phi)))) * rootRot
+        end
+        return STAND_END
+    end
+
+    local aura, auraFx
+    local function auraPulse()
+        if not standModel then return end
+        if not aura then
+            aura = Instance.new("Highlight")
+            aura.FillColor = Color3.fromRGB(0, 170, 255)
+            aura.OutlineColor = Color3.fromRGB(150, 235, 255)
+            aura.FillTransparency = 1
+            aura.OutlineTransparency = 1
+            aura.DepthMode = Enum.HighlightDepthMode.Occluded
+            aura.Parent = standModel
+        end
+        if not auraFx then
+            local host = standModel:FindFirstChild("UpperTorso", true) or sRoot
+            if host and host:IsA("BasePart") then
+                auraFx = Instance.new("ParticleEmitter")
+                auraFx.Texture = "rbxassetid://14317181033"
+                auraFx.Color = ColorSequence.new(Color3.fromRGB(120, 220, 255), Color3.fromRGB(0, 110, 255))
+                auraFx.LightEmission = 1
+                auraFx.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1.6 * sScale), NumberSequenceKeypoint.new(1, 0) })
+                auraFx.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.2), NumberSequenceKeypoint.new(1, 1) })
+                auraFx.Lifetime = NumberRange.new(0.35, 0.7)
+                auraFx.Speed = NumberRange.new(3, 8)
+                auraFx.Acceleration = Vector3.new(0, 10, 0)
+                auraFx.SpreadAngle = Vector2.new(180, 180)
+                auraFx.Rate = 90
+                auraFx.Parent = host
+            end
+        end
+        aura.FillTransparency, aura.OutlineTransparency = 0.55, 0
+        TweenService:Create(aura, TweenInfo.new(0.7, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
+            { FillTransparency = 0.9, OutlineTransparency = 0.25 }):Play()
+    end
+
+    -- ==================== POSE PROCEDURAL DO STAND (braços abertos, palmas pra cima) ====================
+    local standLegs = { rh = V3d(-8, 0, 6), rk = V3d(-12, 0, 0), lh = V3d(8, 0, -6), lk = V3d(-16, 0, 0) }
+    local function fr(t, d)
+        for k, v in pairs(standLegs) do if d[k] == nil then d[k] = v end end
+        d.t = t
+        return d
+    end
+    -- Linha do tempo da pose (1 unidade = 1/1.5s reais; o Stand surge em 0.28s da cutscene):
+    -- 0.25 palma direita avança pra câmera -> 1.2 recolhe -> 2.5 braços cruzados no peito
+    -- -> 3.6 punho -> 4.2 pose final: braços à frente e levemente abertos, palmas pra câmera (igual à foto)
+    local standFrames = {
+        fr(0.00, { crouch = 0.05, waist = V3d(4, 0, 0), neck = V3d(-4, 0, 0),
+            rsh = V3d(-20, 0, 12), rel = V3d(15, 0, 0), rwr = V3d(-10, 0, 0),
+            lsh = V3d(-20, 0, -12), lel = V3d(15, 0, 0), lwr = V3d(-10, 0, 0) }),
+        fr(0.25, { crouch = 0.10, waist = V3d(-12, -8, 0), neck = V3d(8, 6, 0),
+            rsh = V3d(98, 0, 8), rel = V3d(4, 0, 0), rwr = V3d(-14, 0, 0),
+            lsh = V3d(35, 0, -38), lel = V3d(60, 0, 0), lwr = V3d(-10, 0, 0) }),
+        fr(0.60, { crouch = 0.10, waist = V3d(-14, -6, 0), neck = V3d(8, 4, 0),
+            rsh = V3d(102, 0, 10), rel = V3d(3, 0, 0), rwr = V3d(-24, 0, 0),
+            lsh = V3d(52, 0, -48), lel = V3d(72, 0, 0), lwr = V3d(-40, 0, 0) }),
+        fr(1.20, { crouch = 0.08, waist = V3d(-10, 0, 0), neck = V3d(6, 0, 0),
+            rsh = V3d(58, 0, 4), rel = V3d(68, 0, 0), rwr = V3d(-10, 0, 0),
+            lsh = V3d(58, 0, -4), lel = V3d(68, 0, 0), lwr = V3d(-10, 0, 0) }),
+        fr(2.50, { crouch = 0.09, waist = V3d(-12, 0, 0), neck = V3d(8, 0, 0),
+            rsh = V3d(62, 0, -8), rel = V3d(88, 0, 0), rwr = V3d(-6, 0, 0),
+            lsh = V3d(62, 0, 8), lel = V3d(88, 0, 0), lwr = V3d(-6, 0, 0) }),
+        fr(3.60, { crouch = 0.12, waist = V3d(-16, 0, 0), neck = V3d(10, 0, 0),
+            rsh = V3d(70, 0, -4), rel = V3d(95, 0, 0), rwr = V3d(0, 0, 0),
+            lsh = V3d(70, 0, 4), lel = V3d(95, 0, 0), lwr = V3d(0, 0, 0) }),
+        fr(4.20, { crouch = 0.10, waist = V3d(-12, 0, 0), neck = V3d(8, 0, 0),
+            rsh = V3d(48, 0, 26), rel = V3d(58, 0, 0), rwr = V3d(-12, 0, 0),
+            lsh = V3d(48, 0, -26), lel = V3d(58, 0, 0), lwr = V3d(-30, 0, 0) }),
+        fr(5.00, { crouch = 0.09, waist = V3d(-12, 0, 0), neck = V3d(9, 0, 0),
+            rsh = V3d(42, 0, 24), rel = V3d(64, 0, 0), rwr = V3d(-14, 0, 0),
+            lsh = V3d(42, 0, -24), lel = V3d(64, 0, 0), lwr = V3d(-32, 0, 0) }),
+        fr(12.0, { hold = true, crouch = 0.09, waist = V3d(-12, 0, 0), neck = V3d(9, 0, 0),
+            rsh = V3d(42, 0, 24), rel = V3d(64, 0, 0), rwr = V3d(-14, 0, 0),
+            lsh = V3d(42, 0, -24), lel = V3d(64, 0, 0), lwr = V3d(-32, 0, 0) }),
+    }
+
+    -- ==================== POSE DO PLAYER (cabeça inclinada, olhar de desafio) ====================
+    local neckMotor = character:FindFirstChild("Neck", true)
+    local neckTilt = Vector3.new(0, 0, 0)
+
+    -- ==================== CÂMERA: sistema de planos ====================
+    local current, shotStart = nil, os.clock()
+    local kick = 0
+    local BIND = "TheHandCutsceneCam"
+    local lastBoil, lastClock = 0, os.clock()
+
+    local function shakeOffset(now, amp)
+        if amp <= 0.001 then return CFrame.new() end
+        return CFrame.new(sin(now * 47) * amp, cos(now * 39) * amp, sin(now * 53) * amp * 0.5)
+            * CFrame.Angles(0, 0, sin(now * 61) * amp * 0.04)
+    end
+
+    RunService:BindToRenderStep(BIND, Enum.RenderPriority.Last.Value, function()
+        local now = os.clock()
+        local dt = clamp(now - lastClock, 0, 0.1)
+        lastClock = now
+        kick = kick * math.exp(-dt * 7)
+
+        if standMove and sRoot and sRoot.Parent then
+            sRoot.CFrame = standCFAt(now - cut0)
+        end
+
+        if neckMotor and neckMotor.Parent then
+            neckMotor.Transform = CFrame.Angles(rad(neckTilt.X), rad(neckTilt.Y), rad(neckTilt.Z))
+        end
+
+        if now - lastBoil > 0.05 then
+            lastBoil = now
+            boilLines()
+        end
+
+        if not current then return end
+        local a = clamp((now - shotStart) / current.dur, 0, 1)
+        local ok, cf = pcall(current.cam, a)
+        if ok and cf then
+            camera.CFrame = cf * shakeOffset(now, (current.shake or 0) + kick)
+            camera.FieldOfView = lerp(current.fov[1], current.fov[2], smooth(a))
+        end
     end)
-    task.wait(revealDuration + 0.12)
-    
-    -- ═══════════════════════════════════════
-    -- FASE 6: CORTE → CÂMERA NAS COSTAS (3.85 - 4.5s)
-    -- ═══════════════════════════════════════
-    
-    -- Câmera atrás do player
-    local behindCameraCFrame = CFrame.new(
-        root.Position + root.CFrame.LookVector * -8 + Vector3.new(0, 4, 0),
-        root.Position + Vector3.new(0, 2, 0)
-    )
-    
-    -- Corta com black, posiciona câmera nas costas enquanto está preto
-    smoothBlackCut(behindCameraCFrame)
-    
-    -- Retrai suavemente para a posição normal
-    local originalCamPos = root.Position + root.CFrame.LookVector * -10 + Vector3.new(0, 5, 0)
-    local finalTween = TweenService:Create(camera, 
-        TweenInfo.new(0.45, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut), 
-        {CFrame = CFrame.new(originalCamPos, root.Position + Vector3.new(0, 3, 0))})
-    finalTween:Play()
-    cutsceneBands.Exit()  -- faixas saem em tween junto com a câmera recuando
-    finalTween.Completed:Wait()
-    
-    -- ═══════════════════════════════════════
-    -- RESTAURAÇÃO
-    -- ═══════════════════════════════════════
-    camera.CameraType = originalCameraType
-    camera.CameraSubject = originalCameraSubject
-    
-    -- Para animação do player
-    if playerTrack and playerTrack.IsPlaying then
-        playerTrack:Stop(0.3)
+
+    local function startShot(s)
+        current = s
+        shotStart = os.clock()
+        if s.onStart then task.spawn(s.onStart) end
+        task.wait(s.dur)
     end
-    
-    -- Para animação do Stand e inicia idle
-    if currentStand then
-        local sHum = currentStand:FindFirstChildOfClass("Humanoid")
-        if sHum then
-            for _, track in ipairs(sHum:GetPlayingAnimationTracks()) do
-                if track.Animation and track.Animation.AnimationId == "rbxassetid://106157895353915" then
-                    track:Stop(0.3)
-                end
-            end
-            idleTrack = playAnim(sHum, ASSETS.STAND_IDLE, 1, true, Enum.AnimationPriority.Idle)
+
+    -- ==================== DEFINIÇÃO DOS PLANOS ====================
+    local heroCF -- usado pelo plano final de saída
+
+    local function heroCam(a)
+        local sPos = sRoot and sRoot.Position or root.Position
+        local center = root.Position:Lerp(sPos, 0.5) + up * (0.4 * pScale)
+        local s = smooth(a)
+        local pos = center + fwd * lerp(9.5, 8.2, s) * pScale + up * (-1.3 * pScale) + rgt * lerp(0.6, 0.3, s) * pScale
+        local tgt = center + up * lerp(0.1, 0.8, s) * pScale
+        return CFrame.new(pos, tgt) * CFrame.Angles(0, 0, rad(lerp(-5, 0, s)))
+    end
+
+    local shots = {
+        -- 1) [0.00-0.28s] ROSTO DO OKUYASU -> olhos (whip-zoom rápido)
+        { dur = 0.28, fov = { 32, 13 }, shake = 0.01,
+          onStart = function()
+              flashCut(BLACK, 1, 0.2)
+              grade(Color3.fromRGB(255, 240, 225), 1.15, 0.05, 0.1)
+              setLines("vertical", PAL_GREY)
+              neckTilt = Vector3.new(4, -5, 7)
+          end,
+          cam = function(a)
+              local hp = head.Position
+              local hl = head.CFrame.LookVector
+              local pos = hp + hl * lerp(3.3, 2.9, a) * pScale + up * (-0.2 * pScale)
+              return CFrame.new(pos, hp + up * (0.1 * pScale)) * CFrame.Angles(0, 0, rad(lerp(-3, 4, a)))
+          end },
+
+        -- 2) [0.28-0.45s] OKUYASU do peito pra cima, sorriso; Stand aparece (flash + aura)
+        { dur = 0.17, fov = { 48, 44 }, shake = 0.015,
+          onStart = function()
+              flashCut(Color3.fromRGB(190, 235, 255), 0.85, 0.18)
+              grade(Color3.fromRGB(215, 235, 255), 1.15, 0.12, 0.1)
+              setLines("vertical", PAL_GREY)
+              revealStandPart(true, 0.1)
+              task.delay(0.3, function() revealStandPart(false, 0.2) end)
+              standMove = true
+              auraPulse()
+              spawnTemporalVFX()
+              kick = 0.35
+              neckTilt = Vector3.new(-3, 3, -7)
+              if standModel then HandPose.start(standModel, standFrames, 1.5) end
+          end,
+          cam = function(a)
+              local tgt = head.Position + up * (-0.7 * pScale)
+              local pos = tgt + fwd * lerp(4.3, 3.9, a) * pScale + up * (-0.35 * pScale)
+              return CFrame.new(pos, tgt) * CFrame.Angles(0, 0, rad(lerp(2, -1, a)))
+          end },
+
+        -- 3) [0.45-0.78s] PALMA do Stand vem em direção à câmera
+        { dur = 0.33, fov = { 52, 38 }, shake = 0.012,
+          onStart = function()
+              setLines("vertical", PAL_GREYBLUE)
+          end,
+          cam = function(a)
+              local hand = standPoint("RightHand", Vector3.new(-2.4, 0.4, -1.8))
+              local pos = hand + sFwd * lerp(5.0, 2.4, smooth(a)) * sScale + up * (0.5 * sScale) + sRgt * (0.2 * sScale)
+              return CFrame.new(pos, hand + up * (0.2 * sScale)) * CFrame.Angles(0, 0, rad(lerp(0, -4, a)))
+          end },
+
+        -- 4) [0.78-0.95s] MACRO da palma (câmera entra na mão)
+        { dur = 0.17, fov = { 30, 22 }, shake = 0.012,
+          onStart = function() setLines("vertical", PAL_GREYBLUE) end,
+          cam = function(a)
+              local hand = standPoint("RightHand", Vector3.new(-2.4, 0.4, -1.8))
+              local pos = hand + sFwd * lerp(1.8, 0.9, a) * sScale + up * (0.15 * sScale)
+              return CFrame.new(pos, hand) * CFrame.Angles(0, 0, rad(lerp(6, -2, a)))
+          end },
+
+        -- 5) [0.95-1.20s] ANTEBRAÇO -> pulseira (tilt diagonal)
+        { dur = 0.25, fov = { 44, 38 }, shake = 0.012,
+          onStart = function()
+              flashCut(WHITE, 0.4, 0.1)
+              setLines("vertical", PAL_GREYBLUE)
+          end,
+          cam = function(a)
+              local p0 = standPoint("LeftLowerArm", Vector3.new(2.0, 0.9, -0.5))
+              local p1 = standPoint("LeftHand", Vector3.new(2.4, 0.4, -1.8))
+              local tgt = p0:Lerp(p1, smooth(a))
+              local pos = tgt + sFwd * 2.4 * sScale + sRgt * (0.6 * sScale) + up * (0.2 * sScale)
+              return CFrame.new(pos, tgt) * CFrame.Angles(0, 0, rad(lerp(18, 6, a)))
+          end },
+
+        -- 6) [1.20-1.55s] COSTAS DA MÃO com o emblema ¥ (órbita lenta)
+        { dur = 0.35, fov = { 38, 32 }, shake = 0.01,
+          onStart = function() setLines("vertical", PAL_GREYBLUE) end,
+          cam = function(a)
+              local hand = standPoint("LeftHand", Vector3.new(2.4, 0.4, -1.8))
+              local pos = hand + up * lerp(1.8, 1.4, a) * sScale + sFwd * lerp(0.6, 1.0, a) * sScale + sRgt * (0.8 * sScale)
+              return CFrame.new(pos, hand) * CFrame.Angles(0, 0, rad(lerp(-6, 8, a)))
+          end },
+
+        -- 7) [1.55-2.05s] OLHOS DO STAND (ângulo holandês, push lento)
+        { dur = 0.5, fov = { 26, 20 }, shake = 0.012,
+          onStart = function()
+              flashCut(WHITE, 0.5, 0.1)
+              setLines("vertical", PAL_GREYBLUE)
+          end,
+          cam = function(a)
+              local hp = standPoint("Head", Vector3.new(0, 2.3, 0))
+              local pos = hp + sFwd * lerp(3.5, 2.8, a) * sScale + sRgt * lerp(-0.25, 0.15, a) * sScale + up * (-0.15 * sScale)
+              return CFrame.new(pos, hp + up * (0.1 * sScale)) * CFrame.Angles(0, 0, rad(lerp(-22, -8, a)))
+          end },
+
+        -- 8) [2.05-2.35s] TILT pra baixo: cabeça -> pescoço -> ombros -> peito
+        { dur = 0.3, fov = { 32, 42 }, shake = 0.012,
+          onStart = function() setLines("vertical", PAL_GREYBLUE) end,
+          cam = function(a)
+              local p0 = standPoint("Head", Vector3.new(0, 2.3, 0))
+              local p1 = standPoint("UpperTorso", Vector3.new(0, 0.9, 0))
+              local tgt = p0:Lerp(p1, smooth(a))
+              local pos = tgt + sFwd * lerp(2.6, 3.2, a) * sScale + up * (0.1 * sScale)
+              return CFrame.new(pos, tgt) * CFrame.Angles(0, 0, rad(lerp(10, -8, a)))
+          end },
+
+        -- 9) [2.35-2.75s] PLANO BAIXO: punho com pulseira dourada sobre o torso
+        { dur = 0.4, fov = { 40, 34 }, shake = 0.012,
+          onStart = function() setLines("vertical", PAL_GREYBLUE) end,
+          cam = function(a)
+              local tgt = standPoint("LowerTorso", Vector3.new(0, -0.5, 0)) + up * (0.3 * sScale)
+              local pos = tgt + sFwd * lerp(2.8, 2.0, a) * sScale + up * (-0.9 * sScale)
+              return CFrame.new(pos, tgt) * CFrame.Angles(0, 0, rad(lerp(-5, 3, a)))
+          end },
+
+        -- 10) [2.75-2.97s] PALMA com rastros ciano horizontais
+        { dur = 0.22, fov = { 30, 26 }, shake = 0.015,
+          onStart = function()
+              flashCut(Color3.fromRGB(150, 230, 255), 0.6, 0.12)
+              grade(Color3.fromRGB(190, 235, 255), 1.15, 0.1, 0.1)
+              setLines("horizontal", PAL_CYAN)
+          end,
+          cam = function(a)
+              local hand = standPoint("RightHand", Vector3.new(-2.4, 0.4, -1.8))
+              local pos = hand + sFwd * lerp(1.5, 1.1, a) * sScale + up * (0.2 * sScale)
+              return CFrame.new(pos, hand) * CFrame.Angles(0, 0, rad(8))
+          end },
+
+        -- 11) [2.97-3.10s] PULL-BACK relâmpago, Stand estourado em ciano
+        { dur = 0.13, fov = { 45, 56 }, shake = 0.02,
+          onStart = function()
+              flashCut(WHITE, 0.9, 0.14)
+              grade(Color3.fromRGB(150, 230, 255), 1.3, 0.3, 0.05)
+              setLines("vertical", PAL_GREYBLUE)
+              auraPulse()
+              kick = 0.4
+          end,
+          cam = function(a)
+              local tgt = standPoint("UpperTorso", Vector3.new(0, 0.9, 0))
+              local pos = tgt + sFwd * lerp(3.6, 5.0, a) * sScale + up * (-1.0 * sScale)
+              return CFrame.new(pos, tgt) * CFrame.Angles(0, 0, rad(lerp(-6, 0, a)))
+          end },
+
+        -- 12) [3.10-3.40s] OKUYASU ENTRA no quadro (ombro em primeiro plano, Stand atrás)
+        { dur = 0.3, fov = { 52, 50 }, shake = 0.012,
+          onStart = function()
+              grade(Color3.fromRGB(225, 240, 255), 1.1, 0.2, 0.1)
+              setLines("vertical", PAL_GREYBLUE)
+              neckTilt = Vector3.new(-3, 4, -8)
+          end,
+          cam = function(a)
+              local sPos = sRoot and sRoot.Position or root.Position
+              local center = root.Position:Lerp(sPos, 0.5) + up * (0.4 * pScale)
+              local s = smooth(a)
+              local pos = center + fwd * lerp(6.2, 7.2, s) * pScale + rgt * lerp(-0.9, 0.3, s) * pScale + up * (-1.5 * pScale)
+              local tgt = center + up * (0.5 * pScale) + rgt * lerp(-0.7, 0, s) * pScale
+              return CFrame.new(pos, tgt) * CFrame.Angles(0, 0, rad(lerp(-6, -2, a)))
+          end },
+
+        -- 13) [3.40-4.25s] PLANO HEROICO: linhas radiais, aura, push-in lento
+        { dur = 0.85, fov = { 58, 50 }, shake = 0.02,
+          onStart = function()
+              flashCut(WHITE, 1, 0.25)
+              grade(Color3.fromRGB(225, 240, 255), 1.1, 0.2, 0.15)
+              setLines("radial", PAL_HERO)
+              auraPulse()
+              kick = 0.7
+              if sRoot then dustBurst(sRoot.Position, 5) end
+              dustBurst(root.Position, 4)
+              Falar("cutscene", true, 2.8)
+          end,
+          cam = heroCam },
+
+        -- 14) SAÍDA: câmera recua suave pro gameplay enquanto as faixas saem
+        { dur = 0.55, fov = { 50, originalFOV },
+          onStart = function()
+              flashCut(WHITE, 0.25, 0.2)
+              TweenService:Create(cc, TweenInfo.new(0.35), { Saturation = 0, Contrast = 0, TintColor = WHITE }):Play()
+              setLines(nil)
+              cutsceneBands.Exit()
+          end,
+          cam = function(a)
+              local endPos = root.Position + fwd * -10 + Vector3.new(0, 5, 0)
+              local endCF = CFrame.new(endPos, root.Position + Vector3.new(0, 3, 0))
+              heroCF = heroCF or heroCam(1)
+              return heroCF:Lerp(endCF, smooth(a))
+          end },
+    }
+
+    -- ==================== LIMPEZA (sempre roda, mesmo se algo quebrar) ====================
+    local function cleanup()
+        pcall(function() RunService:UnbindFromRenderStep(BIND) end)
+        pcall(function() if neckMotor and neckMotor.Parent then neckMotor.Transform = CFrame.new() end end)
+        pcall(function() fxGui:Destroy() end)
+        pcall(function() cc:Destroy() end)
+        pcall(function() if aura then aura:Destroy() end end)
+        pcall(function() if auraFx then auraFx:Destroy() end end)
+        pcall(function() cutsceneBands.Exit() end)
+        for p, tr in pairs(origTransparency) do
+            if p.Parent then p.Transparency = 0 end
         end
-    end
-    
-    if hum then
+        standMove = false
+        pcall(function() if sRoot then sRoot.CFrame = STAND_END end end)
+        pcall(function() hum.CameraOffset = Vector3.new(0, 0, 0) end)
+
+        camera.CameraType = originalCameraType
+        camera.CameraSubject = originalCameraSubject
+        camera.FieldOfView = originalFOV
+
+        pcall(function() HandPose.stop(0.3) end)
+        if standModel then
+            local sHum = standModel:FindFirstChildOfClass("Humanoid")
+            if sHum then
+                idleTrack = playAnim(sHum, ASSETS.STAND_IDLE, 1, true, Enum.AnimationPriority.Idle)
+            end
+        end
+
         hum.WalkSpeed = originalWalkSpeed_anim
         hum.JumpPower = SETTINGS.JumpPower
         hum.AutoRotate = true
+        if animate then animate.Disabled = false end
+        isAttacking = false
     end
-    if animate then animate.Disabled = false end
-    
-    isAttacking = false
+
+    -- ==================== EXECUÇÃO ====================
+    -- posiciona câmera no 1º quadro (preto) antes de começar
+    local okInit, cf0 = pcall(shots[1].cam, 0)
+    if okInit and cf0 then camera.CFrame = cf0 end
+    camera.FieldOfView = shots[1].fov[1]
+    setLines(nil)
+
+    local ok, err = xpcall(function()
+        task.wait(0.12) -- frame preto inicial
+        for _, s in ipairs(shots) do startShot(s) end
+    end, debug.traceback)
+    if not ok then warn("[TheHand] Cutscene falhou: " .. tostring(err)) end
+
+    cleanup()
     cameraShakePremium(0.15, 0.5)
     print("🎬 Cutscene THE HAND finalizada!")
 end

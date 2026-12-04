@@ -27,83 +27,6 @@ end)
 
 local ACCESSORY_TAG = "DioAccessory"
 
-local httpService = game:GetService("HttpService")
-
--- ============================================================
--- SISTEMA DE SALVAMENTO JSON MELHORADO (Corrigido)
--- ============================================================
-
-local ARQUIVO_CONFIG = "dio_stand_config.json"
-
--- Função para salvar o ID (versão mais confiável)
-local function salvarStandId(userId)
-    userId = tonumber(userId) or 0
-    
-    local config = {
-        lastUserId = userId,
-        lastUsed = os.time()
-    }
-    
-    local sucesso, erro = pcall(function()
-        local jsonData = httpService:JSONEncode(config)
-        writefile(ARQUIVO_CONFIG, jsonData)
-    end)
-    
-    if sucesso then
-        print("💾 ID do Stand salvo com sucesso: " .. tostring(userId))
-        customStandUserId = userId > 0 and userId or nil
-    else
-        warn("❌ Erro ao salvar JSON: " .. tostring(erro))
-        -- Tentativa de fallback
-        pcall(function()
-            writefile(ARQUIVO_CONFIG, '{"lastUserId":' .. userId .. ',"lastUsed":' .. os.time() .. '}')
-        end)
-    end
-end
-
--- Função para carregar o ID
-local function carregarStandId()
-    if not isfile(ARQUIVO_CONFIG) then
-        print("📄 Nenhum arquivo de configuração encontrado. Usando padrão.")
-        return nil
-    end
-    
-    local sucesso, conteudo = pcall(function()
-        return readfile(ARQUIVO_CONFIG)
-    end)
-    
-    if not sucesso or not conteudo then
-        warn("⚠️ Erro ao ler o arquivo JSON")
-        return nil
-    end
-    
-    local sucesso2, config = pcall(function()
-        return httpService:JSONDecode(conteudo)
-    end)
-    
-    if sucesso2 and config and config.lastUserId ~= nil then
-        print("📂 ID do Stand carregado: " .. tostring(config.lastUserId))
-        return tonumber(config.lastUserId)
-    else
-        warn("⚠️ JSON inválido ou corrompido. Usando padrão.")
-        return nil
-    end
-end
-
--- Função para deletar o arquivo (usada no RESET)
-local function deletarArquivoConfig()
-    if isfile(ARQUIVO_CONFIG) then
-        local sucesso = pcall(function()
-            delfile(ARQUIVO_CONFIG)
-        end)
-        if sucesso then
-            print("🗑️ Arquivo de configuração deletado com sucesso!")
-        else
-            warn("⚠️ Não foi possível deletar o arquivo JSON")
-        end
-    end
-end
-
 -- =========================================================
 -- SISTEMA DE ANIMAÇÕES CUSTOMIZADAS (CORRIGIDO E MELHORADO)
 -- =========================================================
@@ -726,19 +649,10 @@ local frozenKnives = {} -- Lista de facas congeladas
 local mudaComboCount = 0
 local comboDisplay = nil
 local comboTweens = {}
-local standChangerGui = nil    
 local lastKillConfirmTime = 0
 local KILL_CONFIRM_COOLDOWN = 1
 
 -- ============================================================
-local idSalvo = carregarStandId()
-local customStandUserId = nil
-if idSalvo and idSalvo > 0 then
-    customStandUserId = idSalvo
-    print("🎮 Stand carregado automaticamente do arquivo!")
-else
-    print("👤 Nenhum ID salvo. Usando stand padrão.")
-end
 -- ============================================================
 
 local COLORS = {
@@ -1917,19 +1831,106 @@ end
 -- ==================== NOVA FUNÇÃO GET STAND MODEL (IGNORA APENAS ACESSÓRIOS DO SCRIPT) ====================
 local ACCESSORY_TAG = "DioAccessory"  -- Mesma tag do script de acessórios
 
-local function getStandModel()
-    local targetUserId = customStandUserId or player.UserId
+-- ==================== ACESSÓRIOS DO STAND (cabeça + roupa 3D) ====================
+-- Carregados UMA vez em segundo plano; cada Stand novo recebe um clone.
+local STAND_ASSETS = {
+    { Name = "Acessório de cabeça", Id = 126332439876531 },
+    { Name = "Acessório de costas", Id = 74862529634666 },
+    { Name = "Roupa 3D",            Id = 116073390598290 },
+}
+local standAssetTemplates = {}               -- [indice] = { Instance, ... } já limpos de scripts
+local standAssetsPending = #STAND_ASSETS
 
+for index, info in ipairs(STAND_ASSETS) do
+    task.spawn(function()
+        local ok, objects = pcall(function()
+            return game:GetObjects("rbxassetid://" .. info.Id)
+        end)
+        if ok and objects and #objects > 0 then
+            for _, obj in ipairs(objects) do
+                for _, d in ipairs(obj:GetDescendants()) do
+                    if d:IsA("LuaSourceContainer") then d:Destroy() end
+                end
+                if obj:IsA("LuaSourceContainer") then
+                    obj:Destroy()
+                end
+            end
+            standAssetTemplates[index] = objects
+        else
+            warn("❌ Não consegui carregar " .. info.Name .. " (id " .. info.Id .. "): " .. tostring(objects))
+        end
+        standAssetsPending -= 1
+    end)
+end
+
+local function standAddAccessory(model, sHum, accessory)
+    for _, d in ipairs(accessory:GetDescendants()) do
+        if d:IsA("BasePart") and d.Transparency > 0 then
+            d:SetAttribute("StandBaseTransparency", d.Transparency)
+        end
+    end
+    local ok, err = pcall(function() sHum:AddAccessory(accessory) end)
+    if not ok then
+        warn("❌ AddAccessory falhou (" .. accessory.Name .. "): " .. tostring(err))
+        accessory:Destroy()
+    end
+end
+
+local function attachStandAssets(model)
+    local sHum = model:FindFirstChildOfClass("Humanoid")
+    if not sHum then return end
+
+    -- espera o carregamento inicial (máx. 8s) sem travar quem chamou além disso
+    local deadline = os.clock() + 8
+    while standAssetsPending > 0 and os.clock() < deadline do
+        task.wait(0.1)
+    end
+
+    for index, info in ipairs(STAND_ASSETS) do
+        local templates = standAssetTemplates[index]
+        if templates then
+            local attached = 0
+            for _, template in ipairs(templates) do
+                local obj = template:Clone()
+                if obj:IsA("Accessory") then
+                    standAddAccessory(model, sHum, obj)
+                    attached += 1
+                elseif obj:IsA("Shirt") or obj:IsA("Pants") or obj:IsA("ShirtGraphic") then
+                    for _, old in ipairs(model:GetChildren()) do
+                        if old.ClassName == obj.ClassName then old:Destroy() end
+                    end
+                    obj.Parent = model
+                    attached += 1
+                else
+                    -- container (Model/Folder/...): pega os Accessory de dentro
+                    local found = {}
+                    for _, d in ipairs(obj:GetDescendants()) do
+                        if d:IsA("Accessory") then table.insert(found, d) end
+                    end
+                    for _, acc in ipairs(found) do
+                        standAddAccessory(model, sHum, acc)
+                        attached += 1
+                    end
+                    obj:Destroy()
+                end
+            end
+            if attached == 0 then
+                warn("⚠️ " .. info.Name .. " (id " .. info.Id .. "): o asset não trouxe nenhum Accessory/Shirt/Pants reconhecível.")
+            end
+        end
+    end
+end
+
+local function getStandModel()
+    -- Stand NÃO copia nenhum avatar: sempre nasce de uma descrição vazia.
     local success, model = pcall(function()
-        local description = Players:GetHumanoidDescriptionFromUserId(targetUserId)
-        local standModel = Players:CreateHumanoidModelFromDescription(description, Enum.HumanoidRigType.R15)
-        return standModel
+        local description = Instance.new("HumanoidDescription")
+        return Players:CreateHumanoidModelFromDescription(description, Enum.HumanoidRigType.R15)
     end)
 
     if not success or not model then
-        warn("❌ Falha ao criar Stand R15 para UserId: " .. targetUserId .. " | Usando fallback...")
-        customStandUserId = nil
-        return getStandModel()
+        warn("❌ Falha ao criar o Stand: " .. tostring(model))
+        return nil
     end
 
     model.Name = "Stand"
@@ -1950,11 +1951,27 @@ local function getStandModel()
         end
     end
 
+    -- O modelo vem com BodyColors; o Humanoid reaplica essas cores nas partes (ficavam pretas
+    -- com a descrição vazia). Pinta o BodyColors de dourado também.
+    do
+        local bc = model:FindFirstChildOfClass("BodyColors")
+        if bc then
+            local gold = Color3.fromRGB(255, 215, 0)
+            pcall(function()
+                bc.HeadColor3, bc.TorsoColor3 = gold, gold
+                bc.LeftArmColor3, bc.RightArmColor3 = gold, gold
+                bc.LeftLegColor3, bc.RightLegColor3 = gold, gold
+            end)
+        end
+    end
+
     -- Agora remove scripts, colisão e sombras do RESTO do modelo
     for _, obj in ipairs(model:GetDescendants()) do
         if obj:IsA("BasePart") then
             obj.CanCollide = false
             obj.CastShadow = false
+            obj.Color = Color3.fromRGB(255, 215, 0)
+            obj.Material = Enum.Material.SmoothPlastic
             if obj.Name ~= "HumanoidRootPart" then
                 obj.Transparency = 1
             else
@@ -1976,254 +1993,10 @@ local function getStandModel()
         sHum.HipHeight = 0
     end
 
+    attachStandAssets(model)  -- cabeça + roupa 3D (depois da pintura dourada, para não pintar os acessórios)
     spFixRig(model)  -- correção de rig (juntas, Animator, massa/colisão)
 
     return model
-end
-
--- ============================================================
--- 🔴 SUBSTITUA TODA A FUNÇÃO createStandChangerGui POR ISSO:
--- ============================================================
-local function createStandChangerGui()
-    if standChangerGui and standChangerGui.Parent then
-        standChangerGui:Destroy()
-        standChangerGui = nil
-        return
-    end
-    
-    local gui = Instance.new("ScreenGui")
-    gui.Name = "StandChangerGUI"
-    gui.ResetOnSpawn = false
-    gui.Parent = player.PlayerGui
-    
-    -- Container principal
-    local mainFrame = Instance.new("Frame")
-    mainFrame.Name = "MainFrame"
-    mainFrame.Size = UDim2.fromOffset(400, 320)  -- Aumentado para caber o botão SALVAR
-    mainFrame.Position = UDim2.fromScale(0.5, 0.45)
-    mainFrame.AnchorPoint = Vector2.new(0.5, 0.5)
-    mainFrame.BackgroundColor3 = Color3.fromRGB(18, 18, 28)
-    mainFrame.BorderSizePixel = 0
-    mainFrame.Parent = gui
-    
-    -- Borda dourada
-    local stroke = Instance.new("UIStroke")
-    stroke.Color = Color3.fromRGB(255, 215, 0)
-    stroke.Thickness = 4
-    stroke.Parent = mainFrame
-    
-    Instance.new("UICorner", mainFrame).CornerRadius = UDim.new(0, 16)
-    
-    -- Título
-    local title = Instance.new("TextLabel")
-    title.Size = UDim2.new(1, 0, 0, 50)
-    title.BackgroundTransparency = 1
-    title.Text = "🌟 STAND CHANGER 🌟"
-    title.TextColor3 = Color3.fromRGB(255, 215, 0)
-    title.Font = Enum.Font.Bangers
-    title.TextSize = 28
-    title.TextStrokeTransparency = 0
-    title.TextStrokeColor3 = Color3.fromRGB(0, 0, 0)
-    title.Parent = mainFrame
-    
-    -- 🔴 NOVO: Status do ID salvo
-    local statusLabel = Instance.new("TextLabel")
-    statusLabel.Size = UDim2.new(0.85, 0, 0, 25)
-    statusLabel.Position = UDim2.new(0.075, 0, 0.2, 0)
-    statusLabel.BackgroundTransparency = 1
-    statusLabel.Text = customStandUserId and "⚡ Stand Customizado Ativo" or "👤 Stand Padrão"
-    statusLabel.TextColor3 = customStandUserId and Color3.fromRGB(255, 215, 0) or Color3.fromRGB(150, 150, 150)
-    statusLabel.Font = Enum.Font.SourceSansBold
-    statusLabel.TextSize = 16
-    statusLabel.Parent = mainFrame
-    
-    -- Caixa de ID
-    local idBox = Instance.new("TextBox")
-    idBox.Size = UDim2.new(0.85, 0, 0, 45)
-    idBox.Position = UDim2.new(0.075, 0, 0.33, 0)
-    idBox.BackgroundColor3 = Color3.fromRGB(30, 30, 42)
-    idBox.TextColor3 = Color3.fromRGB(255, 255, 255)
-    idBox.PlaceholderText = "Cole o User ID aqui..."
-    idBox.PlaceholderColor3 = Color3.fromRGB(140, 140, 160)
-    idBox.Text = customStandUserId and tostring(customStandUserId) or ""
-    idBox.Font = Enum.Font.SourceSans
-    idBox.TextSize = 18
-    idBox.Parent = mainFrame
-    Instance.new("UICorner", idBox).CornerRadius = UDim.new(0, 10)
-    
-    local idStroke = Instance.new("UIStroke")
-    idStroke.Color = Color3.fromRGB(255, 215, 0)
-    idStroke.Thickness = 2
-    idStroke.Parent = idBox
-    
-    -- Botão ADD
-    local addBtn = Instance.new("TextButton")
-    addBtn.Size = UDim2.new(0.4, 0, 0, 50)
-    addBtn.Position = UDim2.new(0.075, 0, 0.6, 0)
-    addBtn.BackgroundColor3 = Color3.fromRGB(255, 180, 0)
-    addBtn.Text = "ADD STAND"
-    addBtn.TextColor3 = Color3.fromRGB(0, 0, 0)
-    addBtn.Font = Enum.Font.Bangers
-    addBtn.TextSize = 22
-    addBtn.Parent = mainFrame
-    Instance.new("UICorner", addBtn).CornerRadius = UDim.new(0, 10)
-    
-    -- Botão RESET
-    local resetBtn = Instance.new("TextButton")
-    resetBtn.Size = UDim2.new(0.4, 0, 0, 50)
-    resetBtn.Position = UDim2.new(0.525, 0, 0.6, 0)
-    resetBtn.BackgroundColor3 = Color3.fromRGB(200, 40, 40)
-    resetBtn.Text = "RESET"
-    resetBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
-    resetBtn.Font = Enum.Font.Bangers
-    resetBtn.TextSize = 22
-    resetBtn.Parent = mainFrame
-    Instance.new("UICorner", resetBtn).CornerRadius = UDim.new(0, 10)
-    
-    -- 🔴 NOVO: Botão SALVAR
-    local saveBtn = Instance.new("TextButton")
-    saveBtn.Size = UDim2.new(0.85, 0, 0, 35)
-    saveBtn.Position = UDim2.new(0.075, 0, 0.78, 0)
-    saveBtn.BackgroundColor3 = Color3.fromRGB(50, 180, 80)
-    saveBtn.Text = "💾 SALVAR ID ATUAL"
-    saveBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
-    saveBtn.Font = Enum.Font.Bangers
-    saveBtn.TextSize = 18
-    saveBtn.Parent = mainFrame
-    Instance.new("UICorner", saveBtn).CornerRadius = UDim.new(0, 10)
-    
-    -- Hover effects
-    addBtn.MouseEnter:Connect(function()
-        TweenService:Create(addBtn, TweenInfo.new(0.2), {BackgroundColor3 = Color3.fromRGB(255, 230, 80)}):Play()
-    end)
-    addBtn.MouseLeave:Connect(function()
-        TweenService:Create(addBtn, TweenInfo.new(0.2), {BackgroundColor3 = Color3.fromRGB(255, 180, 0)}):Play()
-    end)
-    
-    resetBtn.MouseEnter:Connect(function()
-        TweenService:Create(resetBtn, TweenInfo.new(0.2), {BackgroundColor3 = Color3.fromRGB(255, 60, 60)}):Play()
-    end)
-    resetBtn.MouseLeave:Connect(function()
-        TweenService:Create(resetBtn, TweenInfo.new(0.2), {BackgroundColor3 = Color3.fromRGB(200, 40, 40)}):Play()
-    end)
-    
-    saveBtn.MouseEnter:Connect(function()
-        TweenService:Create(saveBtn, TweenInfo.new(0.2), {BackgroundColor3 = Color3.fromRGB(70, 220, 110)}):Play()
-    end)
-    saveBtn.MouseLeave:Connect(function()
-        TweenService:Create(saveBtn, TweenInfo.new(0.2), {BackgroundColor3 = Color3.fromRGB(50, 180, 80)}):Play()
-    end)
-    
-    addBtn.MouseButton1Click:Connect(function()
-    local input = idBox.Text:match("%d+")
-    local inputId = tonumber(input)
-    
-    if inputId and inputId > 0 then
-        customStandUserId = inputId
-        print("✅ Stand alterado para UserId: " .. inputId)
-        
-        statusLabel.Text = "⚡ Stand Customizado Ativo"
-        statusLabel.TextColor3 = Color3.fromRGB(255, 215, 0)
-        
-        -- Salva o ID
-        salvarStandId(inputId)
-        
-        if isStandActive then
-            toggleStand()
-            task.wait(0.25)
-            toggleStand()
-        end
-        
-        gui:Destroy()
-        standChangerGui = nil
-    else
-        idBox.Text = ""
-        idBox.PlaceholderText = "ID inválido! Use apenas números."
-    end
-end)
-    
-    -- Dentro da função createStandChangerGui(), substitua o botão RESET por isso:
-resetBtn.MouseButton1Click:Connect(function()
-    customStandUserId = nil
-    print("✅ Stand resetado para o padrão!")
-    
-    statusLabel.Text = "👤 Stand Padrão"
-    statusLabel.TextColor3 = Color3.fromRGB(150, 150, 150)
-    
-    -- Deleta o arquivo físico
-    deletarArquivoConfig()
-    
-    if isStandActive then
-        toggleStand()
-        task.wait(0.3)
-        toggleStand()
-    end
-    
-    gui:Destroy()
-    standChangerGui = nil
-end)
-    
-    -- 🔴 NOVO: Função do botão SALVAR
-    saveBtn.MouseButton1Click:Connect(function()
-        if customStandUserId then
-            salvarStandId(customStandUserId)
-            saveBtn.Text = "✅ SALVO!"
-            saveBtn.BackgroundColor3 = Color3.fromRGB(100, 255, 100)
-            task.delay(1.5, function()
-                if saveBtn and saveBtn.Parent then
-                    saveBtn.Text = "💾 SALVAR ID ATUAL"
-                    saveBtn.BackgroundColor3 = Color3.fromRGB(50, 180, 80)
-                end
-            end)
-        else
-            salvarStandId(player.UserId)
-            saveBtn.Text = "✅ PADRÃO SALVO!"
-            saveBtn.BackgroundColor3 = Color3.fromRGB(100, 255, 100)
-            task.delay(1.5, function()
-                if saveBtn and saveBtn.Parent then
-                    saveBtn.Text = "💾 SALVAR ID ATUAL"
-                    saveBtn.BackgroundColor3 = Color3.fromRGB(50, 180, 80)
-                end
-            end)
-        end
-    end)
-    
-    -- ==================== FECHAR AO CLICAR FORA (CORRIGIDO) ====================
-local userInputService = game:GetService("UserInputService")
-
-local function onInputBegan(input, gameProcessed)
-    if gameProcessed then return end
-    if input.UserInputType ~= Enum.UserInputType.MouseButton1 then return end
-    
-    if not gui or not gui.Parent then
-        userInputService.InputBegan:Disconnect(onInputBegan)
-        return
-    end
-    
-    if not mainFrame or not mainFrame.Parent then return end
-    
-    local mousePos = userInputService:GetMouseLocation()
-    local framePos = mainFrame.AbsolutePosition
-    local frameSize = mainFrame.AbsoluteSize
-    
-    local isInsideX = mousePos.X >= framePos.X and mousePos.X <= framePos.X + frameSize.X
-    local isInsideY = mousePos.Y >= framePos.Y and mousePos.Y <= framePos.Y + frameSize.Y
-    
-    if not (isInsideX and isInsideY) then
-        userInputService.InputBegan:Disconnect(onInputBegan)
-        gui:Destroy()
-        standChangerGui = nil
-    end
-end
-
--- Aguarda um frame para não detectar o clique que abriu a GUI
-task.delay(0.2, function()
-    if gui and gui.Parent then
-        userInputService.InputBegan:Connect(onInputBegan)
-    end
-end)
-    
-    standChangerGui = gui
 end
 
 local function toggleStand()
@@ -2315,7 +2088,7 @@ local function toggleStand()
 						p.Transparency = 1  -- Começa invisível
 						-- Tween suave para aparecer mantendo cor original
 						TweenService:Create(p, TweenInfo.new(0.45, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
-							Transparency = 0
+							Transparency = p:GetAttribute("StandBaseTransparency") or 0
 						}):Play()
 					end
 				elseif p:IsA("Decal") then
@@ -4218,19 +3991,21 @@ local BARRAGEM = {
         Count         = 8,      -- quantos braços no total (metade de cada lado). 6, 8, 10, 12…
         PeriodMin     = 0.18,   -- duração de 1 arco completo (trás→frente) em segundos
         PeriodMax     = 0.28,
-        FanYaw        = 30,     -- abertura lateral do leque de socos (graus)
-        FanPitch      = 18,     -- abertura vertical do leque (graus)
-        ForearmAngle  = 100,    -- dobramento do cotovelo durante o arco
+        FanYaw        = 12,     -- abertura lateral do leque de socos (graus) — fecha até mirar no alvo no fim do arco
+        FanPitch      = 8,      -- abertura vertical do leque (graus)
+        ForearmAngle  = 0,      -- 0 = braço RETO (aumente para dobrar o cotovelo)
+        ArcSide       = 0.6,    -- varredura lateral: o braço nasce mais aberto atrás e fecha ao chegar no alvo
+        UseClothing   = true,   -- braços extras levam a roupa 3D (layered clothing) do Stand
         Reach         = 2.2,    -- distância total que o braço percorre (studs, trás→frente)
         ArcBack       = 1.4,    -- quanto o braço começa atrás do torso (studs no eixo Z negativo)
         ArcLift       = 0.5,    -- altura extra na metade do arco (efeito "gancho vindo de baixo")
         FadeIn        = 0.08,   -- fade in global da barragem (segundos)
         FadeOut       = 0.18,   -- fade out global ao terminar (segundos)
         -- Fade do braço INDIVIDUAL: aparece no início do arco, some ao chegar no alvo
-        ArmFadeIn     = 0.25,   -- fração do arco em que o braço vai de 0→1 de opacidade (0.25 = 25%)
-        ArmFadeOut    = 0.25,   -- fração final em que vai de 1→0 (some ao "acertar")
+        ArmFadeIn     = 0.12,   -- fração do arco em que o braço vai de 0→1 de opacidade (0.12 = 12%)
+        ArmFadeOut    = 0.12,   -- fração final em que vai de 1→0 (some ao "acertar")
         TintColor     = nil,    -- nil = cor do Stand | Color3.fromRGB(255,214,60) = dourado neon
-        Debug         = false,
+        Debug         = true,   -- mostra notificação com nº de braços/rigs a cada barragem (volte p/ false depois)
     },
 }
 
@@ -4297,11 +4072,25 @@ function BARRAGEM.createArms(stand, targetRoot)
         LeftUpperArm = true, LeftLowerArm = true, LeftHand = true,
     }
 
-    -- clone completo do Stand; tudo invisível e ancorado, menos os braços
+    -- clone completo do Stand; tudo invisível e ancorado, menos os braços e a roupa 3D
+    -- Devolve (rig, data): data.lc = handles da roupa 3D, data.sync = pares {parteDoClone, parteReal}
     local function makeRig()
         local ok, rig = pcall(function() return stand:Clone() end)
         if not ok or not rig then return nil end
         rig.Name = "ExtraArmRig"
+        local data = { lc = {}, sync = {}, minTr = 1 }
+
+        -- só fica o que for layered clothing (tem WrapLayer); chapéu/costas e roupa 2D saem do clone
+        for _, child in ipairs(rig:GetChildren()) do
+            if child:IsA("Accessory") then
+                if not (cfg.UseClothing and child:FindFirstChildWhichIsA("WrapLayer", true)) then
+                    child:Destroy()
+                end
+            elseif child:IsA("Clothing") or child:IsA("ShirtGraphic") then
+                child:Destroy()
+            end
+        end
+
         for _, d in ipairs(rig:GetDescendants()) do
             if d:IsA("BasePart") then
                 d.Anchored = true
@@ -4310,8 +4099,29 @@ function BARRAGEM.createArms(stand, targetRoot)
                 d.CanTouch = false
                 d.CastShadow = false
                 d.Massless = true
-                d.Transparency = 1 -- braços são revelados pelo fade-in
-                if cfg.TintColor and d.Parent == rig and ARM_PARTS[d.Name] then
+                d.Transparency = 1 -- braços/roupa são revelados pelo fade-in
+
+                local isArm = d.Parent == rig and ARM_PARTS[d.Name]
+                local real
+                if d.Parent == rig then
+                    real = stand:FindFirstChild(d.Name)
+                elseif d.Parent and d.Parent:IsA("Accessory") then
+                    local acc = stand:FindFirstChild(d.Parent.Name)
+                    real = acc and acc:FindFirstChild(d.Name)
+                end
+                if real and not real:IsA("BasePart") then real = nil end
+
+                if isArm and real then
+                    d.Color = real.Color        -- mesma cor/material do braço real do Stand (nunca preto)
+                    d.Material = real.Material
+                end
+                if not isArm and real then
+                    table.insert(data.sync, { d, real }) -- segue o Stand real a cada frame
+                end
+                if d.Parent and d.Parent:IsA("Accessory") then
+                    table.insert(data.lc, d)
+                end
+                if cfg.TintColor and isArm then
                     d.Color = cfg.TintColor
                     d.Material = Enum.Material.Neon
                 end
@@ -4332,7 +4142,7 @@ function BARRAGEM.createArms(stand, targetRoot)
             end
         end
         rig.Parent = folder
-        return rig
+        return rig, data
     end
 
     local function attPos(part, name, fallback)
@@ -4341,13 +4151,17 @@ function BARRAGEM.createArms(stand, targetRoot)
     end
 
     -- monta os braços extras (2 por rig: direito e esquerdo)
-    local rigs, arms = {}, {}
+    local rigs, rigData, arms = {}, {}, {}
     for k = 1, cfg.Count do
         local side = (k % 2 == 1) and "Right" or "Left"
         local sign = side == "Right" and 1 or -1
         local row = math.floor((k - 1) / 2)
         local ri = math.ceil(k / 2)
-        if rigs[ri] == nil then rigs[ri] = makeRig() or false end
+        if rigs[ri] == nil then
+            local r, dta = makeRig()
+            rigs[ri] = r or false
+            rigData[ri] = dta
+        end
         local rig = rigs[ri]
         if rig then
             local pu = rig:FindFirstChild(side .. "UpperArm")
@@ -4357,6 +4171,8 @@ function BARRAGEM.createArms(stand, targetRoot)
                 local lenU, lenL, lenH = pu.Size.Y, pl.Size.Y, ph.Size.Y
                 arms[#arms + 1] = {
                     pu = pu, pl = pl, ph = ph,
+                    rigData = rigData[ri],
+                    armLen = lenU + lenL + lenH * 0.6,
                     -- pontos de junta REAIS (espaço local de cada peça)
                     uS = attPos(pu, side .. "ShoulderRigAttachment", Vector3.new(0, lenU / 2, 0)),
                     uE = attPos(pu, side .. "ElbowRigAttachment", Vector3.new(0, -lenU / 2, 0)),
@@ -4434,30 +4250,42 @@ function BARRAGEM.createArms(stand, targetRoot)
             end
             local tr = 1 - (armFade * globalFade)
 
-            -- ── Direção do soco (leque frontal, muda a cada batida) ──────────
+            -- ── Posição do OMBRO do braço: arco de TRÁS → FRENTE ─────────────
+            -- No espaço do torso do Roblox, +Z = ATRÁS e -Z = FRENTE.
+            local arcBack = cfg.ArcBack or 1.4
+            local arcLift = cfg.ArcLift or 0.5
+            local arcSide = cfg.ArcSide or 0.6
+            local tpos = (targetRoot and targetRoot.Parent) and targetRoot.Position or nil
+
+            -- até onde o ombro avança: o suficiente para o punho (braço reto) tocar o alvo
+            local reachFwd = cfg.Reach
+            if tpos then
+                local rel = torsoCF:PointToObjectSpace(tpos)
+                reachFwd = math.clamp(-rel.Z - a.armLen * 0.9, 0.3, cfg.Reach * 3)
+            end
+
+            local zArc = arcBack - e * (arcBack + reachFwd)           -- atrás (+Z) → frente (-Z)
+            local yArc = math.sin(e * math.pi) * arcLift              -- levanta no meio do arco
+            local xArc = a.offset.X * (1 + (1 - e) * arcSide)         -- aberto atrás, fecha na frente
+
+            local S = (torsoCF * CFrame.new(xArc, a.offset.Y + yArc, zArc)).Position
+
+            -- ── Direção do soco: leque no começo, converge para o alvo no fim ─
             local yaw   = (spHash(idx * 7  + a.seed)     * 2 - 1) * cfg.FanYaw
             local pitch = (spHash(idx * 11 + a.seed + 3) * 2 - 1) * cfg.FanPitch
             local dir   = R:VectorToWorldSpace(
                 CFrame.Angles(math.rad(pitch), math.rad(yaw), 0).LookVector
             )
+            if tpos then
+                local toT = tpos - S
+                if toT.Magnitude > 0.05 then
+                    dir = dir:Lerp(toT.Unit, e).Unit
+                end
+            end
 
-            -- ── Posição da ORIGEM do braço: arco de trás → frente ────────────
-            -- Z vai de -ArcBack (atrás do torso) até +Reach (frente/alvo)
-            -- com um "levantamento" suave no meio (ArcLift) para o efeito de gancho
-            local arcBack  = cfg.ArcBack  or 1.4
-            local arcLift  = cfg.ArcLift  or 0.5
-            local arcTotal = arcBack + cfg.Reach
-
-            local zArc = -arcBack + e * arcTotal                 -- trás → frente
-            local yArc = math.sin(e * math.pi) * arcLift        -- curva de altura
-
-            local anchorLocal = Vector3.new(a.offset.X, a.offset.Y + yArc, zArc)
-            local S = (torsoCF * CFrame.new(anchorLocal)).Position
-
-            -- ── Cotovelo: dobrado no começo e no fim, estendido no impacto ───
-            -- No meio do arco (e≈0.5) o braço fica mais reto; na saída/chegada dobra
+            -- ── Cotovelo: ForearmAngle = 0 deixa o braço reto ────────────────
             local extendCurve = math.sin(e * math.pi)           -- 0→1→0
-            local elbow = forearm * (1 - extendCurve * 0.85)   -- dobrado→reto→dobrado
+            local elbow = forearm * (1 - extendCurve * 0.85)
 
             local Rd   = CFrame.lookAt(Vector3.zero, dir)
             local U    = (Rd * CFrame.Angles(-elbow * 0.4, 0, 0)).LookVector
@@ -4479,6 +4307,18 @@ function BARRAGEM.createArms(stand, targetRoot)
             a.pu.Transparency = tr
             a.pl.Transparency = tr
             a.ph.Transparency = tr
+            if a.rigData and tr < a.rigData.minTr then a.rigData.minTr = tr end
+        end
+
+        -- roupa 3D: segue o Stand real e aparece junto com o braço mais visível do rig
+        for _, rd in pairs(rigData) do
+            if rd then
+                for _, pr in ipairs(rd.sync) do
+                    if pr[2].Parent then pr[1].CFrame = pr[2].CFrame end
+                end
+                for _, h in ipairs(rd.lc) do h.Transparency = rd.minTr end
+                rd.minTr = 1
+            end
         end
     end
 
@@ -5192,24 +5032,6 @@ barragemBtn.MouseButton1Click:Connect(performBarragem)
 knifeBtn.MouseButton1Click:Connect(performKnifeThrow)
 roadBtn.MouseButton1Click:Connect(performRoadRoller)
 
--- ==================== COMANDOS DO CHAT ====================
-player.Chatted:Connect(function(message)
-    local msg = message:lower()
-    
-    if msg == "-changer" then
-        -- Se já estiver aberto, FECHA
-        if standChangerGui and standChangerGui.Parent then
-            standChangerGui:Destroy()
-            standChangerGui = nil
-            print("🔒 Stand Changer fechado!")
-        else
-            -- Se não estiver aberto, ABRE
-            createStandChangerGui()
-            print("🔓 Stand Changer aberto!")
-        end
-    end
-end)
-
 task.spawn(function()
 	local sequence = {COLORS.Yellow, COLORS.Black, COLORS.Green, COLORS.Black, COLORS.Purple, COLORS.Black}
 	local i = 1
@@ -5642,20 +5464,3 @@ if not hasShownNotification then
 end
 
 -- ============================================================
-
-player.CharacterRemoving:Connect(function()
-    if customStandUserId then
-        salvarStandId(customStandUserId)
-        print("💾 ID do Stand salvo ao remover personagem!")
-    end
-end)
-
--- Salvamento extra quando o script é destruído
-script.AncestryChanged:Connect(function()
-    if not script.Parent then
-        if customStandUserId then
-            salvarStandId(customStandUserId)
-            print("💾 Backup de emergência: ID salvo!")
-        end
-    end
-end)

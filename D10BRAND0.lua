@@ -1032,6 +1032,774 @@ local function cinematicZoom(duration, targetFOV)
 	end)
 end
 
+-- ============================================================
+-- 🎬 CINE — VFX cinematográficos DESENHADOS À MÃO (Parts Neon + Frames de GUI).
+-- Sem ParticleEmitter, sem Attachment, sem Trail/Beam e sem texturas de estrela.
+-- Tudo dentro de UMA tabela (CINE) pra gastar só 1 local do chunk (limite 200).
+-- Os efeitos 3D ficam na pasta workspace.CineFX (nome está em TimeFreeze.IgnoreNames,
+-- então o congelamento do Time Stop nunca mexe neles).
+-- Valores de tempo/tamanho/intensidade: NÃO calibrados no jogo, ajuste aqui.
+-- ============================================================
+local CINE = {
+    Gold     = Color3.fromRGB(255, 214, 60),
+    GoldHot  = Color3.fromRGB(255, 244, 170),
+    GoldDeep = Color3.fromRGB(255, 160, 20),
+    Folder   = nil,
+
+    -- liga/desliga cada efeito
+    Enabled = {
+        Shockwave    = true,   -- ideia 2
+        FrozenDust   = true,   -- ideia 3
+        BarrageCam   = true,   -- ideia 4
+        ImpactFrames = true,   -- ideia 7
+    },
+
+    -- 2) ONDA DE CHOQUE do Time Stop
+    Shock = {
+        HoldTime     = 0.10,   -- "freeze" da câmera (segundos) no instante do corte
+        GroundRadius = 95,     -- raio final do anel no chão (studs)
+        GroundTime   = 1.15,
+        WallRadius   = 60,     -- raio final do anel vertical virado pra câmera
+        WallTime     = 0.85,
+        RingAlpha    = 0.55,   -- transparência inicial dos anéis (0 = sólido, 1 = invisível)
+        BloomPeak    = 1.4,    -- brilho (Bloom) no pico da onda
+        GlowTime     = 1.4,    -- luz dourada no chão
+        DialRadius   = 24,     -- relógio no chão (raio, studs)
+        DialSpin     = 1.0,    -- tempo até os ponteiros pararem (s)
+        DialAlpha    = 0.4,    -- transparência do relógio
+        FlashAlpha   = 0.5,    -- transparência inicial do flash de tela (0 = branco total)
+    },
+    -- Som: ClockStopId = ID do SEU som de relógio parando (nil = não toca).
+    -- Layer = reaproveita um som que o script já usa, uma oitava abaixo + reverb (grave).
+    -- Não inventei nenhum asset id de relógio: cole o seu em ClockStopId.
+    Sound = {
+        ClockStopId = nil,
+        ClockVolume = 2,
+        Layer       = true,
+        LayerId     = ASSETS.TS_START_SFX,
+        LayerVolume = 1.5,
+        LayerOctave = 0.5,     -- PitchShiftSoundEffect aceita 0.5 a 2
+    },
+
+    -- 3) POEIRA/FAÍSCAS CONGELADAS (peças Neon minúsculas)
+    Dust = {
+        BurstCount    = 70,     -- sobem junto da onda de choque e "travam" no ar
+        AmbientCount  = 45,     -- já nascem paradas ao redor (mais longe)
+        AmbientRadius = 48,
+        ShardRatio    = 0.35,   -- fração que é lasca fina (resto é cubinho)
+        BurstDecay    = 4.5,    -- quão rápido a explosão desacelera até "congelar"
+        ReleaseTime   = 0.8,    -- quando o tempo volta: tempo até sumir
+    },
+
+    -- 4) CÂMERA DA BARRAGEM
+    Barrage = {
+        CreepFOV    = 5,        -- graus que o FOV fecha aos poucos durante os socos
+        PulseEvery  = 3,        -- pulsa a cada N socos (TickInterval = 0.065s)
+        PulseAmp    = 2.2,      -- graus de "chute" no FOV por pulso
+        PulseDecay  = 16,       -- quão rápido o pulso some (1/s)
+        EaseOut     = 0.10,     -- volta do FOV ao normal antes do soco final
+        FinalPause  = 0.08,     -- pausa no impacto final ANTES do knockback
+        SlowWindow  = 0.40,     -- duração do slow-mo depois da pausa
+        SlowScale   = 0.18,     -- velocidade durante o slow-mo (1 = normal)
+    },
+
+    -- 7) IMPACT FRAMES (preto/branco invertido)
+    Impact = {
+        FrameA   = 0.05,        -- fundo branco + linhas pretas (segundos)
+        FrameB   = 0.05,        -- fundo preto + linhas brancas
+        Lines    = 46,
+        BWFade   = 0.25,        -- dessaturação que desfaz depois
+    },
+}
+
+-- ---------- utilidades ----------
+function CINE.folder()
+    if not CINE.Folder or not CINE.Folder.Parent then
+        local f = Instance.new("Folder")
+        f.Name = "CineFX"
+        f.Parent = workspace
+        CINE.Folder = f
+    end
+    return CINE.Folder
+end
+
+function CINE.newPart(size, color, transparency, shape, round)
+    local p = Instance.new("Part")
+    p.Anchored = true
+    p.CanCollide = false
+    p.CanQuery = false
+    p.CanTouch = false
+    p.CastShadow = false
+    p.Material = Enum.Material.Neon
+    if shape then p.Shape = shape end
+    p.Size = size
+    p.Color = color
+    p.Transparency = transparency or 0
+    if round then
+        local m = Instance.new("SpecialMesh")
+        m.MeshType = Enum.MeshType.Sphere
+        m.Parent = p
+    end
+    p.Parent = CINE.folder()
+    return p
+end
+
+function CINE.groundPoint(pos)
+    local params = RaycastParams.new()
+    params.FilterType = Enum.RaycastFilterType.Exclude
+    params.RespectCanCollide = true
+    local ex = { CINE.folder() }
+    if character then table.insert(ex, character) end
+    if currentStand then table.insert(ex, currentStand) end
+    params.FilterDescendantsInstances = ex
+    local hit = workspace:Raycast(pos + Vector3.new(0, 2, 0), Vector3.new(0, -60, 0), params)
+    return hit and hit.Position or nil
+end
+
+function CINE.feetPos(root)
+    local g = CINE.groundPoint(root.Position)
+    if g then return g + Vector3.new(0, 0.1, 0) end
+    local hip = (hum and hum.HipHeight) or 2
+    return root.Position - Vector3.new(0, hip + root.Size.Y / 2, 0)
+end
+
+function CINE.randUnit(rng)
+    local v = Vector3.new(rng:NextNumber(-1, 1), rng:NextNumber(-1, 1), rng:NextNumber(-1, 1))
+    if v.Magnitude < 0.05 then return Vector3.new(0, 1, 0) end
+    return v.Unit
+end
+
+-- Flash de tela inteira
+function CINE.flash(color, startTransparency, dur)
+    local pg = player:FindFirstChildOfClass("PlayerGui")
+    if not pg then return end
+    local g = Instance.new("ScreenGui")
+    g.Name = "CineFlash"
+    g.IgnoreGuiInset = true
+    g.ResetOnSpawn = false
+    g.DisplayOrder = 490
+    local f = Instance.new("Frame")
+    f.Size = UDim2.fromScale(1, 1)
+    f.BackgroundColor3 = color
+    f.BackgroundTransparency = startTransparency
+    f.BorderSizePixel = 0
+    f.Parent = g
+    g.Parent = pg
+    TweenService:Create(f, TweenInfo.new(dur, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { BackgroundTransparency = 1 }):Play()
+    Debris:AddItem(g, dur + 0.15)
+end
+
+-- "Freeze" curto da câmera (hit-stop visual). O mundo não pausa; a câmera fica travada.
+function CINE.cameraHold(dur)
+    local cam = workspace.CurrentCamera
+    if not cam or CINE._hold then return end
+    CINE._hold = true
+    local prevType = cam.CameraType
+    local cf = cam.CFrame
+    cam.CameraType = Enum.CameraType.Scriptable
+    cam.CFrame = cf
+    task.delay(dur, function()
+        if cam and cam.Parent then cam.CameraType = prevType end
+        CINE._hold = false
+    end)
+end
+
+-- Anel feito de segmentos Neon ARREDONDADOS (elipsoides que se sobrepõem), com brilho em camadas.
+-- O eixo Y do CFrame `cf` é a normal do anel.
+-- o: duration, thickness (largura radial), height, color, segs, startTransparency,
+--    jag (0..1: borda irregular/energia), wave (studs: ondulação do raio), spin (rad/s),
+--    dash (período do tracejado em segmentos) + run (segmentos seguidos visíveis), glow (true: halo suave em volta do núcleo)
+-- A expansão usa ease-out exponencial: explode rápido e desacelera.
+function CINE.ring(cf, r0, r1, o)
+    o = o or {}
+    local segs = o.segs or 64
+    local dur = o.duration or 0.9
+    local thick = o.thickness or 0.8
+    local height = o.height or 0.25
+    local color = o.color or CINE.Gold
+    local tr0 = o.startTransparency or 0.05
+    local jag = o.jag or 0
+    local wave = o.wave or 0
+    local spin = o.spin or 0
+    local dash = o.dash                 -- período do tracejado (em segmentos)
+    local run = o.run or math.max(1, (dash or 2) // 2) -- quantos segmentos seguidos ficam visíveis em cada traço
+    local arcMul = 3                    -- sobreposição: com 3x o anel vira uma faixa lisa, sem "contas" ovais
+    local layers = o.glow and { { 1, 1 }, { 2.6, 0.28 } } or { { 1, 1 } }
+    local rng = Random.new()
+    local items = {}
+    for i = 1, segs do
+        if (not dash) or ((i - 1) % dash) < run then
+            local n, ph = rng:NextNumber(0, 1), rng:NextNumber(0, math.pi * 2)
+            for _, L in ipairs(layers) do
+                items[#items + 1] = {
+                    part = CINE.newPart(Vector3.new(thick * L[1], height, 1), color, 1, nil, true),
+                    ang = (i / segs) * 2 * math.pi, n = n, ph = ph, wm = L[1], al = L[2],
+                }
+            end
+        end
+    end
+    local norm = 1 - 2 ^ (-10)
+    local t0 = os.clock()
+    local conn
+    conn = RunService.RenderStepped:Connect(function()
+        local t = os.clock() - t0
+        local a = t / dur
+        if a >= 1 then
+            conn:Disconnect()
+            for _, it in ipairs(items) do it.part:Destroy() end
+            return
+        end
+        local e = (1 - 2 ^ (-10 * a)) / norm
+        local r = r0 + (r1 - r0) * e
+        local arc = math.max(2 * math.pi * r / segs * arcMul, 0.05)
+        local thk0 = thick * (1 - a * 0.65)
+        local trBase = tr0 + (1 - tr0) * (a ^ 2.2)
+        local sp = spin * t
+        for _, it in ipairs(items) do
+            local m = 1
+            local flick = 0
+            if jag > 0 then
+                m = 1 + jag * (it.n * 2 - 1) * (0.6 + 0.4 * math.sin(t * 18 + it.ph))
+                flick = jag * 0.12 * math.sin(t * 40 + it.ph)
+            end
+            local off = 0
+            if wave > 0 then off = wave * math.sin(it.ang * 7 + t * 9) end
+            it.part.Size = Vector3.new(
+                math.max(thk0 * m * it.wm, 0.05),
+                height * (1 + jag * it.n) * (1 + (it.wm - 1) * 0.35),
+                arc)
+            it.part.CFrame = cf * CFrame.Angles(0, -(it.ang + sp), 0) * CFrame.new(r + off, 0, 0)
+            local trv = math.clamp(trBase + flick, 0, 1)
+            -- as peças se sobrepõem ~arcMul vezes: compensa pra opacidade final ficar a pedida
+            it.part.Transparency = (1 - (1 - trv) * it.al) ^ (1 / arcMul)
+        end
+    end)
+end
+
+-- Pulso de Bloom (faz o Neon "brilhar" suave) e luz dourada no chão
+function CINE.bloomPulse(peak, dur)
+    local b = Instance.new("BloomEffect")
+    b.Name = "CineBloom"
+    b.Intensity = 0
+    b.Size = 36
+    b.Threshold = 0.85
+    b.Parent = Lighting
+    TweenService:Create(b, TweenInfo.new(0.12, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Intensity = peak }):Play()
+    task.delay(0.12, function()
+        if b.Parent then
+            TweenService:Create(b, TweenInfo.new(dur, Enum.EasingStyle.Quad, Enum.EasingDirection.In), { Intensity = 0 }):Play()
+        end
+    end)
+    Debris:AddItem(b, dur + 0.4)
+end
+
+function CINE.groundGlow(pos, dur)
+    local lp = CINE.newPart(Vector3.new(0.5, 0.5, 0.5), CINE.Gold, 1)
+    lp.CFrame = CFrame.new(pos + Vector3.new(0, 4, 0))
+    local l = Instance.new("PointLight")
+    l.Color = CINE.Gold
+    l.Range = 60
+    l.Brightness = 6
+    l.Parent = lp
+    TweenService:Create(l, TweenInfo.new(dur, Enum.EasingStyle.Quad, Enum.EasingDirection.In), { Brightness = 0 }):Play()
+    Debris:AddItem(lp, dur + 0.2)
+end
+
+-- Faixas de velocidade que disparam do centro pelo chão
+function CINE.groundStreaks(cf, count, maxR, life)
+    local rng = Random.new()
+    local list = {}
+    for i = 1, count do
+        local len = rng:NextNumber(5, 13)
+        list[i] = {
+            part = CINE.newPart(Vector3.new(len, 0.15, rng:NextNumber(0.2, 0.5)), (i % 3 == 0) and CINE.GoldHot or CINE.Gold, 1, nil, true),
+            ang = rng:NextNumber(0, math.pi * 2),
+            len = len,
+            r0 = rng:NextNumber(2, 8),
+            reach = maxR * rng:NextNumber(0.55, 1),
+            delay = rng:NextNumber(0, 0.15),
+            life = life * rng:NextNumber(0.7, 1),
+        }
+    end
+    local t0 = os.clock()
+    local conn
+    conn = RunService.RenderStepped:Connect(function()
+        local t = os.clock() - t0
+        local alive = false
+        for _, s in ipairs(list) do
+            local tau = t - s.delay
+            if tau < s.life then alive = true end
+            if tau >= 0 and tau < s.life then
+                local a = tau / s.life
+                local r = s.r0 + (s.reach - s.r0) * (1 - 2 ^ (-8 * a))
+                s.part.CFrame = cf * CFrame.Angles(0, -s.ang, 0) * CFrame.new(r + s.len / 2, 0, 0)
+                s.part.Transparency = 0.2 + 0.8 * (a ^ 1.5)
+            else
+                s.part.Transparency = 1
+            end
+        end
+        if not alive then
+            conn:Disconnect()
+            for _, s in ipairs(list) do s.part:Destroy() end
+        end
+    end)
+end
+
+-- Relógio no chão: 60 marcas + ponteiros que giram rápido e FREIAM (o tempo parando).
+-- No instante em que param, uma onda extra sai do mostrador e o relógio pulsa.
+function CINE.clockDial(cf)
+    local S = CINE.Shock
+    local R = S.DialRadius
+    local H = 0.2
+    local items = {}
+    for i = 0, 59 do
+        local hour = (i % 5 == 0)
+        local L = hour and 3.4 or 1.4
+        local W = hour and 0.8 or 0.3
+        items[#items + 1] = {
+            part = CINE.newPart(Vector3.new(L, H, W), hour and CINE.GoldHot or CINE.Gold, 1),
+            ang = (i / 60) * 2 * math.pi, L = L, w = W, hand = false,
+        }
+    end
+    items[#items + 1] = { part = CINE.newPart(Vector3.new(R * 0.86, H, 0.6), CINE.GoldHot, 1), L = R * 0.86, w = 0.6, hand = true, turns = 3.5 }
+    items[#items + 1] = { part = CINE.newPart(Vector3.new(R * 0.55, H, 0.95), CINE.Gold, 1), L = R * 0.55, w = 0.95, hand = true, turns = 3.5 / 12 }
+
+    local spinT = S.DialSpin
+    local fadeAt = spinT + 0.7
+    local total = spinT + 1.3
+    local baseTr = S.DialAlpha
+    local stopped = false
+    local t0 = os.clock()
+    local conn
+    conn = RunService.RenderStepped:Connect(function()
+        local t = os.clock() - t0
+        if t >= total then
+            conn:Disconnect()
+            for _, it in ipairs(items) do it.part:Destroy() end
+            return
+        end
+        if not stopped and t >= spinT then
+            stopped = true
+            CINE.ring(cf, R * 0.9, R * 1.8, { duration = 0.7, thickness = 1.0, height = 0.2, color = CINE.GoldHot, segs = 96, startTransparency = 0.3, jag = 0.3 })
+        end
+        local ap = math.clamp(t / 0.3, 0, 1)
+        local sc = 0.55 + 0.45 * (1 - (1 - ap) ^ 3)
+        local tr = 1 - (1 - baseTr) * math.clamp(t / 0.25, 0, 1)
+        if t > spinT then
+            tr = math.max(tr - 0.3 * math.clamp(1 - (t - spinT) / 0.35, 0, 1), 0.05)
+        end
+        if t > fadeAt then
+            tr = tr + (1 - tr) * math.clamp((t - fadeAt) / (total - fadeAt), 0, 1)
+        end
+        for _, it in ipairs(items) do
+            if it.hand then
+                local u = math.clamp(t / spinT, 0, 1)
+                local ang = it.turns * 2 * math.pi * (1 - (1 - u) ^ 4)
+                local len = it.L * sc
+                it.part.Size = Vector3.new(len, H, it.w)
+                it.part.CFrame = cf * CFrame.Angles(0, -ang, 0) * CFrame.new(len / 2, 0, 0)
+            else
+                it.part.CFrame = cf * CFrame.Angles(0, -it.ang, 0) * CFrame.new(R * sc - it.L / 2, 0, 0)
+            end
+            it.part.Transparency = tr
+        end
+    end)
+end
+
+-- Som grave (camada) a partir de um asset que o script já usa
+function CINE.deepSound(id, octave, volume)
+    local s = Instance.new("Sound")
+    s.SoundId = id
+    s.Volume = volume
+    local ps = Instance.new("PitchShiftSoundEffect")
+    ps.Octave = octave
+    ps.Parent = s
+    local rv = Instance.new("ReverbSoundEffect")
+    rv.DecayTime = 2.5
+    rv.Density = 1
+    rv.Diffusion = 1
+    rv.DryLevel = 0
+    rv.WetLevel = -6
+    rv.Parent = s
+    s.Parent = CINE.folder()
+    s:Play()
+    Debris:AddItem(s, 8)
+end
+
+-- ============================================================
+-- 3) POEIRA / FAÍSCAS CONGELADAS
+-- ============================================================
+function CINE.dustStop(instant)
+    local d = CINE._dust
+    if not d then return end
+    if instant then
+        if d.conn then d.conn:Disconnect() end
+        for _, e in ipairs(d.list) do e.part:Destroy() end
+        CINE._dust = nil
+    else
+        d.releaseAt = d.releaseAt or os.clock()
+    end
+end
+
+function CINE.dustStart(root)
+    if not CINE.Enabled.FrozenDust then return end
+    CINE.dustStop(true)
+    local D = CINE.Dust
+    local rng = Random.new()
+    local center = root.Position
+    local palette = { CINE.Gold, CINE.GoldHot, CINE.GoldDeep, Color3.fromRGB(255, 255, 255) }
+    local list = {}
+
+    for i = 1, D.BurstCount + D.AmbientCount do
+        local burst = i <= D.BurstCount
+        local part
+        if rng:NextNumber() < D.ShardRatio then
+            part = CINE.newPart(Vector3.new(0.1, 0.1, rng:NextNumber(0.5, 1.4)), palette[rng:NextInteger(1, #palette)], 1, nil, true)
+        else
+            local s = rng:NextNumber(0.1, 0.34)
+            part = CINE.newPart(Vector3.new(s, s, s), palette[rng:NextInteger(1, #palette)], 1, nil, true)
+        end
+        local u = CINE.randUnit(rng)
+        local e = {
+            part = part,
+            drift = CINE.randUnit(rng) * rng:NextNumber(0.03, 0.16),
+            axis = CINE.randUnit(rng),
+            rot0 = rng:NextNumber(0, math.pi * 2),
+            spin = rng:NextNumber(-0.35, 0.35),
+            phase = rng:NextNumber(0, math.pi * 2),
+            freq = rng:NextNumber(2, 6),
+        }
+        if burst then
+            e.p0 = center + Vector3.new(0, 0.5, 0) + u * rng:NextNumber(1.5, 3.5)
+            e.vb = u * rng:NextNumber(35, 75)
+            e.delay = 0
+        else
+            local ang = rng:NextNumber(0, math.pi * 2)
+            local dist = rng:NextNumber(10, D.AmbientRadius)
+            e.p0 = center + Vector3.new(math.cos(ang) * dist, rng:NextNumber(-1.5, 16), math.sin(ang) * dist)
+            e.vb = Vector3.new(0, 0, 0)
+            e.delay = rng:NextNumber(0.1, 0.9)
+        end
+        e.last = e.p0
+        list[#list + 1] = e
+    end
+
+    local d = { list = list, t0 = os.clock(), releaseAt = nil }
+    CINE._dust = d
+    local k = D.BurstDecay
+
+    d.conn = RunService.RenderStepped:Connect(function()
+        local now = os.clock()
+        local t = now - d.t0
+        if d.releaseAt then
+            local rt = now - d.releaseAt
+            if rt >= D.ReleaseTime then
+                d.conn:Disconnect()
+                for _, e in ipairs(list) do e.part:Destroy() end
+                if CINE._dust == d then CINE._dust = nil end
+                return
+            end
+            for _, e in ipairs(list) do
+                if not e.vr then
+                    local away = e.last - center
+                    local dir = away.Magnitude > 0.5 and away.Unit or Vector3.new(0, 1, 0)
+                    e.vr = (dir + Vector3.new(0, 0.7, 0)).Unit * rng:NextNumber(8, 24)
+                    e.pr = e.last
+                end
+                local pos = e.pr + e.vr * rt * (1 + 2.5 * rt)
+                e.part.CFrame = CFrame.new(pos) * CFrame.fromAxisAngle(e.axis, e.rot0 + e.spin * t)
+                e.part.Transparency = 1 - (1 - rt / D.ReleaseTime) * 0.9
+            end
+            return
+        end
+        for _, e in ipairs(list) do
+            local tt = math.max(t - e.delay, 0)
+            local pos = e.p0 + e.vb * ((1 - math.exp(-k * tt)) / k) + e.drift * tt
+            e.last = pos
+            e.part.CFrame = CFrame.new(pos) * CFrame.fromAxisAngle(e.axis, e.rot0 + e.spin * t)
+            local fade = math.clamp(tt / 0.15, 0, 1)
+            local tw = 0.5 + 0.5 * math.sin(t * e.freq + e.phase)
+            e.part.Transparency = 1 - fade * (0.55 + 0.45 * tw)
+        end
+    end)
+end
+
+-- ============================================================
+-- 2) ONDA DE CHOQUE (+ freeze de 0.1s + som grave) e liga a poeira congelada
+-- ============================================================
+function CINE.timeStopStart(root)
+    if not root or not root.Parent then return end
+    local S = CINE.Shock
+    if CINE.Enabled.Shockwave then
+        local feet = CINE.feetPos(root)
+        local chest = root.Position
+
+        CINE.cameraHold(S.HoldTime)
+        CINE.flash(CINE.GoldHot, S.FlashAlpha, 0.35)
+
+        local gcf = CFrame.new(feet)
+        CINE.bloomPulse(S.BloomPeak, 1.4)
+        CINE.groundGlow(feet, S.GlowTime)
+        -- onda principal (borda irregular e ondulada, com halo) + 3 ecos mais finos atrás
+        CINE.ring(gcf, 2, S.GroundRadius, { duration = S.GroundTime, thickness = 2.6, height = 0.3, color = CINE.GoldHot, segs = 72, startTransparency = S.RingAlpha, jag = 0.5, wave = 1.2, glow = true })
+        local echoes = { { 0.08, 0.82, CINE.GoldHot }, { 0.17, 0.66, CINE.Gold }, { 0.28, 0.5, CINE.GoldDeep } }
+        for _, ec in ipairs(echoes) do
+            task.delay(ec[1], function()
+                CINE.ring(gcf, 2, S.GroundRadius * ec[2], { duration = S.GroundTime * 0.9, thickness = 0.9, height = 0.2, color = ec[3], segs = 56, startTransparency = math.min(S.RingAlpha + 0.15, 0.9), wave = 0.8 })
+            end)
+        end
+        CINE.groundStreaks(gcf, 34, S.GroundRadius * 0.8, 0.9)
+        CINE.clockDial(gcf)
+
+        local cam = workspace.CurrentCamera
+        local look = cam and cam.CFrame.LookVector or root.CFrame.LookVector
+        local face = CFrame.lookAt(chest, chest + look) * CFrame.Angles(-math.pi / 2, 0, 0) -- eixo Y do anel = direção da câmera
+        -- parede virada pra câmera: anel tracejado girando (com halo) + anel interno girando ao contrário
+        CINE.ring(face, 1, S.WallRadius, { duration = S.WallTime, thickness = 1.3, height = 0.25, color = CINE.Gold, segs = 72, dash = 9, run = 5, spin = 1.6, startTransparency = S.RingAlpha, glow = true })
+        CINE.ring(face, 1, S.WallRadius * 0.72, { duration = S.WallTime * 0.9, thickness = 0.7, height = 0.2, color = CINE.GoldHot, segs = 56, spin = -2.4, jag = 0.4, startTransparency = math.min(S.RingAlpha + 0.1, 0.9) })
+
+
+        local snd = CINE.Sound
+        if snd.ClockStopId then
+            local s = Instance.new("Sound")
+            s.SoundId = snd.ClockStopId
+            s.Volume = snd.ClockVolume
+            s.Parent = CINE.folder()
+            s:Play()
+            Debris:AddItem(s, 8)
+        end
+        if snd.Layer and snd.LayerId then
+            CINE.deepSound(snd.LayerId, snd.LayerOctave, snd.LayerVolume)
+        end
+    end
+    CINE.dustStart(root)
+end
+
+function CINE.timeStopEnd()
+    CINE.dustStop(false)
+end
+
+-- ============================================================
+-- 4) CÂMERA DA BARRAGEM: FOV fecha devagar + pulsa no ritmo dos socos
+-- ============================================================
+function CINE.barrageCamStart(totalTime)
+    if not CINE.Enabled.BarrageCam then return nil end
+    local cam = workspace.CurrentCamera
+    if not cam then return nil end
+    local C = CINE.Barrage
+    local base = cam.FieldOfView
+    local t0 = os.clock()
+    local pulses = {}
+    local ctl = { stopAt = nil, dead = false }
+
+    local conn
+    conn = RunService.RenderStepped:Connect(function()
+        if ctl.dead then return end
+        local now = os.clock()
+        local prog = math.clamp((now - t0) / math.max(totalTime, 0.1), 0, 1)
+        local fov = base - C.CreepFOV * prog
+        local kick = 0
+        for i = #pulses, 1, -1 do
+            local age = now - pulses[i].t
+            if age > 0.4 then
+                table.remove(pulses, i)
+            else
+                kick += pulses[i].amp * math.exp(-age * C.PulseDecay)
+            end
+        end
+        fov -= math.min(kick, C.PulseAmp * 2)
+        if ctl.stopAt then
+            local a = math.clamp((now - ctl.stopAt) / C.EaseOut, 0, 1)
+            fov = fov + (base - fov) * a
+            if a >= 1 then
+                ctl.dead = true
+                conn:Disconnect()
+            end
+        end
+        cam.FieldOfView = fov
+    end)
+
+    ctl.hit = function(i)
+        if ctl.stopAt or ctl.dead then return end
+        if i % C.PulseEvery == 0 then
+            pulses[#pulses + 1] = { t = os.clock(), amp = C.PulseAmp * (0.75 + 0.5 * math.random()) }
+        end
+    end
+    -- começa a devolver o FOV ao normal (suave) — usar antes do soco final
+    ctl.stop = function()
+        if not ctl.stopAt then ctl.stopAt = os.clock() end
+    end
+    -- encerra já e deixa o FOV exatamente no valor original (idempotente)
+    ctl.finish = function()
+        if ctl.dead then return end
+        ctl.dead = true
+        conn:Disconnect()
+        cam.FieldOfView = base
+    end
+    return ctl
+end
+
+-- Reduz a velocidade das animações tocando (hit-stop e slow-mo). Só mexe em tracks com
+-- Speed > 0, então o que o Time Stop já congelou (Speed 0) nunca é tocado, e só restaura
+-- se ninguém mais alterou a velocidade desde então.
+function CINE.slowmo(models, pause, window, scale)
+    local list = {}
+    for _, m in ipairs(models) do
+        if m and m.Parent then
+            for _, d in ipairs(m:GetDescendants()) do
+                if d:IsA("Animator") then
+                    for _, tr in ipairs(d:GetPlayingAnimationTracks()) do
+                        if tr.Speed > 0.001 then
+                            list[#list + 1] = { track = tr, base = tr.Speed, set = 0 }
+                        end
+                    end
+                end
+            end
+        end
+    end
+    for _, e in ipairs(list) do
+        pcall(function() e.track:AdjustSpeed(0) end)
+    end
+    task.delay(pause, function()
+        for _, e in ipairs(list) do
+            pcall(function()
+                if e.track.IsPlaying and math.abs(e.track.Speed) < 0.001 then
+                    e.set = e.base * scale
+                    e.track:AdjustSpeed(e.set)
+                end
+            end)
+        end
+    end)
+    task.delay(pause + window, function()
+        for _, e in ipairs(list) do
+            pcall(function()
+                if e.track.IsPlaying and math.abs(e.track.Speed - e.set) < 0.001 then
+                    e.track:AdjustSpeed(e.base)
+                end
+            end)
+        end
+    end)
+end
+
+-- Knockback em câmera lenta: começa devagar e acelera até a velocidade cheia
+function CINE.rampKnockback(vel, rot, fullV, fullW)
+    local C = CINE.Barrage
+    local t0 = os.clock()
+    vel.VectorVelocity = fullV * C.SlowScale
+    rot.AngularVelocity = fullW * C.SlowScale
+    local conn
+    conn = RunService.Heartbeat:Connect(function()
+        if not vel.Parent then
+            conn:Disconnect()
+            return
+        end
+        local a = (os.clock() - t0) / C.SlowWindow
+        if a >= 1 then
+            vel.VectorVelocity = fullV
+            rot.AngularVelocity = fullW
+            conn:Disconnect()
+            return
+        end
+        local k = C.SlowScale + (1 - C.SlowScale) * a * a
+        vel.VectorVelocity = fullV * k
+        rot.AngularVelocity = fullW * k
+    end)
+end
+
+-- ============================================================
+-- 7) IMPACT FRAMES: fundo branco + linhas pretas, depois fundo preto + linhas brancas
+-- ============================================================
+function CINE.impactFrames(worldPos)
+    if not CINE.Enabled.ImpactFrames then return end
+    local pg = player:FindFirstChildOfClass("PlayerGui")
+    local cam = workspace.CurrentCamera
+    if not pg or not cam then return end
+    local I = CINE.Impact
+    local vp = cam.ViewportSize
+    local cx, cy = vp.X / 2, vp.Y / 2
+    local sp = cam:WorldToViewportPoint(worldPos)
+    if sp.Z > 0 then cx, cy = sp.X, sp.Y end
+    local diag = math.sqrt(vp.X * vp.X + vp.Y * vp.Y)
+    local rng = Random.new()
+
+    local g = Instance.new("ScreenGui")
+    g.Name = "CineImpact"
+    g.IgnoreGuiInset = true
+    g.ResetOnSpawn = false
+    g.DisplayOrder = 600
+
+    local bg = Instance.new("Frame")
+    bg.Size = UDim2.fromScale(1, 1)
+    bg.BorderSizePixel = 0
+    bg.BackgroundColor3 = Color3.new(1, 1, 1)
+    bg.Parent = g
+
+    local marks = {}
+    local function addLine(angDeg, inner, len, width)
+        local rad = math.rad(angDeg)
+        local dir = Vector2.new(math.cos(rad), math.sin(rad))
+        local mid = Vector2.new(cx, cy) + dir * (inner + len / 2)
+        local f = Instance.new("Frame")
+        f.AnchorPoint = Vector2.new(0.5, 0.5)
+        f.Position = UDim2.fromOffset(mid.X, mid.Y)
+        f.Size = UDim2.fromOffset(len, width)
+        f.Rotation = angDeg
+        f.BorderSizePixel = 0
+        f.BackgroundColor3 = Color3.new(0, 0, 0)
+        f.Parent = bg
+        marks[#marks + 1] = f
+    end
+    for i = 1, I.Lines do
+        local ang = (i / I.Lines) * 360 + rng:NextNumber(-3, 3)
+        addLine(ang, rng:NextNumber(0.04, 0.12) * diag, rng:NextNumber(0.3, 0.95) * diag, rng:NextNumber(2, 9))
+    end
+    for i = 1, 14 do -- linhas grossas e curtas perto do centro (explosão)
+        local ang = (i / 14) * 360 + rng:NextNumber(-8, 8)
+        addLine(ang, rng:NextNumber(0.02, 0.05) * diag, rng:NextNumber(0.08, 0.22) * diag, rng:NextNumber(12, 26))
+    end
+    local core = Instance.new("Frame")
+    core.AnchorPoint = Vector2.new(0.5, 0.5)
+    core.Position = UDim2.fromOffset(cx, cy)
+    local cs = 0.07 * diag
+    core.Size = UDim2.fromOffset(cs, cs)
+    core.BorderSizePixel = 0
+    core.BackgroundColor3 = Color3.new(0, 0, 0)
+    local cc = Instance.new("UICorner")
+    cc.CornerRadius = UDim.new(0.5, 0)
+    cc.Parent = core
+    core.Parent = bg
+    marks[#marks + 1] = core
+
+    g.Parent = pg
+
+    -- dessaturação rápida do mundo logo depois (ColorCorrection próprio, não mexe no TS_Effect)
+    local bw = Instance.new("ColorCorrectionEffect")
+    bw.Name = "CineBW"
+    bw.Saturation = -1
+    bw.Contrast = 0.5
+    bw.Parent = Lighting
+
+    local function waitSecs(s)
+        local t = os.clock()
+        repeat RunService.RenderStepped:Wait() until os.clock() - t >= s
+    end
+    waitSecs(I.FrameA)
+    bg.BackgroundColor3 = Color3.new(0, 0, 0)
+    for _, f in ipairs(marks) do f.BackgroundColor3 = Color3.new(1, 1, 1) end
+    waitSecs(I.FrameB)
+    g:Destroy()
+    TweenService:Create(bw, TweenInfo.new(I.BWFade, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Saturation = 0, Contrast = 0 }):Play()
+    Debris:AddItem(bw, I.BWFade + 0.1)
+end
+
+-- Soco final: hit-stop (FinalPause) ANTES do knockback + slow-mo das animações (sem impact frames).
+-- Esta função BLOQUEIA por FinalPause segundos.
+function CINE.finalImpact(targetRoot, models)
+    local C = CINE.Barrage
+    CINE.slowmo(models, C.FinalPause, C.SlowWindow, C.SlowScale)
+    task.wait(C.FinalPause)
+end
+
 local COOLDOWNS = {Barragem = 3.5, Knife = 1, TimeStop = 10, RoadRoller = 15}
 local lastUsed = {Barragem = 0, Knife = 0, TimeStop = 0, RoadRoller = 0}
 
@@ -1826,6 +2594,175 @@ local function getKnifeHand(model, index, leftFirst)
         if part and part:IsA("BasePart") then return part end
     end
     return nil
+end
+
+-- ============================================================
+-- ⏱️ TIME STOP DO STAND (animação feita à mão, pose a pose) — tudo dentro de STAND_POSE (nenhum local novo no chunk)
+-- Com o Stand ativo: o Stand vai pra FRENTE do boneco (olhando pro mesmo lado que ele, chega em ArriveTime), levanta os braços
+-- e o mundo congela exatamente nesse pico dos braços (FreezeTime); depois cruza, aponta e relaxa;
+-- toca SoundId no lugar do som atual; fica ativo só Duration segundos, contados DEPOIS que o congelamento terminou de ativar.
+-- Sem Stand: o boneco faz o Time Stop (animação e som originais), ativo por NormalDuration segundos (contados do mesmo jeito).
+-- A pose é escrita no "tempo da pose": o clímax (ClimaxT) é puxado pra cair exatamente em FreezeTime,
+-- então a animação toca um pouco mais rápido que o tempo escrito (velocidade = ClimaxT / FreezeTime).
+-- Ângulos: convenção do motor de pose (braço X+ = frente, direito Z+ = abre pro lado, tronco X+ = arqueia, Y+ = gira pra esquerda).
+-- Tempos, distância e ângulos: NÃO calibrados no jogo, ajuste aqui.
+-- ============================================================
+STAND_POSE.TimeStop = {
+    SoundId        = "rbxassetid://119688469417636", -- som do Time Stop COM Stand (sem Stand continua o som atual)
+    ArriveTime     = 1.0,   -- o Stand termina de chegar na frente do boneco até esse instante (s)
+    FreezeTime     = 1.5,   -- instante em que o mundo congela = pico dos braços levantados (s)
+    FrontDistance  = 4.5,   -- distância do Stand à frente do boneco (studs)
+    FacePlayer     = false, -- false = o Stand olha pro mesmo lado que o boneco (não se vira pra você) | true = fica de frente pro boneco
+    Duration       = 5,     -- segundos ativo com Stand (conta depois do congelamento ativar por inteiro)
+    NormalDuration = 9,     -- segundos ativo sem Stand (idem)
+    ClimaxT        = 1.80,  -- instante (no tempo da pose) do pico dos braços levantados nos frames abaixo
+    total          = 3.95,  -- duração da pose no tempo da pose (real = total / velocidade)
+    frames = {
+        -- guarda (parecida com o idle pra entrada ser suave)
+        { t = 0.00, crouch = 0.08,
+          waist = V3d(-4, 0, 0),    neck = V3d(2, 0, 0),
+          rsh = V3d(12, 0, 14),     rel = V3d(24, 0, 0),
+          lsh = V3d(12, 0, -14),    lel = V3d(24, 0, 0),
+          rh = V3d(-10, 0, 6),      rk = V3d(-14, 0, 0),
+          lh = V3d(14, 0, -6),      lk = V3d(-20, 0, 0) },
+
+        -- AVANÇO (durante o dash): tronco inclinado pra frente, cabeça baixa, braços jogados pra trás, passada aberta
+        { t = 0.84, crouch = 0.30,
+          waist = V3d(-28, 0, 0),   neck = V3d(-12, 0, 0),
+          rsh = V3d(-34, 0, 18),    rel = V3d(40, 0, 0),   rwr = V3d(-8, 0, 0),
+          lsh = V3d(-34, 0, -18),   lel = V3d(40, 0, 0),   lwr = V3d(-8, 0, 0),
+          rh = V3d(-24, 0, 10),     rk = V3d(-38, 0, 0),
+          lh = V3d(28, 0, -10),     lk = V3d(-50, 0, 0) },
+
+        -- CHEGOU: levanta o tronco e os braços começam a subir
+        { t = 1.30, crouch = 0.14,
+          waist = V3d(6, 0, 0),     neck = V3d(6, 0, 0),
+          rsh = V3d(10, 0, 70),     rel = V3d(20, 0, 0),
+          lsh = V3d(10, 0, -70),    lel = V3d(20, 0, 0),
+          rh = V3d(-10, 0, 10),     rk = V3d(-14, 0, 0),
+          lh = V3d(12, 0, -10),     lk = V3d(-20, 0, 0) },
+
+        -- BRAÇOS LEVANTADOS (ClimaxT = o mundo congela aqui): peito arqueado, cabeça pra cima, braços bem abertos pra cima
+        { t = 1.80, crouch = 0.04,
+          waist = V3d(26, 0, 0),    neck = V3d(20, 0, 0),
+          rsh = V3d(14, 0, 148),    rel = V3d(8, 0, 0),    rwr = V3d(-14, 0, 0),
+          lsh = V3d(14, 0, -148),   lel = V3d(8, 0, 0),    lwr = V3d(-14, 0, 0),
+          rh = V3d(-8, 0, 16),      rk = V3d(-8, 0, 0),
+          lh = V3d(8, 0, -16),      lk = V3d(-8, 0, 0) },
+
+        -- ASSENTA: o impulso volta um pouco (follow-through)
+        { t = 2.15, crouch = 0.08,
+          waist = V3d(18, 0, 0),    neck = V3d(12, 0, 0),
+          rsh = V3d(12, 0, 128),    rel = V3d(14, 0, 0),   rwr = V3d(-10, 0, 0),
+          lsh = V3d(12, 0, -128),   lel = V3d(14, 0, 0),   lwr = V3d(-10, 0, 0),
+          rh = V3d(-10, 0, 14),     rk = V3d(-10, 0, 0),
+          lh = V3d(10, 0, -14),     lk = V3d(-10, 0, 0) },
+
+        -- GIRA E CRUZA: tronco gira, braço direito varre pra frente, esquerdo vem pro peito, afunda no afundo
+        { t = 2.55, crouch = 0.22,
+          waist = V3d(-12, 40, 0),  neck = V3d(6, -32, 0),
+          rsh = V3d(112, 0, -18),   rel = V3d(4, 0, 0),    rwr = V3d(-34, 0, 0),
+          lsh = V3d(38, 0, -32),    lel = V3d(104, 0, 0),
+          rh = V3d(-32, 0, 10),     rk = V3d(-8, 0, 0),
+          lh = V3d(48, 0, -8),      lk = V3d(-62, 0, 0) },
+
+        -- POSE DE APONTAR: vai um pouco além e segura
+        { t = 2.95, hold = true, crouch = 0.26,
+          waist = V3d(-18, 48, 0),  neck = V3d(8, -40, 0),
+          rsh = V3d(122, 0, -24),   rel = V3d(2, 0, 0),    rwr = V3d(-42, 0, 0),
+          lsh = V3d(34, 0, -36),    lel = V3d(110, 0, 0),
+          rh = V3d(-36, 0, 10),     rk = V3d(-6, 0, 0),
+          lh = V3d(52, 0, -8),      lk = V3d(-66, 0, 0) },
+
+        -- segura a pose um instante (mesma pose)
+        { t = 3.30, hold = true, crouch = 0.26,
+          waist = V3d(-18, 48, 0),  neck = V3d(8, -40, 0),
+          rsh = V3d(122, 0, -24),   rel = V3d(2, 0, 0),    rwr = V3d(-42, 0, 0),
+          lsh = V3d(34, 0, -36),    lel = V3d(110, 0, 0),
+          rh = V3d(-36, 0, 10),     rk = V3d(-6, 0, 0),
+          lh = V3d(52, 0, -8),      lk = V3d(-66, 0, 0) },
+
+        -- RELAXA: volta pros braços levemente abertos
+        { t = 3.95, hold = true, crouch = 0.08,
+          waist = V3d(2, 0, 0),     neck = V3d(-2, 0, 0),
+          rsh = V3d(22, 0, 26),     rel = V3d(28, 0, 0),
+          lsh = V3d(22, 0, -26),    lel = V3d(28, 0, 0),
+          rh = V3d(-10, 0, 6),      rk = V3d(-14, 0, 0),
+          lh = V3d(16, 0, -6),      lk = V3d(-22, 0, 0) },
+    },
+}
+for _, f in ipairs(STAND_POSE.TimeStop.frames) do
+    if f.rh and f.rk then f.ra = spAnkle(f.rh, f.rk) end
+    if f.lh and f.lk then f.la = spAnkle(f.lh, f.lk) end
+end
+
+-- Devolve true se o Stand assumiu o Time Stop (aí o boneco NÃO anima e vale o som/duração do Stand).
+-- Sem Stand ativo devolve false e o boneco faz tudo como antes.
+function STAND_POSE.playTimeStop()
+    local cfg = STAND_POSE.TimeStop
+    local stand = currentStand
+    if not (isStandActive and stand and stand.Parent) then return false end
+    if isAttacking then return true end -- Stand ocupado (barragem/faca): sem pose nova, mas o Time Stop continua sendo do Stand
+
+    local sHum = stand:FindFirstChildOfClass("Humanoid")
+    local sRoot = stand:FindFirstChild("HumanoidRootPart")
+    local root = character and character:FindFirstChild("HumanoidRootPart")
+    local speed = cfg.ClimaxT / math.max(cfg.FreezeTime, 0.1)
+    local realTotal = cfg.total / speed
+
+    isAttacking = true -- o seguidor normal do Stand fica parado enquanto a animação roda
+    if idleTrack and idleTrack.IsPlaying then idleTrack:Stop(0.1) end
+
+    local poseOk = StandPose.start(stand, function(t)
+        local pose = spEvalFrames(cfg.frames, t * speed)
+        -- respiração leve por cima, pra pose segurada não ficar morta
+        local br = math.sin(t * 6)
+        pose.waist = (pose.waist or ZERO3) + V3d(br * 1.0, 0, 0)
+        pose.neck = (pose.neck or ZERO3) + V3d(-br * 0.8, 0, 0)
+        return pose
+    end)
+    if not poseOk then
+        isAttacking = false
+        warn("[TimeStop] Stand sem juntas para a pose: sem animação do Stand")
+        return true
+    end
+
+    -- Stand vai pra frente do boneco (ease-out forte: arranca rápido e assenta), e fica colado na frente até o fim
+    STAND_POSE.tsToken = (STAND_POSE.tsToken or 0) + 1
+    local token = STAND_POSE.tsToken
+    local conn
+    if sRoot and root then
+        local t0 = os.clock()
+        local startCF = sRoot.CFrame
+        conn = RunService.RenderStepped:Connect(function()
+            if STAND_POSE.tsToken ~= token or currentStand ~= stand or not (sRoot.Parent and root.Parent) then
+                conn:Disconnect()
+                return
+            end
+            local a = math.clamp((os.clock() - t0) / math.max(cfg.ArriveTime, 0.05), 0, 1)
+            local e = 1 - (1 - a) ^ 4
+            local pos = (root.CFrame * CFrame.new(0, STAND_OFFSET.Y, -cfg.FrontDistance)).Position
+            local goal
+            if cfg.FacePlayer then
+                goal = CFrame.lookAt(pos, Vector3.new(root.Position.X, pos.Y, root.Position.Z))
+            else
+                goal = CFrame.new(pos) * (root.CFrame - root.CFrame.Position)
+            end
+            sRoot.CFrame = startCF:Lerp(goal, e)
+        end)
+    end
+
+    task.delay(realTotal, function()
+        if conn then conn:Disconnect() end
+        StandPose.stop(STAND_POSE.FadeOut)
+        if currentStand == stand then
+            if stand.Parent and sHum and sHum.Parent then
+                idleTrack = playAnim(sHum, ASSETS.STAND_IDLE, 1, true, Enum.AnimationPriority.Idle)
+            end
+            isAttacking = false -- o seguidor normal traz o Stand de volta pro lado do boneco
+        end
+    end)
+    return true
 end
 
 -- ==================== NOVA FUNÇÃO GET STAND MODEL (IGNORA APENAS ACESSÓRIOS DO SCRIPT) ====================
@@ -2916,7 +3853,7 @@ local TimeFreeze = {
     PropList = {},
     PartProps = {"Transparency", "Color", "Size"},
     -- nomes de coisas criadas por este script (e seus filhos) que nunca congelam
-    IgnoreNames = {DioKnife = true, DioKnifeProp = true, RoadRoller = true, JojoSpeechBubble = true, TzeWindParticles = true, TS_Effect = true, TS_Bloom = true},
+    IgnoreNames = {DioKnife = true, DioKnifeProp = true, RoadRoller = true, JojoSpeechBubble = true, TzeWindParticles = true, TS_Effect = true, TS_Bloom = true, CineFX = true},
     Created = setmetatable({}, {__mode = "k"}), -- tudo que nasceu entre o clique e o congelamento (efeitos/sons do script)
     PreConn = nil,
     Sounds = {},
@@ -3469,8 +4406,10 @@ local function toggleTime()
     if isTimeStopped then
         -- ========== DESATIVAR TIME STOP ==========
         isTimeStopped = false
+        TimeFreeze.Session = (TimeFreeze.Session or 0) + 1 -- invalida o timer de duração pendente
         tsBtn.Text = "STOP"
         TimeFreeze.Stop() -- solta o mundo em lotes (antes de liberar as facas)
+        pcall(CINE.timeStopEnd) -- 🎬 poeira congelada volta a se mover
         
 lastUsed["TimeStop"] = tick()
 lockAbility("TimeStop")
@@ -3567,19 +4506,33 @@ showCooldownOnButton(tsBtn, "TimeStop")
         }):Play()
         
         local root = character:FindFirstChild("HumanoidRootPart")
-        local s = Instance.new("Sound", workspace) s.SoundId = ASSETS.TS_START_SFX s.Volume = 2 s:Play() Debris:AddItem(s, 5)
-        
+        local TSCFG = STAND_POSE.TimeStop
+        local standDoesIt = STAND_POSE.playTimeStop() -- com Stand ativo: o Stand vai pra frente e faz a animação (feita à mão); sem Stand: o boneco
+        local s = Instance.new("Sound", workspace)
+        s.SoundId = standDoesIt and TSCFG.SoundId or ASSETS.TS_START_SFX -- som novo só com o Stand; sem Stand continua o atual
+        s.Volume = 2
+        s:Play()
+        Debris:AddItem(s, standDoesIt and 15 or 5)
+        -- a camada grave do CINE reaproveita o som atual: com Stand ela não toca (o som atual saiu de cena)
+        if CINE.Sound.LayerOrig == nil then CINE.Sound.LayerOrig = CINE.Sound.Layer end
+        CINE.Sound.Layer = CINE.Sound.LayerOrig and not standDoesIt
+
         local tsAnimId = (math.random(1, 2) == 1) and ASSETS.ANIM_DIO or ASSETS.ANIM_DIO_VARIANT -- 50% normal / 50% Variant
         local tsTrack = nil
-        if not isPlayerR6() then -- RIG 6: sem animação no Time Stop
+        if not standDoesIt and not isPlayerR6() then -- RIG 6: sem animação no Time Stop
             tsTrack = playAnim(hum, tsAnimId, 2, false, Enum.AnimationPriority.Action)
         end
+
+        TimeFreeze.Session = (TimeFreeze.Session or 0) + 1
+        local session = TimeFreeze.Session
+        local freezeDelay = standDoesIt and TSCFG.FreezeTime or 1.5
+        local tsDuration = standDoesIt and TSCFG.Duration or TSCFG.NormalDuration
         
         if root then root.Anchored = true end
         showSpeechBubble(106366607174396, "right", 4)
         
         -- ========== APÓS 1.5 SEGUNDOS, LIBERA O CANCELAMENTO ==========
-        task.delay(1.5, function()
+        task.delay(freezeDelay, function()
             if not isTimeStopped then 
                 isTimeStopLocked = false
                 return 
@@ -3589,8 +4542,23 @@ showCooldownOnButton(tsBtn, "TimeStop")
             isTimeStopLocked = false
             
             TimeFreeze.Start() -- congelamento do Sandevistan
+
+            -- ⏳ Duração: só começa a contar quando o congelamento terminou de ativar por inteiro
+            -- (a varredura do mundo acaba quando TimeFreeze.ScanConn vira nil; teto de 5s de espera).
+            task.spawn(function()
+                local waited = 0
+                while isTimeStopped and TimeFreeze.Session == session and TimeFreeze.ScanConn and waited < 5 do
+                    waited = waited + task.wait()
+                end
+                if not (isTimeStopped and TimeFreeze.Session == session) then return end
+                task.wait(tsDuration)
+                if isTimeStopped and TimeFreeze.Session == session and not isTimeStopLocked then
+                    toggleTime() -- fim do tempo: solta o mundo (mesmo caminho do botão RESUME)
+                end
+            end)
+            EmitTimeStopVFX() -- VFX dourado original (posição original)
+            task.spawn(function() pcall(CINE.timeStopStart, root) end) -- 🎬 onda de choque + poeira: no mesmo instante em que os filtros de cor (TS_Effect) começam
             
-            EmitTimeStopVFX()
             
             cinematicZoom(1, 40)
             
@@ -4615,6 +5583,8 @@ lockAbility("Barragem")  -- Bloqueia imediatamente
 	local sparkAtt, sparks = createBarrageSparks(targetRoot)
 	local arms = BARRAGEM.createArms(stand, targetRoot)
 
+	local camCtl = nil -- 🎬 câmera da barragem (ideia 4)
+	do local okc, c = pcall(CINE.barrageCamStart, totalTime); if okc then camCtl = c end end
 	local finisherFired = false -- 1 finisher por barrage
 	local interrupted = false   -- alvo sumiu no meio (o som é cortado no fim)
 	local i = 0
@@ -4634,6 +5604,7 @@ lockAbility("Barragem")  -- Bloqueia imediatamente
 
 		-- ========== VFX DO BARRAGE ==========
 		if sparks then sparks:Emit(5) end
+		if camCtl then camCtl.hit(i) end
 		if i % 6 == 0 then
 			local dv = targetRoot.Position - root.Position
 			if dv.Magnitude > 0.01 then barrageRing(targetRoot.Position, dv.Unit, 9, WORLD_GOLD) end
@@ -4670,6 +5641,7 @@ lockAbility("Barragem")  -- Bloqueia imediatamente
 
 	if targetRoot and targetRoot.Parent and root and root.Parent then
 		if poseOk then state.finishT0 = os.clock() - StandPose.t0 end
+		if camCtl then camCtl.stop() end -- 🎬 FOV volta ao normal antes do soco final
 		standDist = 2.8 -- avança um pouco no golpe final
 		task.wait(windup)
 
@@ -4682,15 +5654,18 @@ lockAbility("Barragem")  -- Bloqueia imediatamente
 			if sparks then sparks:Emit(28) end
 			barrageScreenFlash()
 			cameraShake(0.4, 1.6)
+			if camCtl then camCtl.finish() end
 			cinematicZoom(0.5, 60)
+			pcall(CINE.finalImpact, targetRoot, {targetRoot.Parent, stand, character}) -- 🎬 pausa 0.08s + slow-mo (ideia 4)
 
-			local att = Instance.new("Attachment", targetRoot)
+			local att = Instance.new("Attachment", (targetRoot and targetRoot.Parent) and targetRoot or workspace)
 			local vel = Instance.new("LinearVelocity", att)
 			vel.MaxForce = math.huge
 			vel.VectorVelocity = hitDir * 650 + Vector3.new(0, 220, 0)
 			local rot = Instance.new("AngularVelocity", att)
 			rot.MaxTorque = math.huge
 			rot.AngularVelocity = Vector3.new(800, 1200, 800)
+			pcall(CINE.rampKnockback, vel, rot, vel.VectorVelocity, rot.AngularVelocity) -- 🎬 knockback em câmera lenta que acelera
 			Debris:AddItem(att, 0.8)
 		end
 
@@ -4709,6 +5684,7 @@ lockAbility("Barragem")  -- Bloqueia imediatamente
 	if followConn then followConn:Disconnect() end
 	if arms then arms.stop() end
 	cleanupBarrageTrails(trails)
+	if camCtl then camCtl.finish() end
 	if sparks then sparks.Enabled = false end
 	if sparkAtt then Debris:AddItem(sparkAtt, 1) end
 

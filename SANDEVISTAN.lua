@@ -347,7 +347,6 @@ local Sounds = {
     DASH_BACK = {id = "rbxassetid://93442668796353", volume = 1.5, pitch = 1, looped = false},
     SANDI_ON = {id = "rbxassetid://123844681344865", volume = 1.5, pitch = 1, looped = false},
     SANDI_OFF = {id = "rbxassetid://118534165523355", volume = 1.5, pitch = 1, looped = false},
-    SANDI_LOOP = {id = "rbxassetid://74707394872868", volume = 1.5, pitch = 1, looped = true},
     SANDI_FAILURE = {id = "rbxassetid://132281440773764", volume = 5, pitch = 1, looped = false},
     PSYCHOSIS = {id = "rbxassetid://113922641197855", volume = 2, pitch = 1, looped = false},  -- David crash out part 1 (5s)
     PSYCHOSIS2 = {id = "rbxassetid://89548438635345", volume = 2, pitch = 1, looped = false}, -- David crash out part 2 (4s)
@@ -366,6 +365,7 @@ task.spawn(function()
     local extraSounds = {
         "rbxassetid://97097078816969",  -- SystemRestore
         "rbxassetid://121480304779842", -- spawn
+        "rbxassetid://87407861133127",  -- loop do Sandevistan
     }
     local extraImages = {
         "rbxassetid://138778899925146", -- ícone da psicose
@@ -405,6 +405,12 @@ task.spawn(function()
     for _, inst in ipairs(list) do inst:Destroy() end
 end)
 
+local ScriptSounds, State, PsyBar, UI_Elements, SandiLoop, lastSandiClone, savedPositions, activeHighlights, originalGravity, originalPlayerJumpPower
+local originalWalkSpeeds, originalJumpPowers, originalAnimationSpeeds, originalSoundSpeeds, originalVelocityInstances, animationConnections, opticalToken, energyFill, energyPercentLabel, psyFill
+local psyPercentLabel, settingsMenu, DodgeMode, LiteMode, currentSet, cloneColorIndex, SandiLockTime, tocarMusica, Create, PlaySFX
+local CamShake, ScreenFade, Falar, FalasDano, ShowCooldownText, CreateHologramClone, TriggerSandevistanFailure, PulseAnimation
+local LastSandiActivationTime
+do -- bloco de escopo (libera locais; limite do Luau = 200)
 local NOME_ARQUIVO = "I Really Want to Stay at Your House.mp3"
 local GITHUB_URL = "https://github.com/Loader-Tester/Test-Sound/raw/refs/heads/main/I%20Really%20Want%20to%20Stay%20at%20Your%20House.mp3"
 
@@ -460,12 +466,12 @@ local function encontrarMusica()
 end
 
 -- Sons criados por ESTE script (não são pausados quando o tempo congela)
-local ScriptSounds = setmetatable({}, {__mode = "k"})
+ScriptSounds = setmetatable({}, {__mode = "k"})
 
 local VOLUME_MAXIMO = 0.9 
 local FADE_DURATION = 2.5 
 
-local function tocarMusica()
+function tocarMusica()
     if not Constants.MUSIC_ENABLED then return end
     local musicaId = encontrarMusica()
     if not musicaId then return end
@@ -533,7 +539,7 @@ function pararMusica(som)
     end
 end
 
-local State: SystemState = {
+State = {
     Energy = Constants.MAX_ENERGY,
     IsSandiActive = false,
     IsKiroshiActive = false,
@@ -554,7 +560,7 @@ local State: SystemState = {
 -- Sobe enquanto o Sandevistan está ativo e a cada uso/falha; desce sozinha quando você
 -- fica um tempo sem usar. Passou de 50% = zona de perigo (vermelho pulsando).
 -- Chegou em 100% = dispara a Cyberpsychosis e a barra reseta.
-local PsyBar = {
+PsyBar = {
     MAX = 100,
     -- ganhos (bem mais baixos que antes) --
     GAIN_SANDI = 1.1,     -- % por segundo com o Sandevistan ligado
@@ -632,48 +638,47 @@ function PsyBar.FailChance(key: string): number
 end
 
 
-local UI_Elements = {}
+UI_Elements = {}
 local ActiveCooldownFrames = {}
-local sandiLoopSound: Sound? = nil
-local lastSandiClone = 0
-local savedPositions = {}
-local activeHighlights = {}
-local originalGravity: number?
-local originalPlayerJumpPower: number?
-local originalWalkSpeeds: {[Humanoid]: number} = {}
-local originalJumpPowers: {[Humanoid]: number} = {}
-local originalAnimationSpeeds: {[AnimationTrack]: number} = {}
-local originalSoundSpeeds: {[Sound]: number} = {}
-local originalVelocityInstances: {[Instance]: Vector3} = {}
-local animationConnections: {RBXScriptConnection} = {}
-local opticalToken = 0
-local energyFill: Frame
-local energyPercentLabel: TextLabel
-local psyFill: Frame
-local psyPercentLabel: TextLabel
-local settingsMenu = nil 
-local DodgeMode = DefaultConfig.Settings.DodgeMode
-local LiteMode = DefaultConfig.Settings.LiteMode
-local currentSet = DefaultConfig.Settings.CurrentSet
-local cloneColorIndex = DefaultConfig.Settings.CloneColorIndex
+lastSandiClone = 0
+savedPositions = {}
+activeHighlights = {}
+-- (declarado antes do bloco) originalGravity: number?
+-- (declarado antes do bloco) originalPlayerJumpPower: number?
+originalWalkSpeeds = {}
+originalJumpPowers = {}
+originalAnimationSpeeds = {}
+originalSoundSpeeds = {}
+originalVelocityInstances = {}
+animationConnections = {}
+opticalToken = 0
+-- (declarado antes do bloco) energyFill: Frame
+-- (declarado antes do bloco) energyPercentLabel: TextLabel
+-- (declarado antes do bloco) psyFill: Frame
+-- (declarado antes do bloco) psyPercentLabel: TextLabel
+settingsMenu = nil 
+DodgeMode = DefaultConfig.Settings.DodgeMode
+LiteMode = DefaultConfig.Settings.LiteMode
+currentSet = DefaultConfig.Settings.CurrentSet
+cloneColorIndex = DefaultConfig.Settings.CloneColorIndex
 local originalClockTime = nil  
-local SandiLockTime = 0 local LastSandiActivationTime = 0
+SandiLockTime = 0; LastSandiActivationTime = 0
 
-local function Create(className: string, properties: {[string]: any})
+function Create(className: string, properties: {[string]: any})
     local instance = Instance.new(className)
     ScriptSounds[instance] = true -- (nome antigo: vale p/ qualquer instância criada pelo script)
     for prop, value in properties do instance[prop] = value end
     return instance
 end
 
-local function PlaySFX(soundConfig: {id: string, volume: number?, pitch: number?})
+function PlaySFX(soundConfig: {id: string, volume: number?, pitch: number?})
     local sound = Create("Sound", {SoundId = soundConfig.id, Volume = soundConfig.volume or 1, PlaybackSpeed = soundConfig.pitch or 1, Parent = HRP or Camera})
     sound:Play()
     Debris:AddItem(sound, 10)
     return sound
 end
 
-local function CamShake(intensity: number, duration: number)
+function CamShake(intensity: number, duration: number)
     if LiteMode then return end
     task.spawn(function()
         local startTime = os.clock()
@@ -687,7 +692,7 @@ local function CamShake(intensity: number, duration: number)
     end)
 end
 
-local function ScreenFade(durationIn: number, hold: number, durationOut: number, tint: Color3, sat: number?, cont: number?)
+function ScreenFade(durationIn: number, hold: number, durationOut: number, tint: Color3, sat: number?, cont: number?)
     if LiteMode then return end
     local cc = Create("ColorCorrectionEffect", {Name = "CyberFade", TintColor = Color3.new(1,1,1), Saturation = 0, Contrast = 0, Parent = Lighting})
     TweenService:Create(cc, TweenInfo.new(durationIn, Enum.EasingStyle.Quad), {TintColor = tint, Saturation = sat or 0.6, Contrast = cont or 0.25}):Play()
@@ -1062,7 +1067,7 @@ local function falaMostrar(texto, emo, inten, prio)
     end)
 end
 
-local function Falar(evento, forcar)
+function Falar(evento, forcar)
     if not FALAS_ATIVAS then return end
     if falaPsicoseAtiva() then return end   -- a Cyberpsychosis tem a propria legenda
     local def = EVENTOS[evento]
@@ -1082,7 +1087,7 @@ local function Falar(evento, forcar)
 end
 
 -- Reacao a dano (chamada no loop de vida)
-local function FalasDano(dano)
+function FalasDano(dano)
     if not Humanoid then return end
     if Humanoid.Health > 0 and Humanoid.Health / math.max(1, Humanoid.MaxHealth) < 0.25 then
         Falar("vida_baixa")
@@ -1201,7 +1206,7 @@ local function BuildAbilityIcon(parent, kind, color, zindex, strokePx)
     return holder, setColor, fade
 end
 
-local function ShowCooldownText(name: string, duration: number, color: Color3)
+function ShowCooldownText(name: string, duration: number, color: Color3)
     task.spawn(function()
         local gui = Player.PlayerGui:FindFirstChild("CyberRebuilt")
         if not gui then return end
@@ -1350,7 +1355,7 @@ local function ShowCooldownText(name: string, duration: number, color: Color3)
     end)
 end
 
-local function CreateHologramClone(delay: number, duration: number, endTransparency: number, offsetX: number, offsetY: number, offsetZ: number, cloneType: string, customCFrame: CFrame?)
+function CreateHologramClone(delay: number, duration: number, endTransparency: number, offsetX: number, offsetY: number, offsetZ: number, cloneType: string, customCFrame: CFrame?)
     if LiteMode then return end
     
     if not Character or not Character.Parent then return end
@@ -1667,7 +1672,7 @@ function PsyBar.Use(key: string): boolean
     return false
 end
 
-local function TriggerSandevistanFailure()
+function TriggerSandevistanFailure()
     PsyBar.Add(PsyBar.GAIN_FAILURE)
     PlaySFX(Sounds.SANDI_FAILURE)
     Falar("sandi_falha", true)
@@ -1716,7 +1721,7 @@ local function ApplyGlitchEffect()
     end)
 end
 
-local function PulseAnimation(object)
+function PulseAnimation(object)
     task.spawn(function()
         while object.Parent do
             TweenService:Create(object, TweenInfo.new(0.8, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut), {
@@ -1752,6 +1757,7 @@ local function ApplyGlitchEffect()
         task.delay(0.7, function() cc:Destroy() blur:Destroy() end)
     end)
 end
+end -- fim do bloco de escopo
 
 local function PulseAnimation(object)
     task.spawn(function()
@@ -4138,8 +4144,159 @@ PsiModule = Module
 end)
 
 
+-- ============================================================
+-- SANDI LOOP: toca enquanto o Sandevistan está ativo, em loop sem emenda.
+-- 2 vozes alternadas com crossfade equal-power: a próxima entra do começo enquanto a
+-- atual some, então não existe corte seco na volta. Vozes ficam no SoundService
+-- (não são clonadas junto com o personagem) e qualquer sobra com o mesmo nome é
+-- destruída antes de iniciar.
+-- ============================================================
+SandiLoop = {
+    ID = "rbxassetid://87407861133127",
+    VOLUME = 0.3,
+    PITCH = 1,
+    CUT = 0,          -- segundos cortados do FINAL do áudio (0 = usa o áudio inteiro)
+    XFADE = 0.5,      -- duração do crossfade entre voltas (s)
+    FADE_IN = 0.35,   -- fade ao iniciar
+    FADE_OUT = 0.5,   -- fade ao desligar
+    Voices = nil,
+    Gain = {0, 0},
+    Cur = 1,
+    Next = 0,         -- 0 = sem crossfade em andamento
+    XTime = 0,
+    Master = 0,
+    Wanted = false,
+    Conn = nil,
+}
+
+function SandiLoop.Sweep()
+    for _, ch in ipairs(SoundService:GetChildren()) do
+        if ch.Name == "SandiLoopVoice" then
+            pcall(function() ch:Stop() ch:Destroy() end)
+        end
+    end
+end
+
+function SandiLoop.Ensure()
+    local V = SandiLoop.Voices
+    if V and V[1].Parent and V[2].Parent then return V end
+    SandiLoop.Sweep()
+    V = {}
+    for i = 1, 2 do
+        V[i] = Create("Sound", {
+            Name = "SandiLoopVoice",
+            SoundId = SandiLoop.ID,
+            Volume = 0,
+            PlaybackSpeed = SandiLoop.PITCH,
+            Looped = false,
+            Parent = SoundService,
+        })
+    end
+    SandiLoop.Voices = V
+    return V
+end
+
+function SandiLoop.Step(dt: number)
+    local V = SandiLoop.Voices
+    if not V or not V[1].Parent or not V[2].Parent then
+        SandiLoop.Destroy()
+        return
+    end
+    if not State.IsSandiActive then SandiLoop.Wanted = false end -- rede de segurança
+
+    -- master (fade in/out)
+    local target = SandiLoop.Wanted and 1 or 0
+    local rate = dt / (target == 1 and SandiLoop.FADE_IN or SandiLoop.FADE_OUT)
+    if SandiLoop.Master < target then
+        SandiLoop.Master = math.min(target, SandiLoop.Master + rate)
+    elseif SandiLoop.Master > target then
+        SandiLoop.Master = math.max(target, SandiLoop.Master - rate)
+    end
+    if not SandiLoop.Wanted and SandiLoop.Master <= 0 then
+        SandiLoop.Destroy()
+        return
+    end
+
+    local cur = V[SandiLoop.Cur]
+    local xf = SandiLoop.XFADE
+    local len = cur.TimeLength
+    local loopEnd = len - SandiLoop.CUT
+
+    if len > 0 and loopEnd > xf * 2 + 0.2 then
+        cur.Looped = false
+        if SandiLoop.Next == 0 then
+            if not cur.Playing then
+                cur.TimePosition = 0 -- terminou sozinho (hitch): recomeça
+                cur:Play()
+            elseif cur.TimePosition >= loopEnd - xf then
+                local nxt = 3 - SandiLoop.Cur
+                V[nxt].TimePosition = 0
+                V[nxt]:Play()
+                SandiLoop.Next = nxt
+                SandiLoop.XTime = 0
+            end
+        end
+    else
+        cur.Looped = true -- áudio curto ou ainda carregando: loop nativo
+    end
+
+    if SandiLoop.Next ~= 0 then
+        SandiLoop.XTime += dt
+        local t = math.clamp(SandiLoop.XTime / xf, 0, 1)
+        SandiLoop.Gain[SandiLoop.Cur] = math.cos(t * math.pi / 2)
+        SandiLoop.Gain[SandiLoop.Next] = math.sin(t * math.pi / 2)
+        if t >= 1 then
+            V[SandiLoop.Cur]:Stop()
+            SandiLoop.Gain[SandiLoop.Cur] = 0
+            SandiLoop.Cur = SandiLoop.Next
+            SandiLoop.Next = 0
+        end
+    else
+        SandiLoop.Gain[SandiLoop.Cur] = 1
+    end
+
+    local m = SandiLoop.Master
+    local vol = SandiLoop.VOLUME * (m * m * (3 - 2 * m)) -- smoothstep
+    for i = 1, 2 do
+        V[i].Volume = vol * SandiLoop.Gain[i]
+    end
+end
+
+function SandiLoop.Start()
+    if not State.IsSandiActive then return end
+    SandiLoop.Wanted = true
+    if SandiLoop.Conn then return end -- já tocando (ou em fade-out): só volta a subir
+    local V = SandiLoop.Ensure()
+    SandiLoop.Cur = 1
+    SandiLoop.Next = 0
+    SandiLoop.XTime = 0
+    SandiLoop.Master = 0
+    SandiLoop.Gain = {1, 0}
+    V[1].TimePosition = 0
+    V[1]:Play()
+    SandiLoop.Conn = RunService.Heartbeat:Connect(SandiLoop.Step)
+end
+
+function SandiLoop.Stop()
+    SandiLoop.Wanted = false -- o Heartbeat faz o fade-out e destrói
+end
+
+function SandiLoop.Destroy()
+    SandiLoop.Wanted = false
+    if SandiLoop.Conn then SandiLoop.Conn:Disconnect() SandiLoop.Conn = nil end
+    local V = SandiLoop.Voices
+    if V then
+        for _, snd in ipairs(V) do pcall(function() snd:Stop() snd:Destroy() end) end
+    end
+    SandiLoop.Voices = nil
+    SandiLoop.Master = 0
+    SandiLoop.Gain = {0, 0}
+    SandiLoop.Next = 0
+    SandiLoop.Sweep()
+end
+
 local function CleanupSandiSounds()
-    if sandiLoopSound then sandiLoopSound:Stop() sandiLoopSound:Destroy() sandiLoopSound = nil end
+    SandiLoop.Destroy()
 end
 
 local function ExecDodge(enemyPart: BasePart?)
@@ -4994,8 +5151,8 @@ local function ResetSandi()
     -- Restaura FOV da câmera
     TweenService:Create(Camera, TweenInfo.new(0.6), {FieldOfView = 70}):Play()
 
-    -- Para o som de loop
-    CleanupSandiSounds()
+    -- Para o som de loop (com fade-out)
+    SandiLoop.Stop()
 
     -- Restaura gravidade
     if originalGravity then
@@ -5068,50 +5225,90 @@ end
 end
 
 local function PlayActivationSequence()
-    local gui = Player.PlayerGui:FindFirstChild("CyberRebuilt")
-    if not gui then return end
-    
+    local pg = Player:FindFirstChildOfClass("PlayerGui")
+    if not pg then return end
+
+    -- TELA CHEIA REAL: IgnoreGuiInset só tira a barra do topo; ScreenInsets = None também
+    -- tira notch/área segura do celular. Os efeitos ficam um pouco maiores que a tela
+    -- (centralizados) pra nunca sobrar borda.
+    local function telaCheia(nome, ordem)
+        local old = pg:FindFirstChild(nome)
+        if old then old:Destroy() end
+        local g = Instance.new("ScreenGui")
+        g.Name = nome
+        g.IgnoreGuiInset = true
+        g.ResetOnSpawn = false
+        g.DisplayOrder = ordem
+        g.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+        pcall(function() g.ScreenInsets = Enum.ScreenInsets.None end)
+        g.Parent = pg
+        return g
+    end
+
+    local fxGui = telaCheia("SandiFullscreenFX", 10)
+
     local overlay = Create("ImageLabel", {
-        Name = "SandiTextureOverlay", 
-        Size = UDim2.new(1, 0, 1, 0), 
-        Position = UDim2.new(0, 0, 0, 0), 
-        BackgroundTransparency = 1, 
-        ImageTransparency = 0.10, 
-        ZIndex = 100, 
-        Parent = gui
+        Name = "SandiTextureOverlay",
+        AnchorPoint = Vector2.new(0.5, 0.5),
+        Position = UDim2.fromScale(0.5, 0.5),
+        Size = UDim2.fromScale(1.04, 1.04),
+        BackgroundTransparency = 1,
+        ImageTransparency = 0.10,
+        ZIndex = 100,
+        Parent = fxGui
     })
-    
+
     local totalFrames = #SANDI_TEXTURES
     local frameDuration = 0.08
     local totalDuration = totalFrames * frameDuration
-    
+
     local tempoInicial = os.clock()
     local frameAtual = 1
     overlay.Image = SANDI_TEXTURES[1]
-    
+
     local conexaoIntro
     conexaoIntro = RunService.RenderStepped:Connect(function()
         if not overlay or not overlay.Parent then
             conexaoIntro:Disconnect()
             return
         end
-        
+
         local tempoDecorrido = os.clock() - tempoInicial
         local progresso = math.clamp(tempoDecorrido / totalDuration, 0, 1)
         local proximoFrame = math.floor(progresso * (totalFrames - 1)) + 1
-        
+
         if proximoFrame ~= frameAtual then
             frameAtual = proximoFrame
             overlay.Image = SANDI_TEXTURES[frameAtual]
         end
-        
+
         if progresso >= 1 then
             conexaoIntro:Disconnect()
-            
+
+            -- fim da animação: flash branco por cima de tudo (passa da área segura) + som em loop
+            if State.IsSandiActive then
+                local flashGui = telaCheia("SandiFlashFX", 1000)
+                local flash = Create("Frame", {
+                    Name = "SandiFlash",
+                    AnchorPoint = Vector2.new(0.5, 0.5),
+                    Position = UDim2.fromScale(0.5, 0.5),
+                    Size = UDim2.fromScale(1.2, 1.2),
+                    BackgroundColor3 = Color3.new(1, 1, 1),
+                    BackgroundTransparency = 0,
+                    BorderSizePixel = 0,
+                    ZIndex = 1,
+                    Parent = flashGui
+                })
+                local flashTween = TweenService:Create(flash, TweenInfo.new(0.5, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {BackgroundTransparency = 1})
+                flashTween.Completed:Connect(function() flashGui:Destroy() end)
+                flashTween:Play()
+                SandiLoop.Start()
+            end
+
             local fade = TweenService:Create(overlay, TweenInfo.new(0.2), {ImageTransparency = 1})
             fade:Play()
             fade.Completed:Connect(function()
-                overlay:Destroy()
+                fxGui:Destroy()
             end)
         end
     end)
@@ -5216,7 +5413,9 @@ local function ExecSandi()
         
         -- Remove scripts da cópia
         for _, v in pairs(charClone:GetDescendants()) do
-            if v:IsA("Script") or v:IsA("LocalScript") then v:Destroy() end
+            -- Sound também: clonar um som tocando dentro do ViewportFrame (PlayerGui) faz o clone
+            -- tocar sozinho pra sempre -> era o "loop infinito" ao ligar correndo.
+            if v:IsA("Script") or v:IsA("LocalScript") or v:IsA("Sound") then v:Destroy() end
         end
         
         -- Cria a GUI
@@ -5294,14 +5493,6 @@ local function ExecSandi()
     
     -- Loop de drenagem de energia e clones holográficos
     lastSandiClone = 0
-    sandiLoopSound = Create("Sound", {
-        SoundId = Sounds.SANDI_LOOP.id,
-        Volume = Sounds.SANDI_LOOP.volume,
-        PlaybackSpeed = Sounds.SANDI_LOOP.pitch,
-        Looped = true,
-        Parent = HRP
-    })
-    sandiLoopSound:Play()
     
     -- Ajustes de walk speed e outros efeitos lentos
     for _, hum in pairs(workspace:GetDescendants()) do
@@ -6373,6 +6564,8 @@ local function ExecDash()
     Debris:AddItem(dashSignal, 0.4)
 end
 
+local PhaseGhost, ExecKiroshi, ResetOptical, ExecOptical, UpdateKeybind, BindAllKeybinds, AplicarSet
+do -- bloco de escopo (libera locais; limite do Luau = 200)
 local KIROSHI_FADE_IN = 0.35
 local KIROSHI_FADE_OUT = 0.6
 local KIROSHI_HL_FILL = 0.85
@@ -6661,7 +6854,7 @@ end
 Constants.KiroshiVP = KiroshiVP
 end
 
-local function ExecKiroshi()
+function ExecKiroshi()
     if State.IsKiroshiActive then
         if Constants.KiroshiStop and os.clock() - (Constants.KiroshiStartT or 0) > 0.4 then Constants.KiroshiStop() end
         return
@@ -6857,7 +7050,7 @@ local phaseEndingSince = nil
 local phasePrevShake = 0
 local phaseStart = 0
 local PHASE_EXIT_GRACE = 1.5
-local PhaseGhost = {
+PhaseGhost = {
     Extra = 0,          -- 0 = clone 100% igual ao boneco (suba p/ 0.2~0.4 se quiser translucido)
     EmergeTime = 0.35,  -- tempo dos clones saindo do corpo ao ativar
     RetractTime = 0.2,  -- tempo dos clones voltando pro corpo ao acabar
@@ -7248,7 +7441,7 @@ local function PhaseScreenOut()
     end)
 end
 
-local function ResetOptical()
+function ResetOptical()
     if not State.IsOpticalActive then return end
     opticalToken += 1
     State.IsOpticalActive = false
@@ -7267,7 +7460,7 @@ local function ResetOptical()
     end
 end
 
-local function ExecOptical()
+function ExecOptical()
     if State.IsSandiActive then return end
     if State.IsOpticalActive or phaseChar then return end
     if os.clock() < State.Cooldowns.OPTICAL then return end
@@ -7365,7 +7558,7 @@ local function ExecOptical()
     end)
 end
 
-local function UpdateKeybind(ability)
+function UpdateKeybind(ability)
     ContextActionService:UnbindAction(AbilityActions[ability])
     ContextActionService:BindAction(AbilityActions[ability], function(_, inputState)
         if inputState == Enum.UserInputState.Begin then
@@ -7379,7 +7572,7 @@ local function UpdateKeybind(ability)
     end, false, CurrentKeybinds[ability])
 end
 
-local function BindAllKeybinds()
+function BindAllKeybinds()
     for ab in pairs(CurrentKeybinds) do UpdateKeybind(ab) end
 end
 
@@ -7468,11 +7661,12 @@ function Constants.EquiparEm(character, listaIds, snap)
     end
 end
 
-local function AplicarSet(listaIds)
+function AplicarSet(listaIds)
     local character = Player.Character or Player.CharacterAdded:Wait()
     LimparAcessorios()
     Constants.EquiparEm(character, listaIds, false)
 end
+end -- fim do bloco de escopo
 
 local function MakeDraggable(movable: Frame, hit: GuiObject)
     hit = hit or movable
@@ -8106,104 +8300,53 @@ local function BuildUI()
         TweenService:Create(lockScale, TweenInfo.new(0.15, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {Scale = 1.06}):Play()
     end)
 
-    local ABILITY_ICON = {DashBtn = "dash", SandiBtn = "sandi", KiroshiBtn = "kiroshi", OpticalBtn = "optical", DodgeBtn = "dodge"}
     local ABILITY_CD = {DashBtn = "DASH", SandiBtn = "SANDI", KiroshiBtn = "KIROSHI", OpticalBtn = "OPTICAL", DodgeBtn = "DODGE"}
     local ABILITY_KEY = {DashBtn = "Dash", SandiBtn = "Sandi", KiroshiBtn = "Kiroshi", OpticalBtn = "Optical", DodgeBtn = "Dodge"}
 
     local function CreateSkillBtn(key, color, pos, name, func)
-        local btnContainer = Create("Frame", {Name = name .. "Container", Size = UDim2.new(0, 56, 0, 56), Position = savedPositions[name] or pos, BackgroundTransparency = 1, Parent = gui})
+        local btnContainer = Create("Frame", {Name = name .. "Container", Size = UDim2.new(0, 54, 0, 54), Position = savedPositions[name] or pos, BackgroundTransparency = 1, Parent = gui})
 
-        local btn = Create("TextButton", {Name = name, Size = UDim2.new(1, 0, 1, 0), Text = "", BackgroundColor3 = Color3.new(1, 1, 1), AutoButtonColor = false, BorderSizePixel = 0, Parent = btnContainer})
-        Create("UICorner", {CornerRadius = UDim.new(0, 6), Parent = btn})
-        Create("UIGradient", {Color = ColorSequence.new(Color3.fromRGB(20, 24, 40), Color3.fromRGB(4, 5, 10)), Rotation = 90, Parent = btn})
-        local strokeMain = Create("UIStroke", {Color = color, Thickness = 2, Transparency = 0.1, Parent = btn})
-        local glow = Create("UIStroke", {Color = color, Thickness = 6, Transparency = 0.85, ApplyStrokeMode = Enum.ApplyStrokeMode.Border, Parent = btn})
-        local scale = Create("UIScale", {Scale = 1, Parent = btn})
+        local btn = Create("TextButton", {Name = name, Size = UDim2.new(1, 0, 1, 0), Text = key, BackgroundColor3 = Colors.UI_DARK, TextColor3 = color, Font = Enum.Font.SciFi, TextSize = 21, AutoButtonColor = false, Parent = btnContainer})
+        Create("UITextSizeConstraint", {MaxTextSize = 21, MinTextSize = 10, Parent = btn})
 
-        -- cantoneiras
-        local brackets = {}
-        for _, c in ipairs({{0, 0}, {1, 0}, {0, 1}, {1, 1}}) do
-            local ax, ay = c[1], c[2]
-            local ox = (ax == 0) and 3 or -3
-            local oy = (ay == 0) and 3 or -3
-            for _, sz in ipairs({UDim2.new(0, 7, 0, 2), UDim2.new(0, 2, 0, 7)}) do
-                table.insert(brackets, Create("Frame", {Size = sz, AnchorPoint = Vector2.new(ax, ay), Position = UDim2.new(ax, ox, ay, oy), BackgroundColor3 = color, BorderSizePixel = 0, ZIndex = 3, Parent = btn}))
-            end
-        end
-
-        -- ícone desenhado
-        local iconHost = Create("Frame", {Size = UDim2.new(0, 28, 0, 28), Position = UDim2.new(0.5, -14, 0, 6), BackgroundTransparency = 1, ZIndex = 3, Parent = btn})
-        local _, setIconColor = BuildAbilityIcon(iconHost, ABILITY_ICON[name] or "warn", color, 3, 2)
-
-        -- divisor + tecla
-        local divider = Create("Frame", {Size = UDim2.new(1, -16, 0, 1), Position = UDim2.new(0, 8, 1, -19), BackgroundColor3 = color, BackgroundTransparency = 0.7, BorderSizePixel = 0, ZIndex = 3, Parent = btn})
-        local chip = Create("TextLabel", {Size = UDim2.new(1, -8, 0, 12), Position = UDim2.new(0, 4, 1, -17), BackgroundTransparency = 1, Text = key, TextColor3 = color, Font = Enum.Font.Code, TextSize = 11, TextScaled = true, ZIndex = 3, Parent = btn})
-        Create("UITextSizeConstraint", {MaxTextSize = 11, MinTextSize = 7, Parent = chip})
-
-        -- camada de cooldown (esvazia conforme o tempo passa) + contagem
-        local cdOverlay = Create("Frame", {Size = UDim2.new(1, 0, 0, 0), AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 0, 1, 0), BackgroundColor3 = Color3.new(0, 0, 0), BackgroundTransparency = 0.3, BorderSizePixel = 0, Visible = false, ZIndex = 4, Parent = btn})
-        Create("UICorner", {CornerRadius = UDim.new(0, 6), Parent = cdOverlay})
-        local cdEdge = Create("Frame", {Size = UDim2.new(1, 0, 0, 2), BackgroundColor3 = color, BorderSizePixel = 0, ZIndex = 5, Parent = cdOverlay})
-        local cdText = Create("TextLabel", {Size = UDim2.new(1, 0, 0, 18), Position = UDim2.new(0, 0, 0.5, -9), BackgroundTransparency = 1, Text = "", TextColor3 = Color3.fromRGB(235, 245, 255), Font = Enum.Font.Code, TextSize = 15, TextStrokeTransparency = 0.5, Visible = false, ZIndex = 6, Parent = btn})
-
-        local function applyAccent(c)
-            strokeMain.Color = c
-            glow.Color = c
-            for _, b in ipairs(brackets) do b.BackgroundColor3 = c end
-            divider.BackgroundColor3 = c
-            chip.TextColor3 = c
-            cdEdge.BackgroundColor3 = c
-            setIconColor(c)
-        end
+        local strokeOuter = Create("UIStroke", {Color = color, Thickness = 3.5, Transparency = 0.25, Parent = btn})
+        Create("UIStroke", {Color = Colors.CYBER_CHROME, Thickness = 1.2, Transparency = 0.5, Parent = btn})
+        Create("UICorner", {CornerRadius = UDim.new(0, 14), Parent = btn})
+        local gradient = Create("UIGradient", {Color = ColorSequence.new(Colors.UI_DARK, color:Lerp(Colors.UI_NEON, 0.45)), Rotation = 35, Parent = btn})
+        local glow = Create("UIStroke", {Color = Colors.UI_GLOW, Thickness = 4.5, Transparency = 0.78, ApplyStrokeMode = Enum.ApplyStrokeMode.Border, Parent = btn})
 
         btn.MouseEnter:Connect(function()
-            TweenService:Create(scale, TweenInfo.new(0.12), {Scale = 1.06}):Play()
-            TweenService:Create(glow, TweenInfo.new(0.12), {Transparency = 0.45}):Play()
+            TweenService:Create(btn, TweenInfo.new(0.15, Enum.EasingStyle.Quad), {BackgroundColor3 = color:Lerp(Colors.CYBER_ORANGE, 0.3)}):Play()
+            TweenService:Create(glow, TweenInfo.new(0.15), {Transparency = 0.35}):Play()
+            TweenService:Create(strokeOuter, TweenInfo.new(0.15), {Thickness = 4.2}):Play()
         end)
         btn.MouseLeave:Connect(function()
-            TweenService:Create(scale, TweenInfo.new(0.15), {Scale = 1}):Play()
-            TweenService:Create(glow, TweenInfo.new(0.2), {Transparency = 0.85}):Play()
+            TweenService:Create(btn, TweenInfo.new(0.2, Enum.EasingStyle.Quad), {BackgroundColor3 = Colors.UI_DARK}):Play()
+            TweenService:Create(glow, TweenInfo.new(0.2), {Transparency = 0.78}):Play()
+            TweenService:Create(strokeOuter, TweenInfo.new(0.2), {Thickness = 3.5}):Play()
         end)
+
         btn.MouseButton1Down:Connect(function()
             if not State.EditMode then
-                TweenService:Create(scale, TweenInfo.new(0.08, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {Scale = 0.92}):Play()
+                TweenService:Create(btn, TweenInfo.new(0.08, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {Size = UDim2.new(0.9, 0, 0.9, 0), BackgroundColor3 = color}):Play()
                 func()
             end
         end)
         btn.MouseButton1Up:Connect(function()
             if not State.EditMode then
-                TweenService:Create(scale, TweenInfo.new(0.18, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {Scale = 1.06}):Play()
+                TweenService:Create(btn, TweenInfo.new(0.18, Enum.EasingStyle.Back, Enum.EasingDirection.In), {Size = UDim2.new(1, 0, 1, 0), BackgroundColor3 = Colors.UI_DARK}):Play()
             end
         end)
 
-        -- cooldown no botão + tecla atual (acompanha o rebind)
-        local cdKey = ABILITY_CD[name]
+        TweenService:Create(btn, TweenInfo.new(2.2, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true), {Rotation = 2.8}):Play()
+
+        -- tecla atual (acompanha o rebind)
         local abKey = ABILITY_KEY[name]
         task.spawn(function()
-            local lastUntil, total, wasCd = 0, 1, false
             while btn.Parent do
-                local untilT = (cdKey and State.Cooldowns[cdKey]) or 0
-                local remaining = untilT - os.clock()
-                if remaining > 0.05 then
-                    if untilT ~= lastUntil then
-                        lastUntil = untilT
-                        total = math.max(remaining, 0.1)
-                    end
-                    wasCd = true
-                    cdOverlay.Visible = true
-                    cdOverlay.Size = UDim2.new(1, 0, math.clamp(remaining / total, 0, 1), 0)
-                    cdText.Visible = true
-                    cdText.Text = remaining >= 10 and string.format("%d", math.ceil(remaining)) or string.format("%.1f", remaining)
-                elseif wasCd then
-                    wasCd = false
-                    cdOverlay.Visible = false
-                    cdText.Visible = false
-                    glow.Transparency = 0.2
-                    TweenService:Create(glow, TweenInfo.new(0.5), {Transparency = 0.85}):Play()
-                end
                 local kb = abKey and CurrentKeybinds[abKey]
-                if kb and chip.Text ~= kb.Name then chip.Text = kb.Name end
-                task.wait()
+                if kb and btn.Text ~= kb.Name then btn.Text = kb.Name end
+                task.wait(0.25)
             end
         end)
 
@@ -8213,7 +8356,10 @@ local function BuildUI()
         if name == "SandiBtn" then
             task.spawn(function()
                 while btn.Parent do
-                    applyAccent(Color3.fromHSV((os.clock() % 4.5) / 4.5, 1, 1))
+                    local rainbowColor = Color3.fromHSV((os.clock() % 4.5) / 4.5, 1, 1)
+                    btn.TextColor3 = rainbowColor
+                    strokeOuter.Color = rainbowColor
+                    gradient.Color = ColorSequence.new(Colors.UI_DARK, rainbowColor)
                     task.wait()
                 end
             end)
@@ -8789,24 +8935,13 @@ local PsyGlitch = {
     SLIDE_START = 35,        -- % onde entra o deslocamento de peça (slide)
     LAG_START = 45,          -- % onde entra a peça travada na pose antiga (lag)
     TEAR_START = 60,         -- % onde entram os rasgos do corpo (metade de cima/baixo/inteiro)
-    SLICE_START = 50,        -- % onde entram as FATIAS HORIZONTAIS de tela (datamosh / scan glitch)
     RATE = 1,                -- frequência dos glitches (2 = o dobro, 0.5 = metade)
     MAX_PART_OFFSET = 1.1,   -- deslocamento máximo de uma peça em studs (em 100% da barra)
     MAX_ECHO_OFFSET = 1.4,   -- deslocamento máximo dos clones do corpo em studs (em 100%)
     TINT_CHANCE = 0,         -- chance de o clone piscar em neon (ciano/magenta/vermelho). 0 = sempre a cor real do boneco
-    -- ---- config das fatias horizontais (clone 2D cortado em faixas que saltam pro lado) ----
-    SLICE_COUNT = 4,         -- número de fatias (3–6; 0 = desativa)
-    SLICE_MAX_SHIFT = 0.28,  -- deslocamento máximo de cada fatia em fração da altura do boneco na tela
-    SLICE_CHUNK = 4,         -- pixels de granularidade do deslocamento (visual "travado", estilo Edgerunners)
-    SLICE_LIFE = {0.05, 0.14}, -- {min, max} de vida de cada fatia em segundos
-    SLICE_STILL = 0.38,      -- chance de uma fatia ficar parada (sem deslocar) a cada reroll
-    SLICE_JITTER = 0.03,     -- de quanto em quanto tempo uma fatia reroleia o deslocamento
     Active = {},             -- (compatibilidade, não usado)
     VP = {gui = nil, vp = nil, recs = {}, used = {}, map = {}, clone = nil, char = nil, nextAt = 0, conn = nil,
           echoes = {}, partCount = 0, partCheckAt = 0, buildRetry = 0},
-    -- ---- estado das fatias (ScreenGui separado, sem conflito com o VP de peças) ----
-    SL = {gui = nil, vp = nil, clone = nil, char = nil, conn = nil, slices = {}, template = nil,
-          tmplChar = nil, tmplReals = {}, tmplCount = 0},
 }
 
 local TINTS = {Color3.fromRGB(0, 240, 255), Color3.fromRGB(255, 0, 140), Color3.fromRGB(255, 30, 30)}
@@ -9068,241 +9203,6 @@ local function vpSyncLight(vp)
     return ok
 end
 
--- ============================================================
--- FATIAS HORIZONTAIS DA BARRA DE CYBERPHYSICOSIS
--- Clone do boneco em ViewportFrames recortados por faixa, igual ao Test_Fatias_Glitch.
--- Ativa a partir de PsyGlitch.SLICE_START % (padrão 50 %) e cresce com a barra.
--- ============================================================
-
-local SL_TINTS = {
-    Color3.fromRGB(255, 255, 255), Color3.fromRGB(255, 255, 255),
-    Color3.fromRGB(0, 240, 255), Color3.fromRGB(255, 0, 140), Color3.fromRGB(255, 30, 30),
-}
-
-local function slIsJunk(d)
-    return d:IsA("LuaSourceContainer") or d:IsA("Sound") or d:IsA("ParticleEmitter") or d:IsA("Trail")
-        or d:IsA("Beam") or d:IsA("Highlight") or d:IsA("BillboardGui") or d:IsA("ForceField")
-        or d:IsA("Fire") or d:IsA("Smoke") or d:IsA("Sparkles") or d:IsA("Light")
-        or d:IsA("JointInstance") or d:IsA("WeldConstraint") or d:IsA("Constraint") or d:IsA("BodyMover")
-end
-
--- molde: clone do personagem que é copiado para cada faixa
-local function slBuildTemplate(char)
-    local SL = PsyGlitch.SL
-    if SL.template then pcall(function() SL.template:Destroy() end) SL.template = nil end
-    local byId, n = {}, 0
-    for _, d in ipairs(char:GetDescendants()) do
-        if d:IsA("BasePart") then
-            n += 1; byId[n] = d; d:SetAttribute("SlPsyId", n)
-        end
-    end
-    local was = char.Archivable
-    char.Archivable = true
-    local ok, clone = pcall(function() return char:Clone() end)
-    char.Archivable = was
-    for _, d in ipairs(byId) do if d.Parent then d:SetAttribute("SlPsyId", nil) end end
-    if not ok or not clone then return false end
-    for _, c in ipairs(clone:GetDescendants()) do
-        if c:IsA("BasePart") then
-            c.Anchored = true; c.CanCollide = false; c.CanQuery = false
-            c.CanTouch = false; c.CastShadow = false
-        elseif slIsJunk(c) then
-            c:Destroy()
-        end
-    end
-    local hum = clone:FindFirstChildOfClass("Humanoid")
-    if hum then
-        hum.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None
-        hum.HealthDisplayType = Enum.HumanoidHealthDisplayType.AlwaysOff
-    end
-    SL.template, SL.tmplChar, SL.tmplReals, SL.tmplCount = clone, char, byId, n
-    return true
-end
-
--- cria um clone rápido do template para dentro de um viewport de fatia
-local function slNewSliceClone(vp)
-    local SL = PsyGlitch.SL
-    local m = SL.template:Clone()
-    local list = {}
-    for _, c in ipairs(m:GetDescendants()) do
-        if c:IsA("BasePart") then
-            local id = c:GetAttribute("SlPsyId")
-            local real = id and SL.tmplReals[id]
-            if real then table.insert(list, {real, c}) end
-        end
-    end
-    m.Parent = vp
-    return list
-end
-
--- garante o ScreenGui + ViewportFrames das fatias
-local function slEnsure()
-    local SL = PsyGlitch.SL
-    local char = Character
-    if not char or not char.Parent then return false end
-    local pg = Player:FindFirstChildOfClass("PlayerGui")
-    if not pg then return false end
-    -- refaz se o personagem mudou ou o template sumiu
-    if SL.tmplChar ~= char or SL.tmplCount == 0 then
-        if not slBuildTemplate(char) then return false end
-    end
-    local n = PsyGlitch.SLICE_COUNT
-    if n <= 0 then return false end
-    -- refaz o gui se necessário
-    if not SL.gui or not SL.gui.Parent or #SL.slices ~= n then
-        -- limpa o antigo
-        if SL.conn then SL.conn:Disconnect() SL.conn = nil end
-        if SL.gui then SL.gui:Destroy() end
-        SL.slices = {}
-        local g = Instance.new("ScreenGui")
-        g.Name = "PsySliceGlitchFX"
-        g.IgnoreGuiInset = true
-        g.ResetOnSpawn = false
-        g.DisplayOrder = 851   -- um acima do PsyViewportGlitch (850)
-        g.Parent = pg
-        local cam = Workspace.CurrentCamera
-        for _ = 1, n do
-            local band = Instance.new("Frame")
-            band.BackgroundTransparency = 1
-            band.BorderSizePixel = 0
-            band.ClipsDescendants = true
-            band.Visible = false
-            band.Parent = g
-            local vpf = Instance.new("ViewportFrame")
-            vpf.BackgroundTransparency = 1
-            vpf.BorderSizePixel = 0
-            vpf.CurrentCamera = cam
-            vpSyncLight(vpf)
-            vpf.Parent = band
-            local pairs_ = slNewSliceClone(vpf)
-            table.insert(SL.slices, {band = band, vpf = vpf, pairs = pairs_, dx = 0, life = 0, jit = 0, y = 0})
-        end
-        SL.gui = g
-    end
-    return true
-end
-
--- dimensão vertical do boneco na tela (igual ao BodyScreenRange do GLITCH da CyberPsychosis)
-local function slBodyScreenRange()
-    local cam = Workspace.CurrentCamera
-    if not cam or not HRP or not HRP.Parent then return nil end
-    local a = cam:WorldToViewportPoint(HRP.Position + Vector3.new(0, 3.2, 0))
-    local b = cam:WorldToViewportPoint(HRP.Position - Vector3.new(0, 3.2, 0))
-    if a.Z <= 0 and b.Z <= 0 then return nil end
-    return math.min(a.Y, b.Y), math.max(a.Y, b.Y)
-end
-
--- dispara uma fatia: escolhe y aleatório, largura e deslocamento
-local function slActivate(sl, p)
-    local minY, maxY = slBodyScreenRange()
-    if not minY then return end
-    local bodyH = math.max(40, maxY - minY)
-    local maxH  = math.max(4, math.floor(bodyH * (0.04 + math.random() * 0.14)))
-    local y     = math.floor(minY + math.random() * math.max(1, bodyH - maxH))
-    local maxDx = bodyH * PsyGlitch.SLICE_MAX_SHIFT * (0.3 + 0.7 * p)
-    local rawDx = (math.random() < PsyGlitch.SLICE_STILL and 0 or
-                   ((math.random() < 0.5 and -1 or 1) * (0.25 + math.random() * 0.75) * maxDx))
-    local dx    = math.floor(rawDx / PsyGlitch.SLICE_CHUNK + 0.5) * PsyGlitch.SLICE_CHUNK
-    sl.y    = y
-    sl.dx   = dx
-    sl.life = PsyGlitch.SLICE_LIFE[1] + math.random() * (PsyGlitch.SLICE_LIFE[2] - PsyGlitch.SLICE_LIFE[1])
-    sl.jit  = 0
-    sl.band.Size     = UDim2.new(1, 0, 0, maxH)
-    sl.band.Position = UDim2.fromOffset(dx, y)
-    sl.band.Visible  = true
-    sl.vpf.ImageColor3 = SL_TINTS[math.random(#SL_TINTS)]
-    local vs = Workspace.CurrentCamera and Workspace.CurrentCamera.ViewportSize or Vector2.new(1280, 720)
-    sl.vpf.Size     = UDim2.fromOffset(vs.X, vs.Y)
-    sl.vpf.Position = UDim2.fromOffset(0, -y)
-    vpSyncLight(sl.vpf)
-end
-
--- atualiza fatias a cada frame (chamado pelo RenderStepped da fatia via slStep)
-local function slStep(dt, p)
-    local SL = PsyGlitch.SL
-    local cam = Workspace.CurrentCamera
-    -- sincroniza câmera e luz de todas as fatias ativas
-    for _, sl in ipairs(SL.slices) do
-        if sl.band.Visible then
-            if sl.vpf.CurrentCamera ~= cam then sl.vpf.CurrentCamera = cam end
-            -- atualiza pose (copia do boneco real)
-            for _, pr in ipairs(sl.pairs) do
-                local real, c = pr[1], pr[2]
-                if real.Parent then
-                    c.CFrame = real.CFrame
-                    c.Transparency = real.Transparency
-                else
-                    c.Transparency = 1
-                end
-            end
-            -- timer e jitter de deslocamento
-            sl.life -= dt
-            sl.jit  -= dt
-            if sl.jit <= 0 then
-                sl.jit = PsyGlitch.SLICE_JITTER
-                -- reroleia o dx (vai diminuindo conforme a vida acaba)
-                local factor = math.max(0.1, sl.life / (PsyGlitch.SLICE_LIFE[2]))
-                local newDx
-                if math.random() < PsyGlitch.SLICE_STILL then
-                    newDx = 0
-                else
-                    newDx = sl.dx * (0.5 + math.random() * 0.9) * factor
-                    newDx = math.floor(newDx / PsyGlitch.SLICE_CHUNK + 0.5) * PsyGlitch.SLICE_CHUNK
-                end
-                sl.dx = newDx
-                sl.band.Position = UDim2.fromOffset(newDx, sl.y)
-            end
-            if sl.life <= 0 then
-                sl.band.Visible = false
-            end
-        else
-            -- chance de disparar uma nova fatia proporcional à barra
-            local chance = ({0.008, 0.018, 0.035})[
-                (p < 0.4) and 1 or (p < 0.75) and 2 or 3
-            ] * PsyGlitch.RATE
-            if math.random() < chance then
-                slActivate(sl, p)
-            end
-        end
-    end
-end
-
--- limpa toda a infra de fatias
-local function slClear()
-    local SL = PsyGlitch.SL
-    if SL.conn then SL.conn:Disconnect() SL.conn = nil end
-    if SL.gui then SL.gui:Destroy() end
-    SL.gui, SL.slices = nil, {}
-    if SL.template then pcall(function() SL.template:Destroy() end) SL.template = nil end
-    SL.tmplChar, SL.tmplReals, SL.tmplCount = nil, {}, 0
-end
-
--- ponto de entrada chamado pelo PsyGlitch.Update
-local function slUpdate(dt, p)
-    local SL = PsyGlitch.SL
-    if p <= 0 or PsyGlitch.SLICE_COUNT <= 0 then
-        if SL.gui then slClear() end
-        return
-    end
-    if not slEnsure() then return end
-    -- conecta o RenderStepped na primeira vez
-    if not SL.conn then
-        SL.conn = RunService.RenderStepped:Connect(function(rdt)
-            if State.Psychosis < PsyGlitch.SLICE_START or PsyBar.Busy
-                or not Character or not Character.Parent then
-                slClear()
-                return
-            end
-            local pp = math.clamp(
-                (State.Psychosis - PsyGlitch.SLICE_START) / math.max(1, PsyBar.MAX - PsyGlitch.SLICE_START),
-                0, 1)
-            slStep(rdt, pp)
-        end)
-    end
-end
-
--- ============================================================
-
 local function vpFollow()
     local V = PsyGlitch.VP
     local cam = Workspace.CurrentCamera
@@ -9374,13 +9274,10 @@ function PsyGlitch.ClearViewport()
     if V.conn then V.conn:Disconnect() V.conn = nil end
     if V.gui then V.gui:Destroy() end
     V.gui, V.vp, V.clone, V.char = nil, nil, nil, nil
-    -- também limpa as fatias horizontais
-    slClear()
 end
 
 function PsyGlitch.Clear()
     PsyGlitch.ClearViewport()
-    slClear()
 end
 
 -- ---------- sorteio dos eventos ----------
@@ -9409,15 +9306,6 @@ function PsyGlitch.Update(dt)
     if State.Psychosis < PsyGlitch.START or PsyBar.Busy or not Character or not Character.Parent then
         PsyGlitch.ClearViewport()
         return
-    end
-    -- fatias horizontais de tela (entram em SLICE_START %)
-    if State.Psychosis >= PsyGlitch.SLICE_START then
-        local sliceP = math.clamp(
-            (State.Psychosis - PsyGlitch.SLICE_START) / math.max(1, PsyBar.MAX - PsyGlitch.SLICE_START),
-            0, 1)
-        slUpdate(dt, sliceP)
-    else
-        slClear()
     end
     local V = PsyGlitch.VP
     if not vpEnsure() then return end
@@ -9527,13 +9415,6 @@ end
                 CreateHologramClone(Constants.HOLOGRAM_CLONE.SANDI.DELAY, Constants.HOLOGRAM_CLONE.SANDI.DURATION, Constants.HOLOGRAM_CLONE.SANDI.END_TRANSPARENCY, 0, 0, 0, "sandi")
                 lastSandiClone = os.clock()
             end
-            if sandiLoopSound and not sandiLoopSound.Playing then sandiLoopSound:Play()
-            elseif not sandiLoopSound then
-                sandiLoopSound = Create("Sound", {SoundId = Sounds.SANDI_LOOP.id, Volume = Sounds.SANDI_LOOP.volume, PlaybackSpeed = Sounds.SANDI_LOOP.pitch, Looped = Sounds.SANDI_LOOP.looped, Parent = HRP})
-                sandiLoopSound:Play()
-            end
-        else
-            if sandiLoopSound and sandiLoopSound.Playing then sandiLoopSound:Stop() end
         end
         if State.Energy <= 0 then
             State.NoRegenUntil = os.clock() + Constants.REGEN_DELAY_ZERO

@@ -75,6 +75,14 @@ local CONFIG = {
 	CarrySleep = 0.8,
 	LockMoveDuringActions = true,
 	ReleaseButtonPos = UDim2.fromScale(0.5, 0.8),
+	HeadCarryOffset = Vector3.new(0, 0.3, 0.12),
+	HeadCarrySeconds = 1.5,
+	HeadCarryButtonSeconds = 8,
+	HeadCarrySplay = 0.5,
+	HeadCarryFrontRest = 0.15,
+	HeadCarryHindRest = -0.1,
+	HeadCarryTailRest = -0.45,
+	HeadCallDistance = 1.9,
 	CastShadows = true,
 	OfflineDecay = true,
 	OfflineMinHunger = 25,
@@ -119,8 +127,8 @@ local function saveData(hungerValue, force)
 end
 
 local STRINGS = {
-	pt = { feed = "Alimentar", full = "Estou cheio!", pet = "Fazer carinho", release = "Soltar", hunger = "Fome", namePlaceholder = "Nome do gato" },
-	en = { feed = "Feed", full = "I'm full!", pet = "Pet", release = "Put down", hunger = "Hunger", namePlaceholder = "Cat name" },
+	pt = { feed = "Alimentar", full = "Estou cheio!", pet = "Fazer carinho", release = "Soltar", hunger = "Fome", namePlaceholder = "Nome do gato", headUp = "Colocar na cabeça", callCat = "%s, vem cá!" },
+	en = { feed = "Feed", full = "I'm full!", pet = "Pet", release = "Put down", hunger = "Hunger", namePlaceholder = "Cat name", headUp = "Put on head", callCat = "Come here, %s!" },
 }
 local LANG = CONFIG.Language
 if LANG ~= "pt" and LANG ~= "en" then
@@ -814,6 +822,7 @@ do
 	local lockInfo = nil
 	local menu = nil
 	local releaseGui = nil
+	local headBtnT = 0
 	local hungerMeowT = 6
 	local heartT = 0
 	local bumpT = 0
@@ -1141,6 +1150,13 @@ do
 		y1 = { 50, 3.6 }, y2 = { 42, 3.2 }, y3 = { 38, 2.8 },
 		hd = { 60, 5 },
 	}
+	CS.defHead = {
+		LegFL = { 34, 2.6 }, LegFR = { 34, 2.6 }, LegBL = { 30, 2.4 }, LegBR = { 30, 2.4 },
+		rLegFL = { 28, 2.2 }, rLegFR = { 28, 2.2 }, rLegBL = { 26, 2.0 }, rLegBR = { 26, 2.0 },
+		t1 = { 30, 2.2 }, t2 = { 26, 2.0 }, t3 = { 22, 1.8 },
+		y1 = { 28, 2.0 }, y2 = { 24, 1.8 }, y3 = { 20, 1.6 },
+		hd = { 40, 3.2 },
+	}
 	function CS.push()
 		local sp = CS.sp
 		for _, n in ipairs({ "LegFL", "LegFR", "LegBL", "LegBR" }) do
@@ -1152,12 +1168,13 @@ do
 			st.cty[i] = sp["y" .. i].a
 		end
 		st.chd = sp.hd.a
-		st.cpitch = CONFIG.CarryPitch + CS.pitch
+		st.cpitch = (IA.carryStyle == "head" and 0 or CONFIG.CarryPitch) + CS.pitch
 	end
 	function CS.reset()
 		CS.active = false
 		CS.off, CS.vel, CS.lv, CS.acc = V3(), V3(), V3(), V3()
 		CS.ph, CS.bob, CS.pitch, CS.roll, CS.sway = 0, 0, 0, 0, 0
+		CS.fresh = true
 		CS.sp = {}
 		for k, d in pairs(CS.def) do CS.sp[k] = { a = 0, v = 0, K = d[1], C = d[2] } end
 		CS.push()
@@ -1165,7 +1182,7 @@ do
 	function CS.drive(n, tgt, dt)
 		local m = CS.sp[n]
 		m.v += ((tgt - m.a) * m.K - m.v * m.C) * dt
-		m.a = clamp(m.a + m.v * dt, -1.0, 1.0)
+		m.a = clamp(m.a + m.v * dt, -1.3, 1.3)
 	end
 	CS.reset()
 
@@ -1194,6 +1211,27 @@ do
 		CS.pitch = clamp(CS.off.Z * 0.8, -0.25, 0.25)
 		CS.roll = clamp(-CS.off.X * 1.2, -0.25, 0.25) + CS.sway * 0.5
 
+		local headStyle = IA.carryStyle == "head"
+		local defs = headStyle and CS.defHead or CS.def
+		for name, m in pairs(CS.sp) do
+			local d = defs[name]
+			m.K, m.C = d[1], d[2]
+		end
+		if headStyle then
+			if CS.fresh then
+				CS.fresh = false
+				local S0 = CS.sp
+				local fr0, hr0, sp0 = CONFIG.HeadCarryFrontRest, CONFIG.HeadCarryHindRest, CONFIG.HeadCarrySplay
+				S0.LegFL.a, S0.LegFR.a = fr0, fr0
+				S0.LegBL.a, S0.LegBR.a = hr0, hr0
+				S0.rLegFL.a, S0.rLegBL.a = -sp0, -sp0
+				S0.rLegFR.a, S0.rLegBR.a = sp0, sp0
+				S0.t1.a = CONFIG.HeadCarryTailRest
+			end
+			CS.driveHead(dt, hrp, lv, w2)
+			CS.push()
+			return
+		end
 		local fwd = -clamp(-lv.Z * 0.012 + -CS.acc.Z * 0.004, -0.55, 0.55)
 		local side = -clamp(lv.X * 0.012 + CS.acc.X * 0.004, -0.5, 0.5)
 		CS.drive("LegFL", fwd + w2 * 0.07, dt)
@@ -1214,7 +1252,53 @@ do
 		CS.push()
 	end
 
+	function CS.driveHead(dt, hrp, lv, w2)
+		local S = CS.sp
+		local acc = CS.acc
+		local fwd = -clamp(-lv.Z * 0.02 - acc.Z * 0.007, -0.8, 0.8)
+		local side = -clamp(lv.X * 0.02 + acc.X * 0.007, -0.6, 0.6)
+		local lift = clamp(acc.Y * 0.004, -0.35, 0.35)
+		local yl = clamp(hrp.AssemblyAngularVelocity.Y * 0.09, -0.4, 0.4)
+		local splay = CONFIG.HeadCarrySplay - lift
+		local fr, hr = CONFIG.HeadCarryFrontRest, CONFIG.HeadCarryHindRest
+		CS.drive("LegFL", fr + fwd + w2 * 0.1, dt)
+		CS.drive("LegFR", fr + fwd - w2 * 0.1, dt)
+		CS.drive("LegBL", hr + fwd * 1.15 - w2 * 0.12, dt)
+		CS.drive("LegBR", hr + fwd * 1.15 + w2 * 0.12, dt)
+		CS.drive("rLegFL", -splay + side + CS.sway * 1.2 + yl, dt)
+		CS.drive("rLegFR", splay + side + CS.sway * 1.2 + yl, dt)
+		CS.drive("rLegBL", -splay + side + CS.sway * 1.2 - yl, dt)
+		CS.drive("rLegBR", splay + side + CS.sway * 1.2 - yl, dt)
+		CS.drive("t1", CONFIG.HeadCarryTailRest + fwd * 1.1, dt)
+		CS.drive("t2", S.t1.a * 0.55 + fwd * 0.4, dt)
+		CS.drive("t3", S.t2.a * 0.55 + fwd * 0.3, dt)
+		CS.drive("y1", side + CS.sway * 0.8 + yl, dt)
+		CS.drive("y2", S.y1.a * 0.55 + side * 0.4, dt)
+		CS.drive("y3", S.y2.a * 0.55 + side * 0.3, dt)
+		CS.drive("hd", -clamp(acc.Y * 0.002 + lv.Y * 0.01, -0.2, 0.2) - fwd * 0.3 + w2 * 0.04, dt)
+	end
+
+	function CS.headSpot(hrp)
+		local cf = hrp.CFrame
+		local ch = hrp.Parent
+		local head = ch and ch:FindFirstChild("Head")
+		if head and head:IsA("BasePart") then
+			return head.Position + cf.UpVector * (head.Size.Y * 0.5), cf
+		end
+		return cf.Position + cf.UpVector * hrp.Size.Y, cf
+	end
+
+	function CS.cfHead(hrp)
+		local top, cf = CS.headSpot(hrp)
+		local o = CONFIG.HeadCarryOffset
+		local rot = cf - cf.Position
+		return CF(top) * rot
+			* CF(o.X + CS.off.X * 0.6, o.Y + CS.bob * 0.5 + CS.off.Y * 0.5, o.Z + CS.off.Z * 0.6)
+			* ANG(CS.pitch, 0, CS.roll) * ANG(0, CS.sway * 0.35, 0) * CF(0, -0.85, 0)
+	end
+
 	function CS.cf(hrp)
+		if IA.carryStyle == "head" then return CS.cfHead(hrp) end
 		local s = hrp.Size.Y / 2
 		local e = PA.w * PA.w * (3 - 2 * PA.w)
 		local ro = PA.offs.Root
@@ -1232,6 +1316,15 @@ do
 		scoopOpen = function(c, sg) return c.cat + c.right * (0.95 * c.s * sg) + c.look * (0.1 * c.s) + V3(0, -0.32, 0) end,
 		scoop = function(c, sg) return c.cat + c.right * (0.5 * c.s * sg) + c.look * (0.05 * c.s) + V3(0, -0.5, 0) end,
 		belly = function(c, sg) return c.cat + c.rot * V3(-0.2 * sg, -0.42, sg > 0 and -0.28 or 0) end,
+
+		bellyWide = function(c, sg) return c.cat + c.right * (0.95 * sg) + V3(0, -0.2, 0) end,
+
+		bellyGrip = function(c, sg) return c.cat + c.right * (0.6 * sg) + V3(0, -0.4, 0) end,
+
+		beckon = function(c, sg)
+			local a = c.t * 8
+			return c.hrpPos + c.look * (1.0 + 0.2 * math.sin(a)) + c.right * 0.4 + UP * (0.8 + 0.2 * math.sin(a + 1.4))
+		end,
 
 		knee = function(c, sg)
 			local th = sg > 0 and c.thR or c.thL
@@ -1298,8 +1391,14 @@ do
 		look = look.Magnitude > 0.01 and look.Unit or V3(0, 0, -1)
 		local free = V3(pos.X, pos.Y + 0.8, pos.Z)
 		local carryCF = CS.cf(hrp)
-		local carried = carryCF * V3(0, 0.85, 0)
-		local center = free:Lerp(carried, smooth(0, 1, IA.carryK)) + V3(0, math.sin(PI * IA.carryK) * 0.5, 0)
+		local center
+		if IA.carryStyle == "head" then
+			carryCF = IA.blendHead(CF(pos) * ANG(0, yaw, 0), hrp)
+			center = (carryCF * CF(0, 0.85, 0)).Position
+		else
+			local carried = carryCF * V3(0, 0.85, 0)
+			center = free:Lerp(carried, smooth(0, 1, IA.carryK)) + V3(0, math.sin(PI * IA.carryK) * 0.5, 0)
+		end
 		local fwd = V3(-math.sin(yaw), 0, -math.cos(yaw))
 		local ro, rh, lh = PA.offs.Root, PA.offs.RH, PA.offs.LH
 		useFilter(hrp.Parent)
@@ -1485,7 +1584,7 @@ do
 	local function K(t, pose, ev, hand, lk, ease) return { t = t, pose = pose or {}, ev = ev, hand = hand, lk = lk, ease = ease } end
 	local function H(r, l) return { right = r, left = l } end
 
-	local DROPS, FEEDS, PETS
+	local DROPS, FEEDS, PETS, HEADCALL, HEADUP, HEADDOWN
 	do
 		local stance, torso, wr = AN.stance, AN.torso, AN.wrists
 		local HOLD = merge(torso(0.1), wr(-0.3))
@@ -1667,6 +1766,50 @@ do
 					K(6.6, PET_UP, nil, nil, 0.6),
 					K(7.1, {}, nil, nil, 0),
 				},
+			},
+		})
+
+		local CALLP = merge(stance(0.08), torso(0.02), wr(0.2))
+		local STAND = merge(stance(0.1), torso(0.1), wr(0.3))
+		local GRAB = merge(stance(1.1, -0.2, 0.35), torso(-0.72), wr(-0.25))
+
+		HEADCALL = one({
+			hold = true,
+			dyn = AN.breath(0.8),
+			keys = {
+				K(0, nil, nil, nil, 0),
+				K(0.35, CALLP, nil, H("beckon", nil), 1, "out"),
+				K(1.1, CALLP, "callDone", H("beckon", nil), 1),
+			},
+		})
+
+		HEADUP = one({
+			dyn = AN.breath(0.9),
+			keys = {
+				K(0, CALLP, nil, H("beckon", nil), 1),
+				K(0.7, merge(stance(0.95, 0.2, 0.2), torso(-0.55)), nil, H("bellyWide", "bellyWide"), 1, "smooth"),
+				K(1.05, GRAB, "grab", H("bellyGrip", "bellyGrip"), 0.8),
+				K(1.3, GRAB, "lift", H("bellyGrip", "bellyGrip"), 0.5),
+				K(1.9, merge(stance(0.5, 0.2, 0.1), torso(-0.25), wr(0.1)), nil, H("bellyGrip", "bellyGrip"), 0.4),
+				K(2.5, STAND, nil, H("bellyGrip", "bellyGrip"), 0),
+				K(2.9, STAND, "place", H("bellyGrip", "bellyGrip"), 0),
+				K(3.4, merge(stance(0.1), torso(0.03)), nil, nil, 0.3),
+				K(3.9, {}, nil, nil, 0),
+			},
+		})
+
+		HEADDOWN = one({
+			dyn = AN.breath(0.9),
+			keys = {
+				K(0, nil, nil, nil, 0),
+				K(0.55, STAND, nil, H("bellyGrip", "bellyGrip"), 0, "out"),
+				K(0.85, STAND, "gripDown", H("bellyGrip", "bellyGrip")),
+				K(1.45, merge(stance(0.5, 0.2, 0.1), torso(-0.25), wr(0.1)), nil, H("bellyGrip", "bellyGrip"), 0.5),
+				K(2.05, GRAB, nil, H("bellyGrip", "bellyGrip"), 0.8),
+				K(2.4, GRAB, "release", H("bellyGrip", "bellyGrip")),
+				K(2.85, merge(stance(0.9, 0.3, 0.1), torso(-0.5), wr(-0.2)), nil, H("bellyWide", "bellyWide"), 0.7),
+				K(3.35, merge(stance(0.35, 0.3), torso(-0.2)), nil, nil, 0.6),
+				K(3.9, {}, nil, nil, 0),
 			},
 		})
 	end
@@ -2489,9 +2632,9 @@ do
 		local gui = mk("ScreenGui", { Name = "CatPetMenu", ResetOnSpawn = false, DisplayOrder = 900, IgnoreGuiInset = true }, pg)
 		local back = mk("TextButton", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Text = "", AutoButtonColor = false, ZIndex = 0 }, gui)
 		back.Activated:Connect(function() closeMenu() end)
-		local root = mk("Frame", { AnchorPoint = V2(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(280, 372), BackgroundTransparency = 1 }, gui)
+		local root = mk("Frame", { AnchorPoint = V2(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(280, 444), BackgroundTransparency = 1 }, gui)
 		local vp = workspace.CurrentCamera and workspace.CurrentCamera.ViewportSize or V2(800, 600)
-		local baseScale = clamp(math.min(vp.X / 380, vp.Y / 452), 0.6, 1)
+		local baseScale = clamp(math.min(vp.X / 380, vp.Y / 524), 0.6, 1)
 		local scale = mk("UIScale", { Scale = 0.5 }, root)
 
 		for _, x in ipairs({ 52, 228 }) do
@@ -2510,9 +2653,9 @@ do
 			end
 		end
 
-		local edgeF = mk("Frame", { Position = UDim2.fromOffset(0, 8), Size = UDim2.fromOffset(280, 364), BackgroundColor3 = C.creamEdge, BorderSizePixel = 0, ZIndex = 2 }, root)
+		local edgeF = mk("Frame", { Position = UDim2.fromOffset(0, 8), Size = UDim2.fromOffset(280, 436), BackgroundColor3 = C.creamEdge, BorderSizePixel = 0, ZIndex = 2 }, root)
 		corner(edgeF, 24)
-		local panel = mk("Frame", { Size = UDim2.fromOffset(280, 364), BackgroundColor3 = C.cream, BorderSizePixel = 0, ZIndex = 3 }, root)
+		local panel = mk("Frame", { Size = UDim2.fromOffset(280, 436), BackgroundColor3 = C.cream, BorderSizePixel = 0, ZIndex = 3 }, root)
 		corner(panel, 24)
 
 		local head = mk("Frame", { Size = UDim2.fromOffset(280, 58), BackgroundColor3 = C.orange, BorderSizePixel = 0, ZIndex = 4 }, panel)
@@ -2613,6 +2756,10 @@ do
 			pos = UDim2.fromOffset(18, 290), size = V2(244, 54), text = "💗  " .. getText("pet"), face = C.pink, edge = C.pinkDark,
 			onClick = function() IA.startPet() end,
 		})
+		flatBtn(panel, {
+			pos = UDim2.fromOffset(18, 358), size = V2(244, 54), text = "🎩  " .. getText("headUp"), face = C.orange, edge = C.orangeDark,
+			onClick = function() IA.startHead() end,
+		})
 
 		menu = { gui = gui, root = root, scale = scale, fill = fill, pct = pct, feedBtn = feedBtn, full = false }
 		TweenService:Create(scale, TweenInfo.new(0.28, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = baseScale }):Play()
@@ -2683,6 +2830,57 @@ do
 			IA.poseHeld = false
 			meowNow("susto", true)
 		elseif name == "end" then
+			finishAct()
+		end
+	end
+
+	local function onHeadUp(name)
+		if not act or act.kind ~= "headUp" then return end
+		if name == "callDone" then
+			act.callDone = true
+		elseif name == "grab" then
+			IA.carryStyle = "head"
+			meowNow("curioso", true)
+		elseif name == "lift" then
+			IA.poseHeld = true
+			carryMode = "headLifting"
+		elseif name == "place" then
+			carryMode = "headHold"
+			IA.carryK = 1
+			happyT = 3
+			meowNow("carinho", true)
+			heart()
+			heart()
+			IA.sparkle(byName.Head.part)
+		elseif name == "end" then
+			if act.phase == "anim" then finishAct() end
+		end
+	end
+
+	local function onHeadDown(name)
+		if not act or act.kind ~= "headDown" then return end
+		local ch = lp.Character
+		local hrp = ch and ch:FindFirstChild("HumanoidRootPart")
+		if name == "gripDown" then
+			if hrp then
+				local lk = V3(hrp.CFrame.LookVector.X, 0, hrp.CFrame.LookVector.Z)
+				lk = lk.Magnitude > 0.01 and lk.Unit or V3(0, 0, -1)
+				local p = hrp.Position + lk * CONFIG.HeadCallDistance
+				pos = V3(p.X, groundAt(p), p.Z)
+				yaw = yawTo(lk)
+			end
+			carryMode = "headLowering"
+			meowNow("curioso", true)
+		elseif name == "release" then
+			IA.poseHeld = false
+			happyT = 3
+			meowNow("carinho", true)
+			heart()
+			IA.sparkle(byName.Head.part)
+		elseif name == "end" then
+			if carryMode == "headLowering" then
+				IA.carryK, carryMode, IA.carryStyle, IA.poseHeld = 0, nil, nil, false
+			end
 			finishAct()
 		end
 	end
@@ -2770,6 +2968,8 @@ do
 		act.phase = "anim"
 		if act.kind == "pet" then
 			playAction("Pet", PETS, nil, onPet)
+		elseif act.kind == "headUp" then
+			PA.play(HEADUP, onHeadUp)
 		end
 	end
 
@@ -2849,8 +3049,51 @@ do
 		newAct("pet", 2.4)
 	end
 
+	function IA.say(text)
+		local ch = lp.Character
+		local head = ch and ch:FindFirstChild("Head")
+		if not head then return end
+		local bb = mk("BillboardGui", { Size = UDim2.fromOffset(190, 36), StudsOffset = V3(0, 2.7, 0), AlwaysOnTop = false, Adornee = head }, head)
+		local bubble = mk("Frame", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = C.cream, BorderSizePixel = 0 }, bb)
+		corner(bubble, 14)
+		local stroke = mk("UIStroke", { Color = C.creamEdge, Thickness = 1.6 }, bubble)
+		local l = mk("TextLabel", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Text = text, TextColor3 = C.brown, Font = FONT, TextSize = 18 }, bubble)
+		TweenService:Create(bb, TweenInfo.new(2.2, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { StudsOffset = V3(0, 3.4, 0) }):Play()
+		local fade = TweenInfo.new(0.7, Enum.EasingStyle.Quad, Enum.EasingDirection.In, 0, false, 1.5)
+		TweenService:Create(bubble, fade, { BackgroundTransparency = 1 }):Play()
+		TweenService:Create(l, fade, { TextTransparency = 1 }):Play()
+		TweenService:Create(stroke, fade, { Transparency = 1 }):Play()
+		Debris:AddItem(bb, 2.4)
+	end
+
+	function IA.startHead()
+		if act or carryMode or meal then return end
+		newAct("headUp", CONFIG.HeadCallDistance)
+		IA.say(string.format(getText("callCat"), CONFIG.Name))
+		PA.play(HEADCALL, onHeadUp)
+	end
+
+	local function turnOwnerToCat(dt, hrp)
+		local d = V3(pos.X - hrp.Position.X, 0, pos.Z - hrp.Position.Z)
+		if d.Magnitude < 0.5 then return end
+		local cf = hrp.CFrame
+		local cur = math.atan2(-cf.LookVector.X, -cf.LookVector.Z)
+		local diff = shortest(yawTo(d) - cur)
+		if math.abs(diff) < 0.9 then return end
+		hrp.CFrame = CF(cf.Position) * ANG(0, cur + clamp(diff, -5 * dt, 5 * dt), 0)
+	end
+
 	function IA.startDrop()
-		if act or carryMode ~= "hold" then return end
+		if act then return end
+		if carryMode == "headHold" then
+			closeMenu()
+			headBtnT = 0
+			act = { kind = "headDown", phase = "anim", t = 0 }
+			lockMove(true)
+			PA.play(HEADDOWN, onHeadDown)
+			return
+		end
+		if carryMode ~= "hold" then return end
 		closeMenu()
 		act = { kind = "drop", phase = "anim", t = 0 }
 		lockMove(true)
@@ -2861,6 +3104,8 @@ do
 		if act or meal then return end
 		if carryMode == "hold" then
 			IA.startDrop()
+		elseif carryMode == "headHold" then
+			headBtnT = (headBtnT > 0) and 0 or CONFIG.HeadCarryButtonSeconds
 		elseif carryMode then
 			return
 		elseif menu then
@@ -2875,6 +3120,8 @@ do
 		meal = nil
 		carryMode = nil
 		IA.carryK, IA.poseHeld, IA.pinned = 0, false, false
+		IA.carryStyle = nil
+		headBtnT = 0
 		CS.reset()
 		destroyFish()
 		GORE.wipe()
@@ -2910,9 +3157,27 @@ do
 	function IA.blendCarry(freeCF, hrp)
 		local k = IA.carryK
 		if k <= 0.001 then return freeCF end
+		if IA.carryStyle == "head" then return IA.blendHead(freeCF, hrp) end
 		local carryCF = CS.cf(hrp)
 		local cf = freeCF:Lerp(carryCF, smooth(0, 1, k))
 		return cf + V3(0, math.sin(PI * k) * 0.5, 0)
+	end
+
+	function IA.blendHead(freeCF, hrp)
+		local k = IA.carryK
+		if k <= 0.001 then return freeCF end
+		local carryCF = CS.cfHead(hrp)
+		local e = smooth(0, 1, k)
+		local fl, cl = freeCF.LookVector, carryCF.LookVector
+		local fy = math.atan2(-fl.X, -fl.Z)
+		local cy = math.atan2(-cl.X, -cl.Z)
+		local d = shortest(cy - fy)
+		if math.abs(d) > 3.0 then d = (d >= 0) and PI or -PI end
+		local freeTilt = (freeCF - freeCF.Position) * ANG(0, -fy, 0)
+		local carryTilt = ANG(0, -cy, 0) * (carryCF - carryCF.Position)
+		local rot = CF():Lerp(freeTilt, 1 - e) * ANG(0, fy + d * e, 0) * CF():Lerp(carryTilt, e)
+		local p = freeCF.Position:Lerp(carryCF.Position, e) + V3(0, math.sin(PI * e) * 0.45, 0)
+		return CF(p) * rot
 	end
 
 	function IA.update(dt, now, char, hrp, owner, look)
@@ -2928,9 +3193,17 @@ do
 
 		if act then
 			act.t += dt
+			if act.kind == "headUp" and act.phase == "approach" then
+				turnOwnerToCat(dt, hrp)
+				if not act.answered and act.t > 0.6 then
+					act.answered = true
+					meowNow("oi", true)
+				end
+			end
 			if act.phase == "approach" and act.target then
 				local d = V3(pos.X - act.target.X, 0, pos.Z - act.target.Z).Magnitude
-				if (d < 0.8 and speedNow < 2) or act.t > 4.5 then
+				local ready = act.kind ~= "headUp" or act.callDone or act.t > 4.5
+				if ready and ((d < 0.8 and speedNow < 2) or act.t > 4.5) then
 					if d >= 0.8 then pos = V3(act.target.X, pos.Y, act.target.Z) end
 					beginAnim()
 				end
@@ -2996,9 +3269,21 @@ do
 				carryMode = nil
 				st.jc = 0.9
 			end
+		elseif carryMode == "headLifting" then
+			IA.carryK = math.min(1, IA.carryK + dt / math.max(0.2, CONFIG.HeadCarrySeconds))
+			if IA.carryK >= 1 then carryMode = "headHold" end
+		elseif carryMode == "headLowering" then
+			IA.carryK = math.max(0, IA.carryK - dt / math.max(0.2, CONFIG.HeadCarrySeconds))
+			if IA.carryK < 0.25 then IA.poseHeld = false end
+			if IA.carryK <= 0 then
+				carryMode = nil
+				IA.carryStyle = nil
+				st.jc = 0.9
+			end
 		end
-		IA.pinned = (carryMode == "hold")
-		setReleaseButton(carryMode == "hold" and act == nil)
+		IA.pinned = (carryMode == "hold" or carryMode == "headHold")
+		headBtnT = math.max(0, headBtnT - dt)
+		setReleaseButton((carryMode == "hold" and act == nil) or (carryMode == "headHold" and act == nil and headBtnT > 0))
 
 		local eatT = 0
 		if meal then eatT = meal.eating and 1 or (meal.arrived and 0.4 or 0) end
@@ -3497,7 +3782,8 @@ local function step(dt)
 		glanceTilt = (math.random() * 2 - 1) * 0.2
 		pupilTarget = (math.random() * 2 - 1) * 0.02
 	end
-	local calm = (moving and 0 or 1) * (1 - st.sleep) * (1 - st.stretch) * (1 - st.drowsy * 0.8) * (1 - st.wash * 0.85)
+	local headK = (IA.carryStyle == "head") and IA.carryK or 0
+	local calm = (moving and 0 or 1) * (1 - st.sleep) * (1 - st.stretch) * (1 - st.drowsy * 0.8) * (1 - st.wash * 0.85) * (1 - headK)
 	local nod = st.drowsy * 0.12 * math.max(0, math.sin(now * 1.3)) * (1 - st.sleep)
 
 	REACT.targetT -= dt

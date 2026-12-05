@@ -25,6 +25,18 @@ task.spawn(function()
     end
 end)
 
+-- ============================================================
+-- LIGHTING EXECUTOR (roda junto; se falhar, não quebra o resto)
+-- ============================================================
+task.spawn(function()
+    local ok, err = pcall(function()
+        loadstring(game:HttpGet("https://raw.githubusercontent.com/hatsunemiku51111-cloud/SCRIPT/refs/heads/main/LightingExecutor.lua"))()
+    end)
+    if not ok then
+        warn("⚠️ Falha ao carregar o LightingExecutor: " .. tostring(err))
+    end
+end)
+
 local ACCESSORY_TAG = "DioAccessory"
 
 -- =========================================================
@@ -2980,6 +2992,37 @@ local function getStandModel()
                 end)
             end
         end
+    end
+
+    -- ANTI-COLISÃO (igual ao TheHand): o Humanoid do stand religa o CanCollide das peças sozinho
+    -- e o stand é teleportado/animado perto do boneco. Setar uma vez não segura, então reforça a cada
+    -- Stepped (antes da física). Acompanha peças que entram depois (acessórios, VFX) via DescendantAdded.
+    -- Fica dentro desta função: não gasta locals do chunk principal.
+    do
+        local standParts = {}
+        for _, d in ipairs(model:GetDescendants()) do
+            if d:IsA("BasePart") then standParts[#standParts + 1] = d end
+        end
+        model.DescendantAdded:Connect(function(d)
+            if d:IsA("BasePart") then standParts[#standParts + 1] = d end
+        end)
+        local seenInWorld, noCollideConn = false, nil
+        noCollideConn = RunService.Stepped:Connect(function()
+            if model.Parent then
+                seenInWorld = true
+            elseif seenInWorld then
+                noCollideConn:Disconnect()
+                return
+            else
+                return  -- ainda não foi colocado no workspace
+            end
+            for i = 1, #standParts do
+                local part = standParts[i]
+                if part.CanCollide then part.CanCollide = false end
+                if part.CanTouch then part.CanTouch = false end
+                if part.CanQuery then part.CanQuery = false end
+            end
+        end)
     end
 
     return model
@@ -5993,9 +6036,93 @@ end)
 -- ==================== SISTEMA DE ANIMAÇÃO DO STAND (CORRIGIDO E ROBUSTO) ====================
 local lastStandState = "Idle"  -- "Idle" ou "Walk"
 
-RunService.RenderStepped:Connect(function()
-	if not isStandActive or not currentStand or isAttacking then 
-		return 
+RunService.RenderStepped:Connect((function()
+-- ============================================================
+-- VOO NATURAL DO STAND (mola amortecida + flutuação + inclinação)
+-- Dentro de uma função fábrica: não gasta locals do chunk principal (limite de 200).
+-- Unidades: studs, segundos, radianos. Valores não calibrados.
+-- ============================================================
+local FLOAT = {
+    Enabled      = true,
+    SpringFreq   = 2.4,    -- rigidez da mola (Hz). Maior = cola mais no player
+    SpringDamp   = 0.72,   -- <1 passa um pouco do ponto e volta (flutuante); 1 = sem overshoot
+    MaxDt        = 1/20,
+    TeleportDist = 60,     -- acima disso (studs) o Stand teleporta para o alvo
+    BobAmp       = 0.35,
+    BobFreq      = 0.34,
+    BobAmp2      = 0.08,
+    BobFreq2     = 0.59,
+    SwayAmp      = 0.28,
+    SwayFreq     = 0.21,
+    MovingDamp   = 0.45,   -- fração do balanço mantida em movimento rápido
+    YawFollow    = 5.5,
+    LeanPitch    = 0.016,  -- rad por stud/s de velocidade frontal
+    LeanRoll     = 0.020,  -- rad por stud/s de velocidade lateral
+    LeanMax      = 0.38,
+    LeanSmooth   = 9,
+    IdleTilt     = 0.05,
+}
+
+local st = {init = false, pos = Vector3.zero, vel = Vector3.zero, rot = CFrame.identity, pitch = 0, roll = 0, seed = math.random() * 100}
+
+local function finite(v) return v == v and math.abs(v) < 1e8 end
+
+local function floatStep(root, sRoot, dt)
+    local targetCF = root.CFrame * CFrame.new(STAND_OFFSET)
+    local tPos = targetCF.Position
+    if not finite(tPos.X) or not finite(tPos.Y) or not finite(tPos.Z) then return end
+
+    if (not st.init) or (sRoot.Position - tPos).Magnitude > FLOAT.TeleportDist then
+        st.init = true
+        st.pos = sRoot.Position
+        st.vel = Vector3.zero
+        st.rot = sRoot.CFrame.Rotation
+        st.pitch, st.roll = 0, 0
+        if (st.pos - tPos).Magnitude > FLOAT.TeleportDist then st.pos = tPos end
+    end
+
+    dt = math.clamp(dt, 0, FLOAT.MaxDt)
+    local t = os.clock() + st.seed
+
+    local pv = root.AssemblyLinearVelocity
+    local speed = Vector3.new(pv.X, 0, pv.Z).Magnitude
+    local calm = 1 - (1 - FLOAT.MovingDamp) * math.clamp(speed / 16, 0, 1)
+
+    local bob = (math.sin(t * math.pi * 2 * FLOAT.BobFreq) * FLOAT.BobAmp
+              + math.sin(t * math.pi * 2 * FLOAT.BobFreq2 + 1.3) * FLOAT.BobAmp2) * calm
+    local sway = math.sin(t * math.pi * 2 * FLOAT.SwayFreq + 0.7) * FLOAT.SwayAmp * calm
+    local goal = tPos + Vector3.yAxis * bob + targetCF.RightVector * sway
+
+    local w = math.pi * 2 * FLOAT.SpringFreq
+    local k, c = w * w, 2 * FLOAT.SpringDamp * w
+    local steps = math.max(1, math.ceil(dt / (1/120)))
+    local h = dt / steps
+    for _ = 1, steps do
+        local acc = (goal - st.pos) * k - st.vel * c
+        st.vel += acc * h
+        st.pos += st.vel * h
+    end
+
+    local aYaw = 1 - math.exp(-FLOAT.YawFollow * dt)
+    st.rot = st.rot:Lerp(targetCF.Rotation, aYaw)
+
+    local lv = st.rot:VectorToObjectSpace(st.vel)
+    local pitchT = math.clamp(lv.Z * FLOAT.LeanPitch, -FLOAT.LeanMax, FLOAT.LeanMax)
+    local rollT  = math.clamp(-lv.X * FLOAT.LeanRoll, -FLOAT.LeanMax, FLOAT.LeanMax)
+    local aLean = 1 - math.exp(-FLOAT.LeanSmooth * dt)
+    st.pitch += (pitchT - st.pitch) * aLean
+    st.roll  += (rollT  - st.roll)  * aLean
+
+    local idleX = math.sin(t * 1.1) * FLOAT.IdleTilt * calm
+    local idleZ = math.sin(t * 0.8 + 2.0) * FLOAT.IdleTilt * calm
+
+    sRoot.CFrame = CFrame.new(st.pos) * st.rot * CFrame.Angles(st.pitch + idleX, 0, st.roll + idleZ)
+end
+
+return function(dt)
+	if not isStandActive or not currentStand or isAttacking then
+		st.init = false
+		return
 	end
 	
 	local root = character:FindFirstChild("HumanoidRootPart")
@@ -6004,9 +6131,12 @@ RunService.RenderStepped:Connect(function()
 	
 	if not root or not sRoot or not sHum then return end
 	
-	-- Posicionamento suave do Stand
-	local targetPos = root.CFrame * CFrame.new(STAND_OFFSET)
-	sRoot.CFrame = sRoot.CFrame:Lerp(targetPos, 0.12)
+	-- Posicionamento do Stand (voo natural; FLOAT.Enabled = false volta ao movimento antigo)
+	if FLOAT.Enabled then
+		floatStep(root, sRoot, dt)
+	else
+		sRoot.CFrame = sRoot.CFrame:Lerp(root.CFrame * CFrame.new(STAND_OFFSET), 0.12)
+	end
 	
 	-- ====================== DETECÇÃO DE MOVIMENTO MELHORADA ======================
 	local velocity = root.Velocity
@@ -6051,7 +6181,8 @@ RunService.RenderStepped:Connect(function()
 			idleTrack = playAnim(sHum, ASSETS.STAND_IDLE, 1, true, Enum.AnimationPriority.Idle)
 		end
 	end
-end)
+end
+end)())
 
 tsBtn.MouseButton1Click:Connect(toggleTime)
 activateBtn.MouseButton1Click:Connect(toggleStand)

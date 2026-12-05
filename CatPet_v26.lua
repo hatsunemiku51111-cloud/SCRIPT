@@ -355,7 +355,7 @@ add{ name = "Head", parent = "Chest", size = V3(0.75, 0.65, 0.65), color = fur, 
 			+ s.lookPitch
 			+ 0.2 * s.mouth + 0.1 * s.ja
 			+ 0.35 * s.yawn - 0.3 * s.wash + 0.08 * math.sin(s.t * 9) * s.wash - 0.15 * s.curl
-			- 0.8 * s.eat + 0.12 * s.petPurr + 0.25 * s.headRip
+			- 0.8 * s.eat + s.lapHead + 0.12 * s.petPurr + 0.25 * s.headRip
 			+ 0.18 * s.petHead + 0.5 * s.petChin - 0.1 * s.petBack + 0.04 * math.sin(s.t * 3.4) * s.petHead + 0.35 * math.sin(math.pi * s.bump)
 			- 0.85 * s.cpitch * s.carry + s.chd * s.carry
 		local roll = s.tilt + SLEEP.HeadRoll * s.sleep + math.sin(s.t * 52 + 1.4) * 0.22 * s.shake + 0.12 * s.petHead + 0.25 * s.petChin
@@ -400,20 +400,20 @@ add{ name = "Mouth", parent = "Head", size = V3(0.1, 0.02, 0.03), color = Color3
 byName.Mouth.part.Transparency = 1
 
 add{ name = "Tongue", parent = "Head", size = V3(0.07, 0.022, 0.05), color = Color3.fromRGB(255, 105, 135), pivot = CF(0, -0.23, -0.30),
-	anim = function(s) return CF(math.sin(s.t * 16) * 0.012 * s.tongue, 0, -s.tongueLen / 2) end }
+	anim = function(s) return CF(math.sin(s.t * 16) * 0.012 * s.tongue, -0.012 * s.lapDip * s.lap, -s.tongueLen / 2) * ANG(0.42 * s.lapDip * s.lap, 0, 0) end }
 byName.Tongue.part.Transparency = 1
 
 do
 	local BLOOD = Color3.fromRGB(150, 12, 22)
-	local function bloodNode(name, parent, size, pivot, show)
-		local n = add{ name = name, parent = parent, size = size, color = BLOOD, pivot = pivot }
+	local function bloodNode(name, parent, size, pivot, show, color, key)
+		local n = add{ name = name, parent = parent, size = size, color = color or BLOOD, pivot = pivot }
 		local m = Instance.new("SpecialMesh")
 		m.MeshType = Enum.MeshType.Sphere
 		m.Parent = n.part
 		n.part.Transparency = 1
 		local last = 1
 		n.anim = function(s)
-			local tr = 1 - smooth(show, show + 0.35, s.blood)
+			local tr = 1 - smooth(show, show + 0.35, s[key or "blood"])
 			if math.abs(tr - last) > 0.01 then
 				last = tr
 				n.part.Transparency = tr
@@ -426,6 +426,9 @@ do
 	bloodNode("BloodChin", "Head", V3(0.3, 0.09, 0.36), CF(0, -0.31, -0.18), 0.35)
 	bloodNode("BloodPawL", "LegFL", V3(0.32, 0.26, 0.32), CF(0, -0.38, 0), 0.15)
 	bloodNode("BloodPawR", "LegFR", V3(0.32, 0.26, 0.32), CF(0, -0.38, 0), 0.15)
+	local MILKCOL = Color3.fromRGB(252, 252, 250)
+	bloodNode("MilkMustache", "Head", V3(0.4, 0.1, 0.1), CF(0, -0.17, -0.33), 0, MILKCOL, "milk")
+	bloodNode("MilkChin", "Head", V3(0.22, 0.08, 0.2), CF(0, -0.3, -0.24), 0.45, MILKCOL, "milk")
 end
 
 local function tailWave(s, lag) return math.sin(s.tailPhase + lag) * s.tailAmp end
@@ -658,6 +661,7 @@ local st = {
 	pawR = 0, pawL = 0, pawRU = 0, pawLU = 0, headRip = 0, mouthRip = 0, blood = 0,
 	yawn = 0, wash = 0, rollK = 0, rollAng = 0, rollDrop = 0, rollDir = 1, shake = 0, wiggle = 0,
 	curl = 0, curlDir = 1, hEyes = 0, pBig = 0, tongue = 0, tongueLen = 0.05,
+	lap = 0, lapDip = 0, lapUp = 0, lapHead = 0, lapTongue = 0, milk = 0,
 	carry = 0, cpitch = 0, chd = 0,
 	cl = { LegFL = 0, LegFR = 0, LegBL = 0, LegBR = 0 }, clr = { LegFL = 0, LegFR = 0, LegBL = 0, LegBR = 0 },
 	ct = { 0, 0, 0 }, cty = { 0, 0, 0 },
@@ -1279,6 +1283,10 @@ do
 			return V3(c.hrpPos.X, c.floorY + 0.27, c.hrpPos.Z) + c.look * 1.5 + c.right * (0.25 + 0.1 * sg)
 		end,
 
+		pourHold = function(c, sg)
+			return V3(c.hrpPos.X, c.floorY + 1.45, c.hrpPos.Z) + c.look * 1.05 + c.right * (0.3 + 0.1 * sg)
+		end,
+
 		floorBack = function(c, sg)
 			return V3(c.hrpPos.X, c.floorY + 0.8, c.hrpPos.Z) + c.look * 0.95 + c.right * (0.5 * sg)
 		end,
@@ -1556,8 +1564,8 @@ do
 				K(0.7, merge(stance(0.1), torso(0.15, -0.3)), "fishOut", H("hip", nil)),
 				K(1.1, merge(stance(0.05), torso(0.25, -0.35), wr(0.4)), "fishShow", H("hip", nil), 0.6, "out"),
 				K(1.55, merge(stance(0.3), torso(-0.05, 0.1), wr(-0.15)), "fishLay", H("hip", nil)),
-				K(2.1, merge(stance(0.2), torso(-0.08)), "end", nil, 0.5),
-				K(2.6, {}, nil, nil, 0),
+				K(2.2, merge(stance(0.7, 0.3, 0.08), torso(-0.4)), nil, H("floorPlace", "knee"), 0.6),
+				K(2.9, FLOOR, nil, H("floorPlace", "knee")),
 			},
 		})
 
@@ -1572,8 +1580,24 @@ do
 				K(1.5, merge(stance(0.85, 0.5, 0.1), torso(-0.55, -0.08)), "fishLay", H("floorPlace", "knee")),
 				K(2.2, merge(stance(0.95, 0.4, 0.1), torso(-0.65)), "fishDown", H("floorPlace", "knee")),
 				K(3.1, FLOOR, nil, H("floorPlace", "knee")),
-				K(3.7, merge(stance(0.5, 0.2), torso(-0.25)), "free", nil, 0.5),
-				K(4.2, {}, nil, nil, 0),
+			},
+		})
+
+		FEEDS.M = one({
+			hold = true,
+			dyn = AN.breath(0.8),
+			keys = {
+				K(0, nil, nil, nil, 0),
+				K(0.35, merge(stance(0.15), torso(0.08, -0.2)), nil, H("hip", nil), 0.2),
+				K(0.8, merge(stance(0.1), torso(0.15, -0.3)), "fishOut", H("hip", nil)),
+				K(1.3, merge(stance(0.2), torso(0.02, -0.08), wr(-0.15)), "fishShow", H("fishCarry", nil), 0.8, "out"),
+				K(1.9, merge(stance(0.7, 0.3, 0.08), torso(-0.35, -0.08)), "milkBowl", H("fishCarry", "floorPlace"), 0.9),
+				K(2.6, merge(stance(0.95, 0.35, 0.1), torso(-0.5, -0.05), wr(-0.2)), nil, H("pourHold", "knee"), 0.9, "out"),
+				K(2.9, merge(stance(0.95, 0.35, 0.1), torso(-0.55, -0.05), wr(0.6)), "milkPour", H("pourHold", "knee")),
+				K(4.7, merge(stance(0.95, 0.35, 0.1), torso(-0.55, -0.05), wr(0.6)), "milkPourEnd", H("pourHold", "knee")),
+				K(5.2, merge(stance(0.95, 0.35, 0.1), torso(-0.5, -0.05), wr(-0.2)), nil, H("pourHold", "knee")),
+				K(5.6, merge(stance(0.95, 0.35, 0.1), torso(-0.5, -0.05), wr(-0.2)), "milkStash", H("pourHold", "knee")),
+				K(6.3, merge(stance(0.95, 0.4, 0.1), torso(-0.6)), nil, H("floorPlace", "knee"), 0.6),
 			},
 		})
 
@@ -1993,7 +2017,7 @@ do
 		if f and f.gy then GORE.gy = f.gy end
 		GORE.updateDrops(dt)
 		GORE.updateStains(dt)
-		if not f or not (meal and meal.eating) then return end
+		if not f or f.noGore or not (meal and meal.eating) then return end
 		T.ext.R, T.ext.L = 0.55, 0.55
 		if f.pool then
 			local pl = f.pool
@@ -2172,46 +2196,12 @@ do
 		}
 	end
 
-	-- ── CROQUETE ──────────────────────────────────────────────────────────
-	local function makeCroquete()
-		local W = Color3.fromRGB
-		local list = {}
-		local function part(name, size, color, rel)
-			list[#list + 1] = GORE.entry(name, size, color, rel)
-		end
-		local KIBBLE  = W(195, 140, 80)
-		local DARK    = W(145, 95,  45)
-		local CRUMB   = W(220, 170, 100)
-
-		-- 7 bolinhas em cluster (formato de petisco)
-		local positions = {
-			{0,0,0}, {0.18,0.06,0.06}, {-0.17,0.05,-0.05},
-			{0.08,-0.06,0.15}, {-0.07,0.08,-0.14},
-			{0.14,-0.1,-0.1}, {-0.12,-0.08,0.12},
-		}
-		for i, p in ipairs(positions) do
-			local sz = 0.19 - i * 0.012
-			part("Kibble"..i, V3(sz, sz, sz), i % 2 == 0 and DARK or KIBBLE,
-				CF(p[1], p[2], p[3]))
-		end
-		-- miolo (aparece ao comer)
-		part("KibbleCrumb", V3(0.12, 0.12, 0.12), CRUMB, CF(0,0,0))
-
-		GORE.ended = false
-		return {
-			parts = list, mode = "hand", pop = 0, lay = 0, laying = false, t = 0, age = 0,
-			flopT = 0, eat = 0, shake = 0, twitch = 0, s = 1,
-			ripIdx = 0, skelS = 1, skelT = nil, done = false, crunched = false, pool = nil, poolT = 0.3,
-			kind = "croquete",
-		}
-	end
-
 	-- tabela de alimentos: { make, feedAnim, icon, meow, eatSeconds }
 	local FOOD_TYPES = {
 		{ make = makeFish,     anim = "A", icon = "🐟", meow = "curioso",  eat = 12 },
 		{ make = makeShrimp,   anim = "C", icon = "🦐", meow = "carinho",  eat = 7  },
 		{ make = makeTuna,     anim = "D", icon = "🥫", meow = "curioso",  eat = 10 },
-		{ make = makeCroquete, anim = "C", icon = "🍪", meow = "curioso",  eat = 5  },
+		{ make = GORE.makeMilk, anim = "M", icon = "🥛", meow = "carinho",  eat = 10 },
 	}
 	local currentFoodType = nil  -- guardado por refeição
 
@@ -2222,6 +2212,122 @@ do
 		fish = nil
 	end
 
+	function GORE.updateMilk(dt, hrp, s)
+		local f = fish
+		local E = AN.ease
+		local hcf = hrp.CFrame
+		local hrot = hcf - hcf.Position
+		local lk = V3(hcf.LookVector.X, 0, hcf.LookVector.Z)
+		lk = lk.Magnitude > 0.01 and lk.Unit or V3(0, 0, -1)
+
+		f.tiltK += ((f.pouring and 1 or 0) - f.tiltK) * math.min(1, dt * 3.2)
+		local tilt = 1.95 * E.smooth(clamp(f.tiltK, 0, 1))
+		if f.pouring then tilt += math.sin(f.age * 6.5) * 0.04 end
+		if f.cartonGone then f.goneT = math.min(1, f.goneT + dt / 0.35) end
+		local ks = math.max(0.01, s * (1 - E.smooth(f.goneT)))
+
+		local ch = lp.Character
+		local hand = ch and (ch:FindFirstChild("RightHand") or ch:FindFirstChild("Right Arm"))
+		if hand then
+			f.cf = CFrame.new(hand.Position) * hrot * ANG(-tilt, 0, math.sin(f.age * 5) * 0.04 * (1 - f.tiltK)) * CF(0, 0.15, -0.03)
+		end
+
+		if f.bowlOn then
+			f.bowlPop = math.min(1, f.bowlPop + dt / 0.4)
+			if not f.bowlShown then
+				f.bowlShown = true
+				for _, e in ipairs(f.parts) do
+					if e.grp == "bowl" then e.part.Transparency = 0 end
+				end
+			end
+		end
+		local eatK = clamp(f.eat, 0, 1)
+		if eatK >= 0.999 then
+			f.endT += dt
+			if f.endT > 0.75 then f.done = true end
+		end
+		local kb = math.max(0.01, E.back(f.bowlPop)) * (1 - E.smooth(clamp((f.endT - 0.1) / 0.6, 0, 1)))
+		kb = math.max(0.01, kb)
+		local bp = V3(f.bx, f.by, f.bz)
+		local bcf = CFrame.lookAt(bp, bp + f.blk)
+
+		local streamOn = f.pouring and tilt > 1.25
+		if streamOn then f.level = math.min(1, f.level + dt / 1.25) end
+		local lvl = f.level * (1 - 0.95 * eatK)
+		local lapping = meal and meal.eating and eatK < 1
+		local surf = 0.05 + lvl * 0.18
+
+		for _, e in ipairs(f.parts) do
+			local g, p, r = e.grp, e.part, e.rel
+			if g == "carton" then
+				if f.cf then
+					local o = r.Position
+					p.CFrame = f.cf * CF(o.X * ks, o.Y * ks, o.Z * ks) * (r - o)
+					if e.lastK == nil or math.abs(ks - e.lastK) > 0.002 then
+						e.lastK = ks
+						p.Size = e.base * ks
+					end
+				end
+			elseif g == "bowl" and f.bowlShown then
+				local o = r.Position
+				p.CFrame = bcf * CF(o.X * kb, o.Y * kb, o.Z * kb) * (r - o)
+				if e.lastK == nil or math.abs(kb - e.lastK) > 0.002 then
+					e.lastK = kb
+					p.Size = e.base * kb
+				end
+			elseif g == "milk" and f.bowlShown then
+				local wob = lapping and math.sin(f.age * 21) * 0.004 or 0
+				p.Transparency = (lvl > 0.03) and 0 or 1
+				p.CFrame = bcf * CF(0, (surf + wob) * kb, 0) * ANG(0, 0, PI / 2)
+				local d = (0.45 + 0.09 * lvl) * kb
+				p.Size = V3(0.02 * kb, d, d)
+			end
+		end
+
+		local surfY = f.by + surf * kb
+		local landed = V3(f.bx, surfY, f.bz)
+		if streamOn and f.cf and f.bowlShown then
+			local spout = (f.cf * CF(0, 0.262, -0.2)).Position
+			landed = V3(lerp(spout.X, f.bx, 0.8), surfY, lerp(spout.Z, f.bz, 0.8))
+			local len = (spout - landed).Magnitude
+			if len > 0.05 then
+				local w = math.max(0.004, 0.05 * (0.85 + 0.15 * math.sin(f.age * 38)) * E.smooth(clamp((tilt - 1.2) / 0.4, 0, 1)))
+				f.stream.Size = V3(w, w, len)
+				f.stream.CFrame = CFrame.lookAt(spout, landed) * CF(0, 0, -len / 2)
+				f.stream.Transparency = 0.05
+			else
+				f.stream.Transparency = 1
+			end
+		else
+			f.stream.Transparency = 1
+		end
+
+		if (streamOn or lapping) and f.bowlShown and kb > 0.5 and lvl > 0.04 then
+			local ph = (f.age * (streamOn and 1.7 or 3.4)) % 1
+			local c = streamOn and landed or (V3(f.bx, surfY, f.bz) + lk * 0.2)
+			local d = (streamOn and 0.5 or 0.26) * ph + 0.04
+			f.ripple.Size = V3(0.008, d, d)
+			f.ripple.CFrame = CF(c.X, surfY + 0.012, c.Z) * ANG(0, 0, PI / 2)
+			f.ripple.Transparency = 0.35 + 0.65 * ph
+		else
+			f.ripple.Transparency = 1
+		end
+
+		for i, sp in ipairs(f.splash) do
+			if streamOn and f.bowlShown and kb > 0.5 then
+				local ph = (f.age * 3.2 + i / 3) % 1
+				local a = i * 2.1 + f.age * 1.3
+				local rr = 0.04 + 0.11 * ph
+				sp.CFrame = CF(landed.X + math.cos(a) * rr, landed.Y + 0.02 + 0.13 * math.sin(PI * ph), landed.Z + math.sin(a) * rr)
+				local sz = 0.05 * (1 - 0.5 * ph)
+				sp.Size = V3(sz, sz, sz)
+				sp.Transparency = 0.1 + 0.6 * ph
+			else
+				sp.Transparency = 1
+			end
+		end
+	end
+
 	local function updateFish(dt, hrp)
 		if not fish then return end
 		fish.age += dt
@@ -2230,6 +2336,10 @@ do
 		fish.twitch = math.max(0, fish.twitch - dt * 2.2)
 		local s = math.max(0.1, AN.ease.back(fish.pop))
 		fish.s = s
+		if fish.kind == "milk" then
+			GORE.updateMilk(dt, hrp, s)
+			return
+		end
 		local wag, cf = 0, nil
 		local mode = fish.mode
 		if mode == "hand" then
@@ -2259,6 +2369,7 @@ do
 				amp = math.max(0, 1 - fish.flopT / 2.4)
 				amp = amp * amp
 			end
+			if fish.kind then amp = 0 end
 			local ft = fish.flopT
 			local fl = math.sin(ft * 13)
 			local tw = fish.twitch
@@ -2271,7 +2382,7 @@ do
 		if not cf then return end
 		fish.cf = cf
 		for _, f in ipairs(fish.parts) do
-			local k = s * (f.skel and fish.skelS or 1)
+			local k = s * (fish.kind and (1 - 0.85 * clamp(fish.eat, 0, 1)) or 1) * (f.skel and fish.skelS or 1)
 			local r = f.rel
 			if f.grp == "tail" then r = CF(-0.44, 0, 0) * ANG(0, wag, 0) * CF(0.44, 0, 0) * r end
 			local o = r.Position
@@ -2583,10 +2694,29 @@ do
 		local ft = currentFoodType or FOOD_TYPES[1]
 		if name == "fishOut" then
 			if not fish then fish = ft.make() end
-			popIcon(ft.icon)
+			IA.popIcon(ft.icon)
 			IA.sparkle(ch and (ch:FindFirstChild("RightHand") or ch:FindFirstChild("Right Arm")))
 		elseif name == "fishShow" then
 			meowNow(ft.meow, true)
+		elseif name == "milkBowl" then
+			IA.startMeal(hrp)
+			if fish and meal then
+				fish.bx, fish.by, fish.bz = meal.fishPos.X, meal.fishPos.Y, meal.fishPos.Z
+				fish.gy = meal.fishPos.Y
+				if hrp then
+					local l = V3(hrp.CFrame.LookVector.X, 0, hrp.CFrame.LookVector.Z)
+					fish.blk = l.Magnitude > 0.01 and l.Unit or V3(0, 0, -1)
+				end
+				fish.bowlOn = true
+				IA.sparkle(fish.basePart)
+			end
+		elseif name == "milkPour" then
+			if fish then fish.pouring = true end
+		elseif name == "milkPourEnd" then
+			if fish then fish.pouring = false end
+		elseif name == "milkStash" then
+			if fish then fish.cartonGone = true end
+			IA.sparkle(ch and (ch:FindFirstChild("RightHand") or ch:FindFirstChild("Right Arm")))
 		elseif name == "fishLay" then
 			if fish then fish.laying = true end
 			IA.startMeal(hrp)
@@ -2692,6 +2822,10 @@ do
 	end
 
 	function IA.releaseFish(hrp)
+		if fish and fish.kind == "milk" then
+			if meal then meal.released = true end
+			return
+		end
 		if not fish or not fish.cf then return end
 		local p = fish.cf.Position
 		local gy = groundAt(p)
@@ -2869,6 +3003,9 @@ do
 		local eatT = 0
 		if meal then eatT = meal.eating and 1 or (meal.arrived and 0.4 or 0) end
 		st.eat += (eatT - st.eat) * math.min(1, dt * 6)
+		local lapT = (meal and meal.eating and fish and fish.kind == "milk") and 1 or 0
+		st.lap += (lapT - st.lap) * math.min(1, dt * 5)
+		if st.lap > 0.5 then st.milk = math.min(1, st.milk + dt * 0.3) else st.milk = math.max(0, st.milk - dt / 18) end
 		happyT = math.max(0, happyT - dt)
 		st.happy += ((happyT > 0 and 1 or 0) - st.happy) * math.min(1, dt * 3)
 		local ppT = (act and act.petting) and 1 or 0
@@ -2878,7 +3015,7 @@ do
 		st.petHead += (((pk == "head" or pk == "ear" or pk == "cheek") and 1 or 0) - st.petHead) * pr
 		st.petBack += ((pk == "back" and 1 or 0) - st.petBack) * pr
 		st.petChin += ((pk == "chin" and 1 or 0) - st.petChin) * pr
-		st.knead += (((pk ~= nil and pk ~= "back") and 1 or 0) - st.knead) * pr
+		st.knead += (math.max((pk ~= nil and pk ~= "back") and 1 or 0, 0.5 * st.lap) - st.knead) * pr
 		bumpT = math.max(0, bumpT - dt)
 		st.bump = bumpT > 0 and (1 - bumpT / 0.6) or 0
 
@@ -2984,6 +3121,7 @@ local function popIcon(txt)
 	TweenService:Create(l, TweenInfo.new(1.5), { TextTransparency = 1 }):Play()
 	game:GetService("Debris"):AddItem(g, 1.6)
 end
+IA.popIcon = popIcon
 
 local GX = { kind = nil, t = 0, dur = 0, dir = 1, timer = 10 + math.random() * 10, sitClock = 0, sitDelay = 2, sitDone = false, yawned = false,
 	wasSleepNow = false, curlOn = false, hadScare = false, wasBusy = false, afterBusy = false, angryT = 8 }
@@ -3027,6 +3165,8 @@ local function step(dt)
 	local owner = hrp.Position
 	local slot = owner + right * CONFIG.FollowOffset.X - look * CONFIG.FollowOffset.Z
 
+	if st.lastOwner and (owner - st.lastOwner).Magnitude > 25 then teleportNext = true end
+	st.lastOwner = owner
 	if not pos or teleportNext then
 		pos = V3(slot.X, owner.Y, slot.Z)
 		teleportNext = false
@@ -3415,11 +3555,11 @@ local function step(dt)
 	st.earR = earTwitch(earStates.r, now) * twScale
 	local earBackT = clamp(st.gl * 0.9 + st.tr * 0.25 + st.mouth * 0.15 + st.ja * 0.4 + REACT.scare * 0.9 + 0.5 * st.yawn + 0.4 * st.shake + 0.45 * st.petHead + 0.3 * st.petChin, 0, 1)
 	st.earBack += (earBackT - st.earBack) * math.min(1, dt * 8)
-	st.whisk = 0.5 * st.gl + 0.15 * st.gait + 0.3 * st.ja
+	st.whisk = 0.5 * st.gl + 0.15 * st.gait + 0.3 * st.ja + 0.12 * st.lap
 
 	local freq = lerp(lerp(lerp(lerp(1.8, 2.8, st.gait), 7, st.gl), 1.4, st.sit), 0.6, st.sleep)
 	st.tailPhase += dt * freq
-	st.tailAmp = lerp(lerp(lerp(lerp(0.35, 0.22, st.gait), 0.08, st.gl), 0.2, st.sit), 0.04, st.sleep) * (1 + 1.2 * st.happy + 1.5 * REACT.scare + 1.2 * st.wiggle)
+	st.tailAmp = lerp(lerp(lerp(lerp(0.35, 0.22, st.gait), 0.08, st.gl), 0.2, st.sit), 0.04, st.sleep) * (1 + 1.2 * st.happy + 1.5 * REACT.scare + 1.2 * st.wiggle + 0.9 * st.lap)
 	local tt = clamp(st.turn * 0.05, -0.45, 0.45)
 	st.tl1 += (tt * 0.6 - st.tl1) * math.min(1, dt * 7)
 	st.tl2 += (tt * 0.9 - st.tl2) * math.min(1, dt * 5)
@@ -3445,7 +3585,16 @@ local function step(dt)
 			mouthEnv = math.max(0, math.sin(math.pi * p)) ^ 0.6 * (0.78 + 0.22 * math.sin(mouthClock * 17))
 		end
 	end
-	local chew = st.eat > 0.5 and (0.12 + 0.12 * math.sin(now * 16)) or 0
+	local lapPh = (now * 3.4) % 1
+	local gulp = math.max(0, math.sin(now * 2.3)) ^ 10
+	st.lapDip = math.sin(math.pi * lapPh) ^ 2
+	st.lapUp += (gulp - st.lapUp) * math.min(1, dt * 14)
+	local lapA = st.lap * (1 - st.lapUp)
+	st.lapHead = st.lap * (-0.2 * st.lapDip * (1 - st.lapUp) + 0.2 * st.lapUp)
+	local lapOut = math.max(0, math.sin(math.pi * clamp((lapPh - 0.15) / 0.7, 0, 1)))
+	st.lapTongue = lapA * (0.45 + 1.0 * lapOut)
+	local chew = (st.eat > 0.5 and st.lap < 0.5) and (0.12 + 0.12 * math.sin(now * 16)) or 0
+	chew = math.max(chew, 0.3 * lapA * st.lapDip, 0.18 * st.lap * st.lapUp)
 	st.mouth = math.max(mouthEnv, smooth(0.7, 1, st.stretch) * 0.9, chew, st.mouthRip, 0.95 * st.yawn)
 	local mp = byName.Mouth.part
 	if st.mouth > 0.03 then
@@ -3456,8 +3605,9 @@ local function step(dt)
 	end
 
 	local tp = byName.Tongue.part
-	if st.tongue > 0.04 then
-		st.tongueLen = 0.05 + 0.12 * st.tongue
+	local tv = math.max(st.tongue, st.lapTongue)
+	if tv > 0.04 then
+		st.tongueLen = 0.05 + 0.12 * tv
 		tp.Size = V3(0.07, 0.022, st.tongueLen)
 		tp.Transparency = 0
 	else

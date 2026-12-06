@@ -136,7 +136,47 @@ local Config = {
 	VolIdle = 0.22,
 	VolRun = 0.15,
 	Cabin = { Enabled = true, Vol = 0.55, HighGain = -26, MidGain = -7, LowGain = 3, Window = 0.8, Door = 1.0, CamNear = 6, CamFar = 18 },
-	CacheDisk = true,
+	CacheDisk = false,
+	Fuse = {
+		Enabled = true,
+		Bases = true,
+		Names = {
+		APillar = true, AltBracket = true, AltTerm = true, AltWire = true, ArchIn = true, ArchInWedge = true,
+		BatBody = true, BatCableN = true, BatCableP = true, BatGround = true, BatLabel = true, BatLip = true,
+		BatStripe = true, BatTop = true, BatTray = true, BayFloor = true, BayRear = true, BayWall = true,
+		BrakeBlock = true, BrakeFit = true, BumperSlot = true, CoilBracket = true, CowlEnd = true,
+		CowlPlenum = true, CowlSeal = true, FirePad = true, FuseBase = true, FuseBox = true, FuseLabel = true,
+		FuseLatch = true, FuseLid = true, GlassPost = true, Header = true, HeaderEdge = true, Headliner = true,
+		HornRelay = true, LoomDrop = true, MasterBase = true, MasterDivider = true, MasterFlange = true,
+		MasterFluid = true, MasterRes = true, MasterStrap = true, Overflow = true, OverflowFluid = true,
+		OverflowShoulder = true, OverflowStrap = true, OverflowTray = true, PSBracket = true, RValance = true,
+		RadBand = true, RadBracket = true, RadChannel = true, RadCore = true, RadSupport = true,
+		RearFrameTop = true, RearPanel = true, RearPanelFill = true, RelayBracket = true, RelayFeed = true,
+		Roof = true, RoofEdge = true, Sail = true, SailEdge = true, ShroudArm = true, ShroudFlange = true,
+		ShroudMouth = true, Sill = true, SlotRimBot = true, SlotRimEnd = true, SlotRimTop = true,
+		StarterRelay = true, ThermoPad = true, Tunnel = true, WellWall = true, WireLoom = true,
+		},
+		SkipBody = true,
+		ChunkParts = 200,
+		KeepEditable = true,
+		Log = true,
+	},
+	Perf = {
+		AsyncBuild = true,
+		AutoShadow = true,
+		LowFps = 35,
+		MobileShadowCut = true,
+		KeepShadowSize = 4,
+		Log = true,
+		GateWrites = true,
+		ParkEps = true,
+		WheelNoRefl = false,
+		TireNoRefl = true,
+		NoShadows = true,
+		WheelEvery = 2,
+		WheelSkipSpeed = 20,
+		Debug = true,
+	},
 	CrankDir = -1,
 	CheapGlass = true,
 	Lite = nil,
@@ -912,21 +952,41 @@ local function cabinAttach(snd)
 end
 local controls = nil
 local function getMove()
-	if controls == nil then
+	if controls == nil or (controls == false and os.clock() - (Config._ctrlTry or 0) > 2) then
 		controls = false
+		Config._ctrlTry = os.clock()
 		pcall(function()
 			local ps = player:FindFirstChild("PlayerScripts")
 			local pm = ps and ps:FindFirstChild("PlayerModule")
 			if pm then controls = require(pm):GetControls() or false end
 		end)
 	end
+	local best = Vector3.new(0, 0, 0)
 	if controls then
 		local ok, v = pcall(function() return controls:GetMoveVector() end)
-		if ok and typeof(v) == "Vector3" then return v end
+		if ok and typeof(v) == "Vector3" then best = v end
 	end
 	local x = (UIS:IsKeyDown(Enum.KeyCode.D) and 1 or 0) - (UIS:IsKeyDown(Enum.KeyCode.A) and 1 or 0)
 	local z = (UIS:IsKeyDown(Enum.KeyCode.S) and 1 or 0) - (UIS:IsKeyDown(Enum.KeyCode.W) and 1 or 0)
-	return Vector3.new(x, 0, z)
+	if x ~= 0 or z ~= 0 then
+		local kb = Vector3.new(x, 0, z)
+		if kb.Magnitude > best.Magnitude then best = kb end
+	end
+	if best.Magnitude < 0.05 then
+		local ch = player.Character
+		local hum = ch and ch:FindFirstChildOfClass("Humanoid")
+		local cam = workspace.CurrentCamera
+		if hum and cam then
+			local md = hum.MoveDirection
+			local look = Vector3.new(cam.CFrame.LookVector.X, 0, cam.CFrame.LookVector.Z)
+			if md.Magnitude > 0.05 and look.Magnitude > 0.01 then
+				look = look.Unit
+				local rgt = Vector3.new(-look.Z, 0, look.X)
+				best = Vector3.new(math.clamp(md:Dot(rgt), -1, 1), 0, math.clamp(-md:Dot(look), -1, 1))
+			end
+		end
+	end
+	return best
 end
 local function charParts()
 	local ch = player.Character
@@ -4326,7 +4386,28 @@ local function attachLogic(car, bodyColor)
 	end
 	car.apply(Config.Tweaks)
 end
+local PERF = { sliceT = os.clock(), EPS_POS = 1e-4, EPS_ROT = 2e-5, fpsAcc = 0, fpsN = 0, fpsLow = 0, keep = {} }
+function PERF.yield()
+	local P = Config.Perf
+	if not (P and P.AsyncBuild) then return end
+	if coroutine.isyieldable() and os.clock() - PERF.sliceT > 0.006 then
+		task.wait()
+		PERF.sliceT = os.clock()
+	end
+end
+function PERF.moved(a, b)
+	if not b or not (Config.Perf and Config.Perf.GateWrites) then return true end
+	if (a.Position - b.Position).Magnitude > PERF.EPS_POS then return true end
+	return (a.LookVector - b.LookVector).Magnitude > PERF.EPS_ROT or (a.UpVector - b.UpVector).Magnitude > PERF.EPS_ROT
+end
+function PERF.set(lw, key, w, cf)
+	if PERF.moved(cf, lw[key]) then
+		lw[key] = cf
+		w.C0 = cf
+	end
+end
 local function buildCarRaw()
+	PERF.sliceT = os.clock()
 	COLS.B = Config.Tweaks.BodyColor or Config.BodyColor
 	local model = Instance.new("Model")
 	model.Name = CAR_NAME
@@ -4342,6 +4423,7 @@ local function buildCarRaw()
 	root.Parent = model
 	model.PrimaryPart = root
 	local function add(name, size, cf, color, mat, shape, tr, base, refl)
+		PERF.yield()
 		if LITE and (LITE_SKIP[name] or (Config.LiteMode == "super" and LITE_SKIP2[name])) then return nil, nil end
 		local p = (shape == "wedge") and Instance.new("WedgePart") or Instance.new("Part")
 		p.Name = name
@@ -4995,7 +5077,7 @@ local function buildCarRaw()
 	attachLogic(car, COLS.B)
 	return car
 end
-local CACHE_VER = "v66a"
+local CACHE_VER = "v67a"
 local CACHE_DIR = "CHARGER_SCRIPT/modelos"
 local carTpl = nil
 local function newPlate()
@@ -5156,6 +5238,287 @@ local function saveDisk(m)
 	end
 	m.Parent = nil
 end
+function PERF.fusable(M, d, names)
+	local nm = d.Name
+	-- pecas da cor da carroceria nao sao fundidas: a faixa (addStripes) precisa do raio acertar a curvatura real
+	-- (malha fundida usa colisao Box e deixava o teto plano / faixa esticada)
+	if Config.Fuse.SkipBody ~= false and M._body then
+		local a, b = d.Color, M._body
+		if math.abs(a.R - b.R) + math.abs(a.G - b.G) + math.abs(a.B - b.B) < 0.01 then return false end
+	end
+	if DOOR_NAMES[nm] or HOOD.names[nm] or d:GetAttribute("K") ~= nil then return false end
+	local D = Config.Damage
+	if D then
+		if D.isPanel and D.isPanel(nm) then return false end
+		if D.Loose and D.Loose[(nm:gsub("%d+$", ""))] then return false end
+	end
+	local w = d:FindFirstChildOfClass("Weld")
+	if not (w and w.Part0) then return false end
+	if w.Part0 == M.root then return names[nm] == true end
+	return Config.Fuse.Bases ~= false
+end
+function PERF.fuseParent(M, p, names)
+	if p == M.root then return true end
+	if Config.Fuse.Bases == false then return false end
+	return p.Name == "BlowerBase" or p.Name == "SpinBase"
+end
+local TIRE_ONLY = { Tire = true, SideWall = true, SideWallOut = true, TreadRib = true, TreadLug = true, TreadOutBase = true, TreadOutRib = true }
+function PERF.noShadowRefl(car)
+	local P = Config.Perf
+	if not P then return end
+	local function fix(d)
+		if not d:IsA("BasePart") then return end
+		if P.NoShadows then d.CastShadow = false end
+		if P.TireNoRefl and TIRE_ONLY[d.Name] then d.Reflectance = 0 end
+	end
+	for _, d in ipairs(car.model:GetDescendants()) do fix(d) end
+	car.model.DescendantAdded:Connect(fix)
+end
+function PERF.wheelNoRefl(car)
+	local P = Config.Perf
+	if not (P and P.WheelNoRefl) then return end
+	local cores = {}
+	for _, w in ipairs(car.wheels) do
+		if w.tw then
+			cores[w.tw] = true
+			w.tw.Reflectance = 0
+		end
+	end
+	for _, d in ipairs(car.model:GetDescendants()) do
+		if d:IsA("Weld") and d.Part0 and cores[d.Part0] and d.Part1 and d.Part1.Reflectance ~= 0 then
+			d.Part1.Reflectance = 0
+		end
+	end
+end
+function PERF.fuse(M)
+	local V3 = V
+	local FZ = Config.Fuse
+	if not (FZ and FZ.Enabled) then return end
+	local AS = game:GetService("AssetService")
+	local tStart = os.clock()
+	local function log(fmt, ...)
+		if FZ.Log ~= false then print("[CHARGER-FUSE] " .. string.format(fmt, ...)) end
+	end
+
+	local okP, nmode = pcall(function()
+		local em = AS:CreateEditableMesh()
+		local a = em:AddVertex(V3(0, 0, 0))
+		local b = em:AddVertex(V3(1, 0, 0))
+		local c2 = em:AddVertex(V3(0, 1, 0))
+		local d3 = em:AddVertex(V3(0, 0, 1))
+		local f = em:AddTriangle(a, c2, b)
+		em:AddTriangle(a, b, d3)
+		em:AddTriangle(a, d3, c2)
+		em:AddTriangle(b, c2, d3)
+		local mode = "auto"
+		if pcall(function()
+			local n = em:AddNormal(V3(0, 0, 1))
+			em:SetFaceNormals(f, { n, n, n })
+		end) then mode = "explicit" end
+		local mp = AS:CreateMeshPartAsync(Content.fromObject(em))
+		assert(mp and mp:IsA("MeshPart"), "CreateMeshPartAsync nao devolveu MeshPart")
+		mp:Destroy()
+		pcall(function() em:Destroy() end)
+		return mode
+	end)
+	if not okP then
+		log("indisponivel neste ambiente (sondagem falhou): %s", tostring(nmode))
+		return
+	end
+
+	local tall = nil
+	pcall(function()
+		local w = Instance.new("WedgePart")
+		w.Size = V3(2, 2, 2)
+		w.Anchored = true
+		w.CanQuery = true
+		w.CFrame = CFrame.new(0, 30000, 0)
+		w.Parent = workspace
+		local pr = RaycastParams.new()
+		pr.FilterType = Enum.RaycastFilterType.Include
+		pr.FilterDescendantsInstances = { w }
+		local hb = workspace:Raycast(V3(0, 30010, 0.7), V3(0, -20, 0), pr)
+		local hf = workspace:Raycast(V3(0, 30010, -0.7), V3(0, -20, 0), pr)
+		w:Destroy()
+		if hb and hf then tall = (hb.Position.Y > hf.Position.Y) and 1 or -1 end
+	end)
+	if not tall then
+		log("nao foi possivel medir a orientacao da cunha; fusao cancelada, nada foi alterado")
+		return
+	end
+
+	local names = FZ.Names or { Cunha = true }
+	local groups = {}
+	local nCand = 0
+	for _, d in ipairs(M.model:GetDescendants()) do
+		if d:IsA("BasePart") and (d.ClassName == "WedgePart" or (d.ClassName == "Part" and d.Shape == Enum.PartType.Block))
+			and d.Parent == M.model and PERF.fusable(M, d, names) then
+			local kids = d:GetChildren()
+			local w = kids[1]
+			if #kids == 1 and w:IsA("Weld") and w.Part1 == d and w.Part0 and w.Part0 ~= d
+				and PERF.fuseParent(M, w.Part0, names) and w.C1 == CFrame.new() then
+				local col = d.Color
+				local key = string.format("%d|%d|%d|%d|%.3f|%.3f|%s", d.Material.Value,
+					math.floor(col.R * 255 + 0.5), math.floor(col.G * 255 + 0.5), math.floor(col.B * 255 + 0.5),
+					d.Reflectance, d.Transparency, tostring(d.CastShadow))
+				local byKey = groups[w.Part0]
+				if not byKey then byKey = {} groups[w.Part0] = byKey end
+				local g = byKey[key]
+				if not g then
+					g = { parent = w.Part0, parts = {}, ws = {}, color = col, mat = d.Material, refl = d.Reflectance,
+						trans = d.Transparency, shadow = d.CastShadow }
+					byKey[key] = g
+				end
+				g.parts[#g.parts + 1] = d
+				g.ws[#g.ws + 1] = w
+				nCand = nCand + 1
+			end
+		end
+	end
+
+	local keepAlive = {}
+	local sliceT = os.clock()
+	local function yieldSlice()
+		if os.clock() - sliceT > 0.008 then
+			task.wait()
+			sliceT = os.clock()
+		end
+	end
+
+	local function fuseChunk(g, i, j)
+		local tris = {}
+		local mn, mx = nil, nil
+		local function P(C, x, y, z)
+			local v = C * V3(x, y, z)
+			if not mn then
+				mn, mx = v, v
+			else
+				mn = V3(math.min(mn.X, v.X), math.min(mn.Y, v.Y), math.min(mn.Z, v.Z))
+				mx = V3(math.max(mx.X, v.X), math.max(mx.Y, v.Y), math.max(mx.Z, v.Z))
+			end
+			return v
+		end
+		local function quad(a, b, c2, d2, n)
+			tris[#tris + 1] = { a, b, c2, n }
+			tris[#tris + 1] = { a, c2, d2, n }
+			tris[#tris + 1] = { a, c2, b, n }
+			tris[#tris + 1] = { a, d2, c2, n }
+		end
+		local function tri3(a, b, c2, n)
+			tris[#tris + 1] = { a, b, c2, n }
+			tris[#tris + 1] = { a, c2, b, n }
+		end
+		for k = i, j do
+			local d, w = g.parts[k], g.ws[k]
+			local C = w.C0
+			local sz = d.Size
+			local hx, hy, hz = sz.X / 2, sz.Y / 2, sz.Z / 2
+			if d.ClassName == "WedgePart" then
+				local tz = tall * hz
+				quad(P(C, -hx, -hy, -hz), P(C, hx, -hy, -hz), P(C, hx, -hy, hz), P(C, -hx, -hy, hz),
+					C:VectorToWorldSpace(V3(0, -1, 0)))
+				quad(P(C, -hx, -hy, tz), P(C, hx, -hy, tz), P(C, hx, hy, tz), P(C, -hx, hy, tz),
+					C:VectorToWorldSpace(V3(0, 0, tall)))
+				quad(P(C, -hx, -hy, -tz), P(C, hx, -hy, -tz), P(C, hx, hy, tz), P(C, -hx, hy, tz),
+					C:VectorToWorldSpace(V3(0, hz, -tall * hy).Unit))
+				for _, sx in ipairs({ -1, 1 }) do
+					tri3(P(C, sx * hx, -hy, -tz), P(C, sx * hx, -hy, tz), P(C, sx * hx, hy, tz),
+						C:VectorToWorldSpace(V3(sx, 0, 0)))
+				end
+			else
+				for _, sg in ipairs({ -1, 1 }) do
+					quad(P(C, sg * hx, -hy, -hz), P(C, sg * hx, hy, -hz), P(C, sg * hx, hy, hz), P(C, sg * hx, -hy, hz),
+						C:VectorToWorldSpace(V3(sg, 0, 0)))
+					quad(P(C, -hx, sg * hy, -hz), P(C, hx, sg * hy, -hz), P(C, hx, sg * hy, hz), P(C, -hx, sg * hy, hz),
+						C:VectorToWorldSpace(V3(0, sg, 0)))
+					quad(P(C, -hx, -hy, sg * hz), P(C, hx, -hy, sg * hz), P(C, hx, hy, sg * hz), P(C, -hx, hy, sg * hz),
+						C:VectorToWorldSpace(V3(0, 0, sg)))
+				end
+			end
+		end
+		if not mn then return false end
+		local center = (mn + mx) / 2
+		local size = mx - mn
+		if size.X < 1e-3 or size.Y < 1e-3 or size.Z < 1e-3 then error("caixa da malha degenerada") end
+
+		local em = AS:CreateEditableMesh()
+		for _, t in ipairs(tris) do
+			local v1 = em:AddVertex(t[1] - center)
+			local v2 = em:AddVertex(t[2] - center)
+			local v3 = em:AddVertex(t[3] - center)
+			local f = em:AddTriangle(v1, v2, v3)
+			if nmode == "explicit" then
+				local nid = em:AddNormal(t[4])
+				em:SetFaceNormals(f, { nid, nid, nid })
+			end
+			yieldSlice()
+		end
+
+		local content = Content.fromObject(em)
+		local mp = nil
+		pcall(function() mp = AS:CreateMeshPartAsync(content, { CollisionFidelity = Enum.CollisionFidelity.Box }) end)
+		if not mp then mp = AS:CreateMeshPartAsync(content) end
+		if FZ.KeepEditable ~= false then keepAlive[#keepAlive + 1] = em else pcall(function() em:Destroy() end) end
+
+		local ms = mp.Size
+		local function bad(a, b) return math.abs(a - b) > math.max(0.02, b * 0.02) end
+		if bad(ms.X, size.X) or bad(ms.Y, size.Y) or bad(ms.Z, size.Z) then
+			mp:Destroy()
+			error(string.format("tamanho da malha %.3f,%.3f,%.3f diferente do esperado %.3f,%.3f,%.3f",
+				ms.X, ms.Y, ms.Z, size.X, size.Y, size.Z))
+		end
+
+		mp.Name = "Fundido"
+		mp.Color = g.color
+		mp.Material = g.mat
+		mp.Reflectance = g.refl
+		mp.Transparency = g.trans
+		mp.CastShadow = g.shadow
+		mp.Anchored = false
+		mp.CanCollide = false
+		mp.CanQuery = false
+		mp.CanTouch = false
+		mp.Massless = true
+		pcall(function() mp.RenderFidelity = Enum.RenderFidelity.Precise end)
+		mp.CFrame = g.parent.CFrame * CFrame.new(center)
+		local nw = Instance.new("Weld")
+		nw.Part0 = g.parent
+		nw.Part1 = mp
+		nw.C0 = CFrame.new(center)
+		nw.Parent = mp
+		mp.Parent = M.model
+		for k = i, j do
+			local d = g.parts[k]
+			pcall(function() d:Destroy() end)
+		end
+		return true
+	end
+
+	local fusedParts, meshes, failed = 0, 0, 0
+	for _, byKey in pairs(groups) do
+		for _, g in pairs(byKey) do
+			local chunk = math.max(FZ.ChunkParts or 200, 20)
+			local i = 1
+			while i <= #g.parts do
+				local j = math.min(i + chunk - 1, #g.parts)
+				local ok, res = pcall(fuseChunk, g, i, j)
+				if ok and res then
+					fusedParts = fusedParts + (j - i + 1)
+					meshes = meshes + 1
+				else
+					failed = failed + 1
+					if not ok then log("bloco falhou (pecas originais mantidas): %s", tostring(res)) end
+				end
+				i = j + 1
+			end
+		end
+	end
+	M.fuseKeep = keepAlive
+	for _, e in ipairs(keepAlive) do PERF.keep[#PERF.keep + 1] = e end
+	log("%d de %d pecas fundidas em %d malhas | falhas=%d | normais=%s | cunha alta em Z=%d | malhas editaveis mantidas=%d | %.2fs",
+		fusedParts, nCand, meshes, failed, nmode, tall, #keepAlive, os.clock() - tStart)
+end
+
 local function buildCar()
 	if not carTpl then carTpl = loadDisk() end
 	if carTpl then
@@ -5165,6 +5528,8 @@ local function buildCar()
 		if delfile then pcall(delfile, cachePath()) end
 	end
 	local c = buildCarRaw()
+	pcall(PERF.wheelNoRefl, c)
+	pcall(PERF.fuse, c)
 	pcall(tagCar, c)
 	pcall(function() carTpl = c.model:Clone() end)
 	if carTpl then
@@ -6715,6 +7080,11 @@ local function stepCar(c, dt)
 	if driving then
 		if c.auto then pcall(AUTO.cancel, c, true) end
 		local mv = getMove()
+		if Config.Perf and Config.Perf.Debug and os.clock() - (c._dbgT or 0) > 1 then
+			c._dbgT = os.clock()
+			print(string.format("[CHARGER-DBG] motor=%s marcha=%s freio=%s mv=(%.2f,%.2f) vF=%.1f cine=%s chao=%s dano=%s ign=%s",
+				tostring(c.engineOn), tostring(c.mode), tostring(c.notch), mv.X, mv.Z, c.vF or 0, tostring(c.cine ~= nil), tostring(c.grounded), tostring(c.dmg), tostring(c.ign ~= nil)))
+		end
 		throttle = c.engineOn and math.clamp(-mv.Z, 0, 1) or 0
 		brakePed = math.clamp(mv.Z, 0, 1)
 		steerIn = math.clamp(mv.X, -1, 1)
@@ -7525,7 +7895,20 @@ local function carVisuals(c, dt)
 	end
 	if (c.flats or 0) > 0 then cf = cf * CFrame.Angles(c.leanP or 0, 0, c.leanR or 0) end
 	c.cf = cf
-	c.root.CFrame = cf
+	local pLw = c._lw
+	if not pLw then pLw = {} c._lw = pLw end
+	do
+		local PP = Config.Perf
+		if PP and PP.ParkEps and not c.driver and math.abs(c.vF or 0) < 0.3 then
+			PERF.EPS_POS, PERF.EPS_ROT = 1e-3, 1e-4
+		else
+			PERF.EPS_POS, PERF.EPS_ROT = 1e-4, 2e-5
+		end
+		if PERF.moved(cf, pLw.root) then
+			pLw.root = cf
+			c.root.CFrame = cf
+		end
+	end
 	local vF = c.vF
 	c.spinF = (c.spinF or 0) - vF * dt / WR
 	local rearLocked = (c.notch >= 2) or c.mode == "P"
@@ -7538,6 +7921,10 @@ local function carVisuals(c, dt)
 	local hr = (brk0 and math.abs(vF) > 12) and math.clamp(math.abs(vF) / 140, 0, 1) or 0
 	c.heat = math.clamp((c.heat or 0) + (hr * 0.9 - (c.heat or 0) * 0.25) * dt, 0, 1)
 	local uy = math.max(cf.UpVector.Y, 0.5)
+	local pPerf = Config.Perf
+	local pEvery = (pPerf and pPerf.WheelEvery) or 1
+	local pSkip = pEvery > 1 and math.abs(vF) > ((pPerf and pPerf.WheelSkipSpeed) or 20)
+	if pSkip then c._wf = ((c._wf or 0) + 1) % pEvery else c._wf = 0 end
 	for i, w in ipairs(c.wheels) do
 		local hit = c.hits and c.hits[i]
 		local tgt = -0.55 * S
@@ -7553,17 +7940,17 @@ local function carVisuals(c, dt)
 		local lift = CFrame.new(0, w.sOff, 0)
 		if w.front then
 			w.kw.C0 = lift * w.base * CFrame.Angles(0, sv, 0)
-			w.tw.C0 = CFrame.Angles(c.spinF, 0, 0)
+			if not pSkip or c._wf == 0 then PERF.set(pLw, "tw" .. i, w.tw, CFrame.Angles(c.spinF, 0, 0)) end
 			if (w.ret or 0) < 0.3 then updateWheelFx(w, omega0, c.heat) end
 		else
 			w.kw.C0 = lift * w.base
-			w.tw.C0 = CFrame.Angles(c.spinR, 0, 0)
+			if not pSkip or c._wf == 1 % pEvery then PERF.set(pLw, "tw" .. i, w.tw, CFrame.Angles(c.spinR, 0, 0)) end
 			if (w.ret or 0) < 0.3 then updateWheelFx(w, rearLocked and 0 or ((math.abs(vF) + (c.burnV or 0)) / WR), c.heat) end
 		end
 		RAYC.W.fold(c, w, i, dt, sv)
 	end
-	c.swW.C0 = c.swBase * CFrame.Angles(c.steer * 2.6, 0, 0)
-	if c.nS then c.nS.C0 = c.nSBase * CFrame.Angles(0, 0, -math.rad(270 * math.clamp(math.abs(c.vF) / 240, 0, 1.03))) end
+	PERF.set(pLw, "sw", c.swW, c.swBase * CFrame.Angles(c.steer * 2.6, 0, 0))
+	if c.nS then PERF.set(pLw, "nS", c.nS, c.nSBase * CFrame.Angles(0, 0, -math.rad(270 * math.clamp(math.abs(c.vF) / 240, 0, 1.03)))) end
 	if c.nT then
 		local ta = math.floor((270 * math.clamp((c.rpm or 0) / 8000, 0, 1.03)) * 4 + 0.5) / 4
 		if c._nTq ~= ta then
@@ -8215,6 +8602,7 @@ function CINE.startIn(c)
 	c.smokeMul = (Config.LiteMode == "super") and 0.6 or 1.5
 	c.cf = CFrame.new(c.pos) * CFrame.Angles(0, c.yaw, 0)
 	c.root.CFrame = c.cf
+	c._lw = nil
 	CINE.smokeStyle(c, true)
 	return true
 end
@@ -8461,11 +8849,36 @@ local function despawnCar()
 	if CINE.startOut(c) then return end
 	CINE.destroy()
 end
-local function spawnCar()
+function PERF.spawnNow()
 	local ch, hum, rpart = charParts()
 	if not ch then return end
 	if car then CINE.destroy() end
+	local tBuild = os.clock()
 	local c = buildCar()
+	if PERF.abort or not ch.Parent then
+		pcall(function() c.model:Destroy() end)
+		return
+	end
+	c._born = os.clock()
+	pcall(PERF.noShadowRefl, c)
+	do
+		local PF = Config.Perf
+		if PF and PF.Log then
+			local mdl, dtB = c.model, os.clock() - tBuild
+			task.defer(function()
+				local nP, nSh, nW = 0, 0, 0
+				for _, d in ipairs(mdl:GetDescendants()) do
+					if d:IsA("BasePart") then
+						nP = nP + 1
+						if d.CastShadow then nSh = nSh + 1 end
+					elseif d:IsA("JointInstance") or d:IsA("WeldConstraint") then
+						nW = nW + 1
+					end
+				end
+				print(string.format("[CHARGER-PERF] spawn %.2fs | partes=%d | com sombra=%d | solda=%d", dtB, nP, nSh, nW))
+			end)
+		end
+	end
 	local look = camera and camera.CFrame.LookVector or rpart.CFrame.LookVector
 	local flat = Vector3.new(look.X, 0, look.Z)
 	if flat.Magnitude < 0.05 then flat = Vector3.new(0, 0, -1) end
@@ -8536,6 +8949,7 @@ local function spawnCar()
 			c.smokeMul = nil
 			pcall(CINE.smokeStyle, c, false)
 			c.root.CFrame = CFrame.new(pos0)
+			c._lw = nil
 		end
 	end
 	if Config.EngineSoundId then
@@ -8572,6 +8986,16 @@ local function spawnCar()
 		}
 	end)
 	playSound(Config.SoundEquip, 0.6)
+end
+local function spawnCar()
+	if not (Config.Perf and Config.Perf.AsyncBuild) then return PERF.spawnNow() end
+	if PERF.spawning then return end
+	PERF.spawning = true
+	task.spawn(function()
+		local ok, err = pcall(PERF.spawnNow)
+		PERF.spawning = false
+		if not ok then warn("[Charger] erro no spawn: " .. tostring(err)) end
+	end)
 end
 local ACC = Color3.fromRGB(80, 170, 255)
 local WHITE = Color3.fromRGB(240, 244, 250)
@@ -9863,7 +10287,8 @@ do
 			for _, p in ipairs(model:GetDescendants()) do
 				if p:IsA("BasePart") then
 					saved[#saved + 1] = { p, p.CanQuery }
-					p.CanQuery = true
+					-- malhas "Fundido" tem caixa de colisao grande e bloqueariam o raio sobre capo/porta-malas/teto
+					p.CanQuery = (p.Name ~= "Fundido")
 				end
 			end
 			local rp = RaycastParams.new()
@@ -11427,9 +11852,47 @@ do
 		end)
 	end
 end
+function PERF.cut(c, why)
+	c._shadowCut = true
+	local P = Config.Perf
+	local keep, cut = (P.KeepShadowSize or 4) * S, 0
+	for _, d in ipairs(c.model:GetDescendants()) do
+		if d:IsA("BasePart") and d.CastShadow and d.Size.Magnitude < keep then
+			d.CastShadow = false
+			cut = cut + 1
+		end
+	end
+	if P.Log then
+		warn(string.format("[CHARGER-PERF] %s: sombra desligada em %d pecas (so projecao de sombra, geometria intacta)", why, cut))
+	end
+end
+function PERF.govern(rawDt)
+	local P = Config.Perf
+	local c = car
+	if not (P and P.AutoShadow) or not (c and c.model and c.model.Parent) or c.cine or c._shadowCut then
+		PERF.fpsAcc, PERF.fpsN, PERF.fpsLow = 0, 0, 0
+		return
+	end
+	if P.MobileShadowCut and UIS.TouchEnabled and not UIS.KeyboardEnabled then
+		PERF.cut(c, "celular")
+		return
+	end
+	if os.clock() - (c._born or 0) < 4 then
+		PERF.fpsAcc, PERF.fpsN, PERF.fpsLow = 0, 0, 0
+		return
+	end
+	PERF.fpsAcc = PERF.fpsAcc + rawDt
+	PERF.fpsN = PERF.fpsN + 1
+	if PERF.fpsAcc < 1 then return end
+	local fps = PERF.fpsN / PERF.fpsAcc
+	PERF.fpsAcc, PERF.fpsN = 0, 0
+	if fps < (P.LowFps or 35) then PERF.fpsLow = PERF.fpsLow + 1 else PERF.fpsLow = 0 end
+	if PERF.fpsLow >= 2 then PERF.cut(c, string.format("FPS %.0f", fps)) end
+end
 local STEP_ID = "ChargerStep"
 pcall(function() RunService:UnbindFromRenderStep(STEP_ID) end)
 RunService:BindToRenderStep(STEP_ID, Enum.RenderPriority.Camera.Value - 2, function(dt)
+	pcall(PERF.govern, dt)
 	dt = math.clamp(dt, 1 / 240, 0.05)
 	local c = car
 	if c and c.model.Parent then
@@ -11479,6 +11942,7 @@ RunService:BindToRenderStep(FP_ID, Enum.RenderPriority.Camera.Value + 1, functio
 	pcall(CAM.fpStep)
 end)
 genv[CLEANUP_KEY] = function()
+	PERF.abort = true
 	pcall(function() RunService:UnbindFromRenderStep(STEP_ID) end)
 	pcall(function() RunService:UnbindFromRenderStep(FP_ID) end)
 	pcall(CAM.reset)

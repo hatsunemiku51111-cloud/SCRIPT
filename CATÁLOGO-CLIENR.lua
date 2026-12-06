@@ -1,5 +1,5 @@
 --[[
-  CATALAGO v5.28 (ROLETA: botao fixo ao lado da pilula do catalogo minimizado; abrir = botoes voam de pontos aleatorios da tela e formam a roda em 0.3s; fechar = gira em espiral e some em 0.2s; removidos Editar/Tecla/Botao; icone novo desenhado com frames, sem fundo) / v5.27 (ROLETA DE EMOTES: ate 10 emotes escolhidos no catalogo pelo botao +/-, abre com a tecla B ou botao redondo, salva em CATALAGO/emotewheel.json) / v5.26 (MODO SO SKINS: escolhendo "Skins salvas" o catalogo nao abre por tras, nao aparece botao dele e o respawn so remonta o que estava aberto; abre pelo /CTopen) / v5.25 (SKINS SALVAS SIMPLES: abre, toca na skin e pronto; sem botoes Usar/Desequipar nem rodape) / v5.24 (COPIAR AVATAR agora traz TUDO: tambem altura, largura, profundidade, cabeca, tipo e proporcao do corpo) / v5.23 (TIPO DE CORPO NO CLIENTE: o triangulo Classico/Esguio/Normal agora muda mesmo o corpo, usando so client-side) / v5.22 (PACK DE ANIMACAO EXCLUSIVO: as animacoes originais substituidas sao paradas, sem mistura na visao dos outros) / v5.21 (ITENS: mostra os itens do seu avatar real do Roblox para remover) / v5.20 (FIX: desequipar item deixava ele no boneco; agora o item e achado pelo proprio ID, nao pelo tipo do acessorio) / v5.19 (PREVIEW INCREMENTAL: o "Meu avatar" so tira/poe os itens que mudaram, sem clonar o personagem de novo) / v5.18 (APPLY INCREMENTAL: ao equipar/tirar acessorio ou roupa Classic so o que saiu/entrou e atualizado, sem refazer o boneco inteiro => sem congelar) / v5.17 (TELA 3D REFEITA: moldura de metal, luz de borda neon, scanner, cantoneiras que trocam de cor, halo que respira, sombra suave e particulas; a tela continua plana e todas as animacoes levam a moldura junto) / v5.16 (ENGRENAGEM REFEITA: painel organizado em Modo / Funcoes / Info, uma linha por funcao, status ao vivo do relay e do script) / v5.15 (skin compartilhada via relay WebSocket) / v5.14 (respawn: removidas as 2 rodadas extras de reaplicacao; uma unica aplicacao certeira apos o jogo estabilizar) / v5.13 (vigia dos itens nao age com o personagem morto) / v5.12 (respawn: espera o jogo estabilizar a aparencia antes de aplicar a skin; log [CAT respawn]) / v5.11 (VIGIA DOS ITENS: restaura a solda dos itens quando outro script os desloca; interruptor em Configuracoes) / v5.10d (animKind: leitor novo + fallback no antigo quando nao reconhece o formato; log [CAT anim] de aplicada/ignorada) / v5.10c (animKind nao destroi mais o clip lido) / v5.10b (animKind sem o aviso de KeyframeSequenceProvider deprecado; tela 3D passa a ficar atras do boneco) / v5.10 (preview "Meu avatar" NASCE na barra lateral, abaixo de PRESETS (continua movel e redimensionavel)) / v5.9 (TUDO no modo 3D no mapa: menu de bundle/pack, balao dos sliders, tutorial, configuracoes, quick menu de skins e launcher agora aparecem NA tela 3D; arrastos (janela do preview, sliders do EDIT, cor da pele, seletores) usam o ponto do canvas sob o mouse via raio da camera) / v5.6 (TUTORIAL atualizado: passo da engrenagem/modo 3D no mapa, minimizar animado, 'novidades' versao 3) / v5.5 (MINIMIZAR no modo 3D: a tela do mapa encolhe e VOA ate a pilula na tela) / v5.4 (transicao ANIMADA entre o modo 2D na tela e o modo 3D no mapa, nos dois sentidos) / v5.3 (engrenagem CONFIG: modo CATALAGO na tela OU 3D no mapa) / v4.1 (botao COMPRAR dentro do menu de bundle/pack + tutorial atualizado: passos novos e 'novidades' para quem ja viu o tutorial) / v4.0 (menu de bundle/pack REFEITO: cabecalho com miniatura, linhas com interruptor, grupos com marcar/limpar, estado equipado, carregando animado, rodape com status) / v3.11 (removida a opcao 'Cores do corpo' do menu de bundle/pack) / v3.10 (COMPRAR: toque na etiqueta de preco abre o prompt oficial) / v3.9 (PRECO nos cards) / v3.8b (TUTORIAL na primeira vez: ver ou pular, destaque em cada funcao, botao Proximo apos 2s, flag em writefile) / v3.7 (pilula VERTICAL em LEFT/RIGHT, horizontal em TOP/BOTTOM; removido o botao hide duplicado) / v3.6 (botao MINIMIZAR: janela vira uma pilula pequena, 4 posicoes fixas) / v3.5 (EDIT mostra o nome real do item) / v3.4 (EDIT: edicoes salvas no preset, passo fino, miniatura 3D + busca) / v3.3 (EDIT com sliders) / v3.2 (interruptor animacao do rosto) / v3.1 (so cabeca dinamica) / v3.0 (bundle fiel: tipo/proporcao + cores do outfit) / v2.8 - 3D Flat + animacoes + preview ao vivo + favoritos + filtros + bundle completa  (Luau, executor)
+  CATALAGO v5.30 (MENU DE PACK: removidos o card de preview do boneco e os botoes de play das animacoes; packs de animacao nao mostram mais a linha Proporcoes) / v5.29 (EMOTES: botao + da roleta agora fica ABAIXO da estrela do favorito; o play do card vira PAUSE (duas barrinhas) enquanto aquele emote toca; PREVIEW: o "Meu avatar" volta a espelhar o personagem em tempo real mesmo quando o clone diverge do vivo (casa as pecas pelo caminho de nomes); o boneco do preview de pack agora e um clone do SEU avatar (mesmo metodo do "Meu avatar"), com descricao so como reserva) / v5.28 (MENU DE BUNDLE/PACK: cada parte da bundle ganha um card com a imagem; pack de animacao ganha preview do boneco fazendo a animacao, com botao de play em cada linha) / (ROLETA: botao fixo ao lado da pilula do catalogo minimizado; abrir = botoes voam de pontos aleatorios da tela e formam a roda em 0.3s; fechar = gira em espiral e some em 0.2s; removidos Editar/Tecla/Botao; icone novo desenhado com frames, sem fundo) / v5.27 (ROLETA DE EMOTES: ate 10 emotes escolhidos no catalogo pelo botao +/-, abre com a tecla B ou botao redondo, salva em CATALAGO/emotewheel.json) / v5.26 (MODO SO SKINS: escolhendo "Skins salvas" o catalogo nao abre por tras, nao aparece botao dele e o respawn so remonta o que estava aberto; abre pelo /CTopen) / v5.25 (SKINS SALVAS SIMPLES: abre, toca na skin e pronto; sem botoes Usar/Desequipar nem rodape) / v5.24 (COPIAR AVATAR agora traz TUDO: tambem altura, largura, profundidade, cabeca, tipo e proporcao do corpo) / v5.23 (TIPO DE CORPO NO CLIENTE: o triangulo Classico/Esguio/Normal agora muda mesmo o corpo, usando so client-side) / v5.22 (PACK DE ANIMACAO EXCLUSIVO: as animacoes originais substituidas sao paradas, sem mistura na visao dos outros) / v5.21 (ITENS: mostra os itens do seu avatar real do Roblox para remover) / v5.20 (FIX: desequipar item deixava ele no boneco; agora o item e achado pelo proprio ID, nao pelo tipo do acessorio) / v5.19 (PREVIEW INCREMENTAL: o "Meu avatar" so tira/poe os itens que mudaram, sem clonar o personagem de novo) / v5.18 (APPLY INCREMENTAL: ao equipar/tirar acessorio ou roupa Classic so o que saiu/entrou e atualizado, sem refazer o boneco inteiro => sem congelar) / v5.17 (TELA 3D REFEITA: moldura de metal, luz de borda neon, scanner, cantoneiras que trocam de cor, halo que respira, sombra suave e particulas; a tela continua plana e todas as animacoes levam a moldura junto) / v5.16 (ENGRENAGEM REFEITA: painel organizado em Modo / Funcoes / Info, uma linha por funcao, status ao vivo do relay e do script) / v5.15 (skin compartilhada via relay WebSocket) / v5.14 (respawn: removidas as 2 rodadas extras de reaplicacao; uma unica aplicacao certeira apos o jogo estabilizar) / v5.13 (vigia dos itens nao age com o personagem morto) / v5.12 (respawn: espera o jogo estabilizar a aparencia antes de aplicar a skin; log [CAT respawn]) / v5.11 (VIGIA DOS ITENS: restaura a solda dos itens quando outro script os desloca; interruptor em Configuracoes) / v5.10d (animKind: leitor novo + fallback no antigo quando nao reconhece o formato; log [CAT anim] de aplicada/ignorada) / v5.10c (animKind nao destroi mais o clip lido) / v5.10b (animKind sem o aviso de KeyframeSequenceProvider deprecado; tela 3D passa a ficar atras do boneco) / v5.10 (preview "Meu avatar" NASCE na barra lateral, abaixo de PRESETS (continua movel e redimensionavel)) / v5.9 (TUDO no modo 3D no mapa: menu de bundle/pack, balao dos sliders, tutorial, configuracoes, quick menu de skins e launcher agora aparecem NA tela 3D; arrastos (janela do preview, sliders do EDIT, cor da pele, seletores) usam o ponto do canvas sob o mouse via raio da camera) / v5.6 (TUTORIAL atualizado: passo da engrenagem/modo 3D no mapa, minimizar animado, 'novidades' versao 3) / v5.5 (MINIMIZAR no modo 3D: a tela do mapa encolhe e VOA ate a pilula na tela) / v5.4 (transicao ANIMADA entre o modo 2D na tela e o modo 3D no mapa, nos dois sentidos) / v5.3 (engrenagem CONFIG: modo CATALAGO na tela OU 3D no mapa) / v4.1 (botao COMPRAR dentro do menu de bundle/pack + tutorial atualizado: passos novos e 'novidades' para quem ja viu o tutorial) / v4.0 (menu de bundle/pack REFEITO: cabecalho com miniatura, linhas com interruptor, grupos com marcar/limpar, estado equipado, carregando animado, rodape com status) / v3.11 (removida a opcao 'Cores do corpo' do menu de bundle/pack) / v3.10 (COMPRAR: toque na etiqueta de preco abre o prompt oficial) / v3.9 (PRECO nos cards) / v3.8b (TUTORIAL na primeira vez: ver ou pular, destaque em cada funcao, botao Proximo apos 2s, flag em writefile) / v3.7 (pilula VERTICAL em LEFT/RIGHT, horizontal em TOP/BOTTOM; removido o botao hide duplicado) / v3.6 (botao MINIMIZAR: janela vira uma pilula pequena, 4 posicoes fixas) / v3.5 (EDIT mostra o nome real do item) / v3.4 (EDIT: edicoes salvas no preset, passo fino, miniatura 3D + busca) / v3.3 (EDIT com sliders) / v3.2 (interruptor animacao do rosto) / v3.1 (so cabeca dinamica) / v3.0 (bundle fiel: tipo/proporcao + cores do outfit) / v2.8 - 3D Flat + animacoes + preview ao vivo + favoritos + filtros + bundle completa  (Luau, executor)
   Cliente apenas (visual local). Tecla RightControl esconde/mostra.
   Pasta de dados no workspace do executor: CATALAGO/presets/<nome>.json
   NAO testado em executor real: ver status na conversa.
@@ -156,7 +156,18 @@ local XT = {
     statusOn = false,    -- v3.7: true => volta a linha de status embaixo do catalogo ("N itens carregados", erros de busca)
     pvDebug = false,     -- v3.3: true => imprime modo do apply (none/colors/anims/full) e tempo de cada rebuild do preview
     faceAnimOn = false,   -- v3.2: interruptor das animacoes do rosto dinamico (ligado por padrao)
+    emotePlayingId = nil, -- v5.29: id do emote tocando agora (nil = nenhum); os cards escutam por XT.emoteOnChange
+    emoteFns = {},
 }
+-- v5.29: avisa os cards quando o emote tocando muda (play <-> pause). Funcao que devolve false = card destruido, sai da lista.
+XT.emoteOnChange = function(f) XT.emoteFns[#XT.emoteFns + 1] = f end
+XT.emoteSet = function(id)
+    XT.emotePlayingId = id
+    for i = #XT.emoteFns, 1, -1 do
+        local ok, alive = pcall(XT.emoteFns[i])
+        if not ok or alive == false then table.remove(XT.emoteFns, i) end
+    end
+end
 -- AssetTypeId da animacao facial: lido do enum em runtime (nao fixo no codigo). nil se este cliente nao tiver o enum.
 do
     local okE, v = pcall(function() return Enum.AssetType.MoodAnimation.Value end)
@@ -2514,6 +2525,18 @@ local function icon(kind, parent, size, color)
     elseif kind == "plus" then
         bar(s * 0.68, t, s / 2, s / 2, 0)
         bar(s * 0.68, t, s / 2, s / 2, 90)
+    elseif kind == "play" then
+        -- triangulo preenchido: fatias horizontais que crescem ate o meio e voltam a diminuir
+        local n = 9
+        for i = 1, n do
+            local fy = 0.2 + 0.6 * (i - 0.5) / n
+            local f = 1 - math.abs(fy - 0.5) / 0.3
+            local len = math.max(s * 0.5 * f, t)
+            bar(len, s * 0.6 / n + 0.6, s * 0.32 + len / 2, s * fy, 0)
+        end
+    elseif kind == "pause" then
+        bar(s * 0.56, t * 1.5, s * 0.36, s / 2, 90)
+        bar(s * 0.56, t * 1.5, s * 0.64, s / 2, 90)
     elseif kind == "minimize" then
         bar(s * 0.7, t, s / 2, s * 0.72, 0)
     elseif kind == "expand" then
@@ -3632,10 +3655,20 @@ local function makeCard(cat, it)
     end)
     if cat.emote then
         local pb = button("", card, UDim2.fromOffset(28, 28), UDim2.fromOffset(92, 10), C.accent, function() playEmote(it.id) end)
-        icon("play", pb, 16, C.text)
+        local icPlay = icon("play", pb, 16, C.text)
+        local icPause = icon("pause", pb, 16, C.text)   -- v5.29: duas barrinhas enquanto ESTE emote toca
+        icPause.Visible = false
         pb.ZIndex = 3
+        local function pbUpd()
+            if not pb.Parent then return false end
+            local on = XT.emotePlayingId == it.id
+            icPlay.Visible, icPause.Visible = not on, on
+            return true
+        end
+        pbUpd()
+        XT.emoteOnChange(pbUpd)
         -- v5.27: botao + / - para por / tirar o emote da ROLETA (ate 10, salva em CATALAGO/emotewheel.json)
-        local wb = button("+", card, UDim2.fromOffset(28, 28), UDim2.fromOffset(51, 10), C.btn, nil)
+        local wb = button("+", card, UDim2.fromOffset(30, 30), UDim2.fromOffset(10, 44), C.btn, nil)   -- v5.29: logo abaixo da estrela do favorito
         wb.ZIndex = 3 wb.TextSize = 20
         local function wbUpd()
             if not wb.Parent then return false end
@@ -4066,6 +4099,7 @@ local function stopEmote()
     if emoteConn then emoteConn:Disconnect() emoteConn = nil end
     local t = playing
     playing, playingId = nil, nil
+    XT.emoteSet(nil)
     if t then pcall(function() t:Stop(0.2) end) end
 end
 playEmote = function(id)
@@ -4088,6 +4122,7 @@ playEmote = function(id)
                 tr.Priority = Enum.AnimationPriority.Action
                 tr:Play(0.2)
                 playing, playingId = tr, id
+                XT.emoteSet(id)
                 local t0 = os.clock()
                 -- emote termina sozinho se nao for loop; para ao andar/pular/morrer (igual aos emotes reais)
                 emoteConn = RunService.Heartbeat:Connect(function()
@@ -4099,7 +4134,7 @@ playEmote = function(id)
                         stopEmote()
                     end
                 end)
-                tr.Stopped:Connect(function() if playing == tr then playing, playingId = nil, nil if emoteConn then emoteConn:Disconnect() emoteConn = nil end end end)
+                tr.Stopped:Connect(function() if playing == tr then playing, playingId = nil, nil XT.emoteSet(nil) if emoteConn then emoteConn:Disconnect() emoteConn = nil end end end)
                 return
             end
         end
@@ -4522,6 +4557,7 @@ local function closeModal()
     modalToken += 1
     local my = modalToken
     if XT.packUI then XT.packUI.clearSkeleton() end   -- para o pulso do "carregando" se fechar no meio
+    if XT.packUI and XT.packUI.pv then XT.packUI.pv.stop() end   -- v5.28: para o boneco do preview
     tw(backdrop, 0.22, { BackgroundTransparency = 1 })
     local t = tw(modalScale, 0.22, { Scale = 0.85 }, Enum.EasingStyle.Quint, Enum.EasingDirection.In)
     t.Completed:Connect(function() if my == modalToken then modal.Visible, backdrop.Visible = false, false end end)
@@ -4718,8 +4754,10 @@ do
 
     P.addRow = function(g, labelText, nameText, slot, kind, id, scale, colors)
         P.order += 1
+        local isAnim = false   -- v5.30: sem botao de play (o preview do pack foi removido)
+        local hasThumb = (g.key ~= "anim")   -- v5.28: partes da bundle ganham um card com a imagem; animacoes ganham o play do preview
         local row = mk("TextButton", {
-            Size = UDim2.new(1, 0, 0, 52), BackgroundColor3 = C.card, Text = "", AutoButtonColor = false,
+            Size = UDim2.new(1, 0, 0, hasThumb and 60 or 52), BackgroundColor3 = C.card, Text = "", AutoButtonColor = false,
             ZIndex = 52, LayoutOrder = P.order,
         }, P.list)
         corner(row, 11) lip(row, 4)
@@ -4727,18 +4765,47 @@ do
         tw(pop, 0.35, { Scale = 1 }, Enum.EasingStyle.Back, Enum.EasingDirection.Out, math.min(#P.rows, 12) * 0.03)
         local stroke = mk("UIStroke", { Color = C.accent, Thickness = 1.5, Transparency = 1, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, row)
 
-        local bar = mk("Frame", {
-            Size = UDim2.new(0, 4, 1, -20), Position = UDim2.fromOffset(10, 10), BackgroundColor3 = g.color, BorderSizePixel = 0, ZIndex = 53,
-        }, row)
-        corner(bar, 2)
+        local textX, yOff = 24, 0
+        if hasThumb then
+            textX, yOff = 66, 4
+            local thumb = mk("Frame", {
+                Size = UDim2.fromOffset(44, 44), Position = UDim2.fromOffset(8, 8), BackgroundColor3 = C.bg, BorderSizePixel = 0, ZIndex = 53,
+            }, row)
+            corner(thumb, 10)
+            mk("UIStroke", { Color = g.color, Thickness = 1.5, Transparency = 0.4, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, thumb)
+            if kind == "asset" and id then
+                local img = mk("ImageLabel", {
+                    Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, ScaleType = Enum.ScaleType.Fit, ZIndex = 54,
+                    Image = "rbxthumb://type=Asset&id=" .. tostring(id) .. "&w=150&h=150",
+                }, thumb)
+                corner(img, 10)
+            else
+                -- proporcoes: regua desenhada com Frames
+                local function rb(w, h, x, y)
+                    local f = mk("Frame", {
+                        Size = UDim2.fromOffset(w, h), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(x, y),
+                        BackgroundColor3 = g.color, BorderSizePixel = 0, ZIndex = 54,
+                    }, thumb)
+                    corner(f, 2)
+                end
+                rb(3, 26, 22, 22) rb(16, 3, 22, 9) rb(16, 3, 22, 35)
+                rb(9, 2, 28, 15) rb(12, 2, 28, 22) rb(9, 2, 28, 29)
+            end
+        else
+            local bar = mk("Frame", {
+                Size = UDim2.new(0, 4, 1, -20), Position = UDim2.fromOffset(10, 10), BackgroundColor3 = g.color, BorderSizePixel = 0, ZIndex = 53,
+            }, row)
+            corner(bar, 2)
+        end
+        local tw_ = -(textX + (isAnim and 112 or 72))
 
-        local slotLbl = label(labelText, row, UDim2.new(1, -96, 0, 16), UDim2.fromOffset(24, 8), 11, g.color)
+        local slotLbl = label(labelText, row, UDim2.new(1, tw_, 0, 16), UDim2.fromOffset(textX, 8 + yOff), 11, g.color)
         slotLbl.Font = Enum.Font.GothamBold
         slotLbl.ZIndex = 53
         slotLbl.TextWrapped = false
         slotLbl.TextTruncate = Enum.TextTruncate.AtEnd
 
-        local nameLbl = label(nameText, row, UDim2.new(1, -96, 0, 20), UDim2.fromOffset(24, 25), 14, C.text)
+        local nameLbl = label(nameText, row, UDim2.new(1, tw_, 0, 20), UDim2.fromOffset(textX, 25 + yOff), 14, C.text)
         nameLbl.ZIndex = 53
         nameLbl.TextWrapped = false
         nameLbl.TextTruncate = Enum.TextTruncate.AtEnd
@@ -4753,10 +4820,20 @@ do
         corner(knob, 9)
 
         local r = {
-            kind = kind, slot = slot, id = id, scale = scale, colors = colors, group = g.key, label = labelText,
+            kind = kind, slot = slot, id = id, scale = scale, colors = colors, group = g.key, label = labelText, nameText = nameText,
             row = row, track = track, knob = knob, stroke = stroke, slotLbl = slotLbl, hover = false,
         }
         P.rows[#P.rows + 1] = r
+        if isAnim then
+            local pb = mk("TextButton", {
+                Text = "", Size = UDim2.fromOffset(32, 32), Position = UDim2.new(1, -100, 0.5, -16), BackgroundColor3 = C.btn,
+                AutoButtonColor = false, ZIndex = 54,
+            }, row)
+            corner(pb, 16)
+            icon("play", pb, 16, C.text)
+            r.playBtn = pb
+            pb.MouseButton1Click:Connect(function() P.pv.play(r) end)
+        end
         if kind == "scale" then P.sel[slot] = XT.sameScale(state.scale, scale) or nil
         elseif kind == "colors" then P.sel[slot] = XT.sameColors(state.colors, colors) or nil
         else P.sel[slot] = (state.prop[slot] == id) or nil end
@@ -4802,6 +4879,302 @@ do
         end
     end
 
+    ------------------------------------------------ PREVIEW DO BONECO (v5.28)
+    -- Um card no topo do menu mostra um boneco fazendo a animacao escolhida (botao de play em cada linha de animacao).
+    -- A animacao e lida como KeyframeSequence e aplicada na mao (Motor6D.Transform + juntas), porque o ViewportFrame
+    -- nao tem fisica nem Animator confiavel. Roda em loop e so enquanto o menu esta aberto.
+    local PV = { rigs = {}, clips = {}, token = 0, paused = false, t0 = 0, pauseAt = 0 }
+    P.pv = PV
+    PV.card = mk("Frame", {
+        Name = "AnimPreview", Size = UDim2.new(1, -24, 0, 120), Position = UDim2.fromOffset(12, 90),
+        BackgroundColor3 = C.bg, BorderSizePixel = 0, Visible = false, ZIndex = 51,
+    }, modal)
+    corner(PV.card, 12)
+    mk("UIStroke", { Color = C.rim, Thickness = 1, ApplyStrokeMode = Enum.ApplyStrokeMode.Border, Transparency = 0.35 }, PV.card)
+    PV.vp = mk("ViewportFrame", {
+        Size = UDim2.fromOffset(108, 108), Position = UDim2.fromOffset(6, 6), BackgroundColor3 = C.card, BorderSizePixel = 0,
+        Ambient = Color3.fromRGB(180, 180, 190), LightColor = Color3.fromRGB(255, 255, 255), ZIndex = 52,
+    }, PV.card)
+    corner(PV.vp, 10)
+    PV.cam = mk("Camera", { FieldOfView = 30 }, PV.vp)
+    PV.vp.CurrentCamera = PV.cam
+    PV.info = mk("Frame", { Size = UDim2.new(1, -130, 1, -12), Position = UDim2.fromOffset(120, 6), BackgroundTransparency = 1, ZIndex = 52 }, PV.card)
+    PV.tag = label("PRÉ-VISUALIZAÇÃO", PV.info, UDim2.new(1, 0, 0, 14), UDim2.fromOffset(0, 0), 10, C.accent)
+    PV.tag.Font = Enum.Font.GothamBold PV.tag.ZIndex = 53 PV.tag.TextWrapped = false
+    PV.name = label("", PV.info, UDim2.new(1, 0, 0, 22), UDim2.fromOffset(0, 16), 15, C.text)
+    PV.name.Font = Enum.Font.GothamBold PV.name.ZIndex = 53 PV.name.TextWrapped = false PV.name.TextTruncate = Enum.TextTruncate.AtEnd
+    PV.status = label("", PV.info, UDim2.new(1, -40, 0, 14), UDim2.fromOffset(0, 40), 12, C.dim)
+    PV.status.ZIndex = 53 PV.status.TextWrapped = false PV.status.TextTruncate = Enum.TextTruncate.AtEnd
+    PV.pauseBtn = button("", PV.info, UDim2.fromOffset(34, 28), UDim2.new(1, -34, 1, -28), C.btn)
+    PV.pauseBtn.ZIndex = 53
+    PV.icPause = icon("pause", PV.pauseBtn, 16, C.text)
+    PV.icPlay = icon("play", PV.pauseBtn, 16, C.text)
+    PV.icPlay.Visible = false
+
+    PV.setPaused = function(on)
+        if on == PV.paused then return end
+        PV.paused = on
+        if on then PV.pauseAt = os.clock() else PV.t0 += os.clock() - PV.pauseAt end
+        PV.icPause.Visible, PV.icPlay.Visible = not on, on
+        PV.status.Text = on and "Pausado" or "Tocando em loop"
+    end
+    PV.pauseBtn.MouseButton1Click:Connect(function()
+        if PV.clip then PV.setPaused(not PV.paused) end
+    end)
+
+    -- tamanho do card conforme a altura do menu; a lista de componentes fica logo abaixo
+    P.layoutList = function(withPV)
+        local H = modal.Size.Y.Offset
+        if withPV then
+            local ph = math.clamp(math.floor((H - 226) * 0.42), 84, 132)
+            PV.card.Size = UDim2.new(1, -24, 0, ph)
+            PV.card.Visible = true
+            PV.vp.Size = UDim2.fromOffset(ph - 12, ph - 12)
+            PV.info.Position = UDim2.fromOffset(ph + 2, 6)
+            PV.info.Size = UDim2.new(1, -(ph + 12), 1, -12)
+            P.list.Position = UDim2.fromOffset(12, 90 + ph + 8)
+            P.list.Size = UDim2.new(1, -24, 1, -(90 + ph + 8 + 136))
+        else
+            PV.card.Visible = false
+            P.list.Position = UDim2.fromOffset(12, 90)
+            P.list.Size = UDim2.new(1, -24, 1, -(90 + 136))
+        end
+    end
+
+    -- monta (uma vez por tipo de rig) o boneco do preview; roda numa task (pode esperar a rede)
+    PV.getRig = function(kind)
+        local cached = PV.rigs[kind]
+        if cached and cached.model then return cached end
+        local rigType = (kind == "R6") and Enum.HumanoidRigType.R6 or Enum.HumanoidRigType.R15
+        local m, via = nil, "descricao"
+        -- v5.29: prefere um CLONE do seu personagem (mesmo metodo do "Meu avatar", que aparece certo) quando o tipo de rig
+        -- (R6/R15) bate com o da animacao. Se nao bater ou nao der para clonar, cai no modelo da HumanoidDescription.
+        do
+            local hum, ch = getHum()
+            if hum and ch and hum.RigType == rigType then
+                pcall(function() ch.Archivable = true end)
+                local okc, cl = pcall(function() return ch:Clone() end)
+                if okc and cl then m, via = cl, "clone" end
+            end
+        end
+        if not m then
+            if PV.desc == nil then
+                local ok, d = pcall(function() return Players:GetHumanoidDescriptionFromUserId(LP.UserId) end)
+                PV.desc = (ok and d) or false
+            end
+            local ok
+            ok, m = pcall(function() return Players:CreateHumanoidModelFromDescription(PV.desc or Instance.new("HumanoidDescription"), rigType) end)
+            if not ok or not m then
+                ok, m = pcall(function() return Players:CreateHumanoidModelFromDescription(Instance.new("HumanoidDescription"), rigType) end)
+            end
+            if not ok or not m then return nil end
+        end
+        for _, d in ipairs(m:GetDescendants()) do
+            if d:IsA("BaseScript") then d:Destroy()
+            elseif d:IsA("BasePart") then d.Anchored = true end
+        end
+        local root = m:FindFirstChild("HumanoidRootPart") or m:FindFirstChildWhichIsA("BasePart", true)
+        if not root then m:Destroy() return nil end
+        local joints, motors = {}, {}
+        for _, d in ipairs(m:GetDescendants()) do
+            if d:IsA("JointInstance") and d.Part0 and d.Part1 then
+                joints[#joints + 1] = d
+                if d:IsA("Motor6D") then motors[d.Part1.Name] = d end
+            end
+        end
+        -- ordem de posicionamento: da raiz para as pontas (acessorios entram por Weld)
+        local placed, order = { [root] = true }, {}
+        local changed, guard = true, 0
+        while changed and guard < 80 do
+            changed, guard = false, guard + 1
+            for _, j in ipairs(joints) do
+                if placed[j.Part0] and not placed[j.Part1] then
+                    order[#order + 1] = { j = j, a = j.Part0, b = j.Part1, fwd = true }
+                    placed[j.Part1] = true changed = true
+                elseif placed[j.Part1] and not placed[j.Part0] then
+                    order[#order + 1] = { j = j, a = j.Part1, b = j.Part0, fwd = false }
+                    placed[j.Part0] = true changed = true
+                end
+            end
+        end
+        local rig = { model = m, root = root, motors = motors }
+        rig.pose = function(tf)   -- tf: nome do osso -> CFrame (nil = pose de descanso)
+            for name, mot in pairs(motors) do mot.Transform = (tf and tf[name]) or CFrame.new() end
+            for _, o in ipairs(order) do
+                local j = o.j
+                local t = j:IsA("Motor6D") and j.Transform or CFrame.new()
+                if o.fwd then o.b.CFrame = o.a.CFrame * j.C0 * t * j.C1:Inverse()
+                else o.b.CFrame = o.a.CFrame * j.C1 * t:Inverse() * j.C0:Inverse() end
+            end
+        end
+        root.CFrame = CFrame.new(0, 3, 0)
+        rig.pose(nil)
+        -- v5.29: enquadra so o que e visivel (sem o HumanoidRootPart e sem peca solta longe), como o "Meu avatar"
+        local mn, mx
+        for _, d in ipairs(m:GetDescendants()) do
+            if d:IsA("BasePart") and d ~= root and d.Transparency < 0.95 and (d.Position - root.Position).Magnitude < 12 then
+                local h = d.Size / 2
+                local lo, hi = d.Position - h, d.Position + h
+                mn = mn and Vector3.new(math.min(mn.X, lo.X), math.min(mn.Y, lo.Y), math.min(mn.Z, lo.Z)) or lo
+                mx = mx and Vector3.new(math.max(mx.X, hi.X), math.max(mx.Y, hi.Y), math.max(mx.Z, hi.Z)) or hi
+            end
+        end
+        if mn and mx and (mx - mn).Y > 0.5 then
+            rig.center, rig.size = (mn + mx) / 2, mx - mn
+        else
+            local cf, size = m:GetBoundingBox()
+            rig.center, rig.size = cf.Position, size
+        end
+        print(("[CAT animprev] rig %s via %s: %d pecas, tamanho %.1f x %.1f x %.1f"):format(
+            kind, via, #m:GetDescendants(), rig.size.X, rig.size.Y, rig.size.Z))
+        PV.rigs[kind] = rig
+        return rig
+    end
+
+    -- le a animacao (KeyframeSequence): leitor novo e, se nao der, o antigo (converte CurveAnimation)
+    PV.fetchSeq = function(animId)
+        if PV.clips[animId] then return PV.clips[animId] end
+        local function try(old)
+            local done, ok, res = false, false, nil
+            task.spawn(function()
+                ok, res = pcall(function()
+                    if old then return game:GetService("KeyframeSequenceProvider"):GetKeyframeSequenceAsync(animId) end
+                    return game:GetService("AnimationClipProvider"):GetAnimationClipAsync(animId)
+                end)
+                done = true
+            end)
+            local t0 = os.clock()
+            while not done and os.clock() - t0 < 6 do task.wait() end
+            if done and ok and typeof(res) == "Instance" and res:IsA("KeyframeSequence") then return res end
+        end
+        local seq = try(false) or try(true)
+        if seq then PV.clips[animId] = seq end
+        return seq
+    end
+
+    PV.compile = function(seq)
+        local tracks, len, r6, r15 = {}, 0, false, false
+        for _, kf in ipairs(seq:GetKeyframes()) do
+            if kf.Time > len then len = kf.Time end
+            for _, ps in ipairs(kf:GetDescendants()) do
+                if ps:IsA("Pose") then
+                    if XT.R15_POSE[ps.Name] then r15 = true elseif XT.R6_POSE[ps.Name] then r6 = true end
+                    if ps.Weight > 0 then
+                        local l = tracks[ps.Name]
+                        if not l then l = {} tracks[ps.Name] = l end
+                        l[#l + 1] = { t = kf.Time, cf = ps.CFrame, es = ps.EasingStyle, ed = ps.EasingDirection }
+                    end
+                end
+            end
+        end
+        for _, l in pairs(tracks) do table.sort(l, function(a, b) return a.t < b.t end) end
+        return { tracks = tracks, len = math.max(len, 0.05), kind = (r6 and not r15) and "R6" or "R15" }
+    end
+
+    local function ease(a, es, ed)
+        if es == Enum.PoseEasingStyle.Constant then return 0 end
+        local style
+        if es == Enum.PoseEasingStyle.Elastic then style = Enum.EasingStyle.Elastic
+        elseif es == Enum.PoseEasingStyle.Bounce then style = Enum.EasingStyle.Bounce
+        elseif es == Enum.PoseEasingStyle.Cubic or es == Enum.PoseEasingStyle.CubicV2 then style = Enum.EasingStyle.Quad end
+        if not style then return a end
+        local dir = Enum.EasingDirection.InOut
+        if ed == Enum.PoseEasingDirection.In then dir = Enum.EasingDirection.In
+        elseif ed == Enum.PoseEasingDirection.Out then dir = Enum.EasingDirection.Out end
+        return TweenService:GetValue(a, style, dir)
+    end
+    PV.sample = function(clip, t)
+        local out = {}
+        for name, l in pairs(clip.tracks) do
+            local n = #l
+            if n == 1 or t <= l[1].t then out[name] = l[1].cf
+            elseif t >= l[n].t then out[name] = l[n].cf
+            else
+                for i = 1, n - 1 do
+                    if t <= l[i + 1].t then
+                        local a, b = l[i], l[i + 1]
+                        local span = b.t - a.t
+                        local k = span > 0 and (t - a.t) / span or 1
+                        out[name] = a.cf:Lerp(b.cf, ease(k, b.es, b.ed))
+                        break
+                    end
+                end
+            end
+        end
+        return out
+    end
+
+    PV.aim = function(rig)
+        local t = 2 * math.tan(math.rad(PV.cam.FieldOfView / 2))
+        local a2 = PV.vp.AbsoluteSize
+        local aspect = (a2.Y > 1) and math.max(a2.X / a2.Y, 0.2) or 1
+        local dist = math.max(rig.size.Y * 1.2 / t, rig.size.X * 1.9 / (t * aspect)) + rig.size.Z * 0.5
+        local yaw = math.rad(22)
+        local pos = rig.center + Vector3.new(math.sin(yaw) * dist, rig.size.Y * 0.05, -math.cos(yaw) * dist)
+        PV.cam.CFrame = CFrame.lookAt(pos, rig.center)
+        pcall(function() PV.vp.LightDirection = (rig.center - pos).Unit + Vector3.new(0.3, -0.4, 0) end)
+    end
+
+    PV.paint = function()
+        for _, r in ipairs(P.rows) do
+            if r.playBtn then
+                local on = (r == PV.cur)
+                tw(r.playBtn, 0.15, { BackgroundColor3 = on and C.accent or C.btn })
+            end
+        end
+    end
+
+    PV.stop = function()
+        PV.token += 1
+        if PV.conn then PV.conn:Disconnect() PV.conn = nil end
+        PV.clip, PV.cur = nil, nil
+        -- v5.29: o boneco do preview e clone do seu avatar: descarta ao fechar/trocar de item para o proximo refletir o que voce veste agora
+        for k, r in pairs(PV.rigs) do
+            if r.model then r.model:Destroy() end
+            PV.rigs[k] = nil
+        end
+        PV.shown, PV.rig = nil, nil
+    end
+
+    PV.play = function(r)
+        PV.token += 1
+        local my = PV.token
+        PV.cur = r
+        PV.clip = nil
+        PV.paused = false
+        PV.icPause.Visible, PV.icPlay.Visible = true, false
+        PV.name.Text = r.label .. "  ·  " .. tostring(r.nameText or "")
+        PV.status.Text = "Carregando animação..."
+        PV.paint()
+        task.spawn(function()
+            loadAsset(r.id)
+            if my ~= PV.token then return end
+            local seq = PV.fetchSeq(resolveAnimId(r.id))
+            if my ~= PV.token then return end
+            if not seq then PV.status.Text = "Não consegui ler esta animação" return end
+            local okc, clip = pcall(PV.compile, seq)
+            if not okc or not clip then PV.status.Text = "Formato de animação não suportado" return end
+            PV.status.Text = "Montando o boneco..."
+            local rig = PV.getRig(clip.kind)
+            if my ~= PV.token then return end
+            if not rig then PV.status.Text = "Não consegui montar o boneco" return end
+            if PV.shown and PV.shown ~= rig then PV.shown.model.Parent = nil end
+            rig.model.Parent = PV.vp
+            PV.shown = rig
+            PV.aim(rig)
+            PV.rig, PV.clip, PV.t0 = rig, clip, os.clock()
+            PV.status.Text = "Tocando em loop"
+            if not PV.conn then
+                PV.conn = track(RunService.RenderStepped:Connect(function()
+                    local rg, cl = PV.rig, PV.clip
+                    if not rg or not cl or PV.paused or not modal.Visible then return end
+                    rg.pose(PV.sample(cl, (os.clock() - PV.t0) % cl.len))
+                end))
+            end
+        end)
+    end
+    PV.vp:GetPropertyChangedSignal("AbsoluteSize"):Connect(function() if PV.shown then PV.aim(PV.shown) end end)
+
     ------------------------------------------------ abrir
     openPack = function(it)   -- 2o argumento antigo ("body"/"anim") e ignorado: o modal e o mesmo para tudo
         showModal()
@@ -4817,6 +5190,8 @@ do
         P.clearSkeleton()
         for _, c in ipairs(P.list:GetChildren()) do if c:IsA("GuiObject") then c:Destroy() end end
         P.sel, P.rows, P.hdrs, P.order = {}, {}, {}, 0
+        P.pv.stop()          -- v5.28: para o boneco do item anterior
+        P.layoutList(false)
         P.showSkeleton()
         P.refreshAll()
 
@@ -4879,10 +5254,12 @@ do
             end)
 
             local shown, bodyShown, hasAnim, hasBody = 0, false, false, false
+            local packHasAnim = false
+            for _, e in ipairs(entries) do if e.group == "anim" then packHasAnim = true break end end
             for _, g in ipairs(P.GROUPS) do
                 local has = {}
                 for _, e in ipairs(entries) do if e.group == g.key then has[#has + 1] = e end end
-                local withScale = (g.key == "body" and sc ~= nil)
+                local withScale = (g.key == "body" and sc ~= nil and not packHasAnim)   -- v5.30: pack de animacao nao mostra Proporcoes
                 if #has > 0 or withScale then
                     P.addHeader(g)
                     for _, e in ipairs(has) do
@@ -6266,6 +6643,35 @@ do
     local open = true
     local model, center, size, yaw = nil, Vector3.zero, Vector3.zero, math.rad(28)
     XT.pv = { mirror = nil, rebuildTok = 0 }   -- v3.3: estado do espelho ao vivo (sem locals novos: limite de 200)
+    -- v5.29: acha a peca VIVA que corresponde a uma peca do clone, pelo caminho de nomes a partir da raiz
+    -- (o n-esimo filho de mesmo nome em cada nivel). Serve quando o clone nao tem a mesma estrutura do vivo.
+    XT.pv.findLive = function(liveRoot, cloneRoot, cp)
+        local path, cur = {}, cp
+        while cur and cur ~= cloneRoot do
+            local par, n = cur.Parent, 1
+            if not par then return nil end
+            for _, s in ipairs(par:GetChildren()) do
+                if s == cur then break end
+                if s.Name == cur.Name then n += 1 end
+            end
+            table.insert(path, 1, { cur.Name, n })
+            cur = par
+        end
+        if cur ~= cloneRoot then return nil end
+        local node = liveRoot
+        for _, st in ipairs(path) do
+            local k, nxt = 0, nil
+            for _, s in ipairs(node:GetChildren()) do
+                if s.Name == st[1] then
+                    k += 1
+                    if k == st[2] then nxt = s break end
+                end
+            end
+            if not nxt then return nil end
+            node = nxt
+        end
+        return node
+    end
 
     -- foto: frente do boneco (-Z) girada por yaw; a distancia cabe o boneco inteiro na proporcao atual da janela
     local function aim()
@@ -6305,6 +6711,24 @@ do
             return true
         end
         local mapped = mapParts(char, cl)
+        if not mapped then
+            -- v5.29: o clone divergiu do vivo (item Archivable=false, filho extra...). Antes o espelho era desistido e o preview
+            -- ficava parado. Agora cada peca do clone e casada com a viva pelo caminho de nomes; so as que nao casam ficam fixas.
+            map = {}
+            local miss = 0
+            for _, d in ipairs(cl:GetDescendants()) do
+                if d:IsA("BasePart") then
+                    local lv = XT.pv.findLive(char, cl, d)
+                    if lv and lv:IsA("BasePart") and lv.ClassName == d.ClassName then
+                        map[#map + 1] = { live = lv, clone = d }
+                    else
+                        miss += 1
+                    end
+                end
+            end
+            mapped = #map > 0
+            if XT.pvDebug then print(("[CAT preview] clone divergiu: %d pecas casadas, %d sem par"):format(#map, miss)) end
+        end
         for _, d in ipairs(cl:GetDescendants()) do
             if d:IsA("BaseScript") then d:Destroy()
             elseif d:IsA("BasePart") then d.Anchored = true end
@@ -6333,6 +6757,10 @@ do
             for _, p in ipairs(map) do
                 if p.clone == hrp then newMirror = { root = p.live, parts = map } break end
             end
+        end
+        if not newMirror and not XT.pv.warned then
+            XT.pv.warned = true
+            warn("[CAT preview] sem espelho ao vivo (HumanoidRootPart nao casou): o preview fica na pose parada")
         end
         if model then model:Destroy() end
         model = cl

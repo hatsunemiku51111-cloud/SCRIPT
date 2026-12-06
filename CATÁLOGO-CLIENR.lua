@@ -1,5 +1,5 @@
 --[[
-  CATALAGO v5.26 (MODO SO SKINS: escolhendo "Skins salvas" o catalogo nao abre por tras, nao aparece botao dele e o respawn so remonta o que estava aberto; abre pelo /CTopen) / v5.25 (SKINS SALVAS SIMPLES: abre, toca na skin e pronto; sem botoes Usar/Desequipar nem rodape) / v5.24 (COPIAR AVATAR agora traz TUDO: tambem altura, largura, profundidade, cabeca, tipo e proporcao do corpo) / v5.23 (TIPO DE CORPO NO CLIENTE: o triangulo Classico/Esguio/Normal agora muda mesmo o corpo, usando so client-side) / v5.22 (PACK DE ANIMACAO EXCLUSIVO: as animacoes originais substituidas sao paradas, sem mistura na visao dos outros) / v5.21 (ITENS: mostra os itens do seu avatar real do Roblox para remover) / v5.20 (FIX: desequipar item deixava ele no boneco; agora o item e achado pelo proprio ID, nao pelo tipo do acessorio) / v5.19 (PREVIEW INCREMENTAL: o "Meu avatar" so tira/poe os itens que mudaram, sem clonar o personagem de novo) / v5.18 (APPLY INCREMENTAL: ao equipar/tirar acessorio ou roupa Classic so o que saiu/entrou e atualizado, sem refazer o boneco inteiro => sem congelar) / v5.17 (TELA 3D REFEITA: moldura de metal, luz de borda neon, scanner, cantoneiras que trocam de cor, halo que respira, sombra suave e particulas; a tela continua plana e todas as animacoes levam a moldura junto) / v5.16 (ENGRENAGEM REFEITA: painel organizado em Modo / Funcoes / Info, uma linha por funcao, status ao vivo do relay e do script) / v5.15 (skin compartilhada via relay WebSocket) / v5.14 (respawn: removidas as 2 rodadas extras de reaplicacao; uma unica aplicacao certeira apos o jogo estabilizar) / v5.13 (vigia dos itens nao age com o personagem morto) / v5.12 (respawn: espera o jogo estabilizar a aparencia antes de aplicar a skin; log [CAT respawn]) / v5.11 (VIGIA DOS ITENS: restaura a solda dos itens quando outro script os desloca; interruptor em Configuracoes) / v5.10d (animKind: leitor novo + fallback no antigo quando nao reconhece o formato; log [CAT anim] de aplicada/ignorada) / v5.10c (animKind nao destroi mais o clip lido) / v5.10b (animKind sem o aviso de KeyframeSequenceProvider deprecado; tela 3D passa a ficar atras do boneco) / v5.10 (preview "Meu avatar" NASCE na barra lateral, abaixo de PRESETS (continua movel e redimensionavel)) / v5.9 (TUDO no modo 3D no mapa: menu de bundle/pack, balao dos sliders, tutorial, configuracoes, quick menu de skins e launcher agora aparecem NA tela 3D; arrastos (janela do preview, sliders do EDIT, cor da pele, seletores) usam o ponto do canvas sob o mouse via raio da camera) / v5.6 (TUTORIAL atualizado: passo da engrenagem/modo 3D no mapa, minimizar animado, 'novidades' versao 3) / v5.5 (MINIMIZAR no modo 3D: a tela do mapa encolhe e VOA ate a pilula na tela) / v5.4 (transicao ANIMADA entre o modo 2D na tela e o modo 3D no mapa, nos dois sentidos) / v5.3 (engrenagem CONFIG: modo CATALAGO na tela OU 3D no mapa) / v4.1 (botao COMPRAR dentro do menu de bundle/pack + tutorial atualizado: passos novos e 'novidades' para quem ja viu o tutorial) / v4.0 (menu de bundle/pack REFEITO: cabecalho com miniatura, linhas com interruptor, grupos com marcar/limpar, estado equipado, carregando animado, rodape com status) / v3.11 (removida a opcao 'Cores do corpo' do menu de bundle/pack) / v3.10 (COMPRAR: toque na etiqueta de preco abre o prompt oficial) / v3.9 (PRECO nos cards) / v3.8b (TUTORIAL na primeira vez: ver ou pular, destaque em cada funcao, botao Proximo apos 2s, flag em writefile) / v3.7 (pilula VERTICAL em LEFT/RIGHT, horizontal em TOP/BOTTOM; removido o botao hide duplicado) / v3.6 (botao MINIMIZAR: janela vira uma pilula pequena, 4 posicoes fixas) / v3.5 (EDIT mostra o nome real do item) / v3.4 (EDIT: edicoes salvas no preset, passo fino, miniatura 3D + busca) / v3.3 (EDIT com sliders) / v3.2 (interruptor animacao do rosto) / v3.1 (so cabeca dinamica) / v3.0 (bundle fiel: tipo/proporcao + cores do outfit) / v2.8 - 3D Flat + animacoes + preview ao vivo + favoritos + filtros + bundle completa  (Luau, executor)
+  CATALAGO v5.28 (ROLETA: botao fixo ao lado da pilula do catalogo minimizado; abrir = botoes voam de pontos aleatorios da tela e formam a roda em 0.3s; fechar = gira em espiral e some em 0.2s; removidos Editar/Tecla/Botao; icone novo desenhado com frames, sem fundo) / v5.27 (ROLETA DE EMOTES: ate 10 emotes escolhidos no catalogo pelo botao +/-, abre com a tecla B ou botao redondo, salva em CATALAGO/emotewheel.json) / v5.26 (MODO SO SKINS: escolhendo "Skins salvas" o catalogo nao abre por tras, nao aparece botao dele e o respawn so remonta o que estava aberto; abre pelo /CTopen) / v5.25 (SKINS SALVAS SIMPLES: abre, toca na skin e pronto; sem botoes Usar/Desequipar nem rodape) / v5.24 (COPIAR AVATAR agora traz TUDO: tambem altura, largura, profundidade, cabeca, tipo e proporcao do corpo) / v5.23 (TIPO DE CORPO NO CLIENTE: o triangulo Classico/Esguio/Normal agora muda mesmo o corpo, usando so client-side) / v5.22 (PACK DE ANIMACAO EXCLUSIVO: as animacoes originais substituidas sao paradas, sem mistura na visao dos outros) / v5.21 (ITENS: mostra os itens do seu avatar real do Roblox para remover) / v5.20 (FIX: desequipar item deixava ele no boneco; agora o item e achado pelo proprio ID, nao pelo tipo do acessorio) / v5.19 (PREVIEW INCREMENTAL: o "Meu avatar" so tira/poe os itens que mudaram, sem clonar o personagem de novo) / v5.18 (APPLY INCREMENTAL: ao equipar/tirar acessorio ou roupa Classic so o que saiu/entrou e atualizado, sem refazer o boneco inteiro => sem congelar) / v5.17 (TELA 3D REFEITA: moldura de metal, luz de borda neon, scanner, cantoneiras que trocam de cor, halo que respira, sombra suave e particulas; a tela continua plana e todas as animacoes levam a moldura junto) / v5.16 (ENGRENAGEM REFEITA: painel organizado em Modo / Funcoes / Info, uma linha por funcao, status ao vivo do relay e do script) / v5.15 (skin compartilhada via relay WebSocket) / v5.14 (respawn: removidas as 2 rodadas extras de reaplicacao; uma unica aplicacao certeira apos o jogo estabilizar) / v5.13 (vigia dos itens nao age com o personagem morto) / v5.12 (respawn: espera o jogo estabilizar a aparencia antes de aplicar a skin; log [CAT respawn]) / v5.11 (VIGIA DOS ITENS: restaura a solda dos itens quando outro script os desloca; interruptor em Configuracoes) / v5.10d (animKind: leitor novo + fallback no antigo quando nao reconhece o formato; log [CAT anim] de aplicada/ignorada) / v5.10c (animKind nao destroi mais o clip lido) / v5.10b (animKind sem o aviso de KeyframeSequenceProvider deprecado; tela 3D passa a ficar atras do boneco) / v5.10 (preview "Meu avatar" NASCE na barra lateral, abaixo de PRESETS (continua movel e redimensionavel)) / v5.9 (TUDO no modo 3D no mapa: menu de bundle/pack, balao dos sliders, tutorial, configuracoes, quick menu de skins e launcher agora aparecem NA tela 3D; arrastos (janela do preview, sliders do EDIT, cor da pele, seletores) usam o ponto do canvas sob o mouse via raio da camera) / v5.6 (TUTORIAL atualizado: passo da engrenagem/modo 3D no mapa, minimizar animado, 'novidades' versao 3) / v5.5 (MINIMIZAR no modo 3D: a tela do mapa encolhe e VOA ate a pilula na tela) / v5.4 (transicao ANIMADA entre o modo 2D na tela e o modo 3D no mapa, nos dois sentidos) / v5.3 (engrenagem CONFIG: modo CATALAGO na tela OU 3D no mapa) / v4.1 (botao COMPRAR dentro do menu de bundle/pack + tutorial atualizado: passos novos e 'novidades' para quem ja viu o tutorial) / v4.0 (menu de bundle/pack REFEITO: cabecalho com miniatura, linhas com interruptor, grupos com marcar/limpar, estado equipado, carregando animado, rodape com status) / v3.11 (removida a opcao 'Cores do corpo' do menu de bundle/pack) / v3.10 (COMPRAR: toque na etiqueta de preco abre o prompt oficial) / v3.9 (PRECO nos cards) / v3.8b (TUTORIAL na primeira vez: ver ou pular, destaque em cada funcao, botao Proximo apos 2s, flag em writefile) / v3.7 (pilula VERTICAL em LEFT/RIGHT, horizontal em TOP/BOTTOM; removido o botao hide duplicado) / v3.6 (botao MINIMIZAR: janela vira uma pilula pequena, 4 posicoes fixas) / v3.5 (EDIT mostra o nome real do item) / v3.4 (EDIT: edicoes salvas no preset, passo fino, miniatura 3D + busca) / v3.3 (EDIT com sliders) / v3.2 (interruptor animacao do rosto) / v3.1 (so cabeca dinamica) / v3.0 (bundle fiel: tipo/proporcao + cores do outfit) / v2.8 - 3D Flat + animacoes + preview ao vivo + favoritos + filtros + bundle completa  (Luau, executor)
   Cliente apenas (visual local). Tecla RightControl esconde/mostra.
   Pasta de dados no workspace do executor: CATALAGO/presets/<nome>.json
   NAO testado em executor real: ver status na conversa.
@@ -3364,6 +3364,7 @@ local function isSelected(cat, it)
     if cat.acc then return state.acc[cat.acc] and listHas(state.acc[cat.acc], it.id) ~= nil end
     if cat.prop then return state.prop[cat.prop] == it.id end
     if cat.emote then
+        if XT.wheelHas and XT.wheelHas(it.id) then return true end   -- v5.27: emote que esta na roda
         for _, e in ipairs(state.emotes) do if e.id == it.id then return true end end
     end
     return false
@@ -3547,7 +3548,7 @@ do
         end
         return true
     end
-    -- estrela de 5 pontas desenhada com Frames: so contorno (nao favorito) ou barras grossas douradas (favorito)
+    -- estrela de 5 pontas desenhada com Frames: contorno branco (nao favorito) ou o mesmo contorno amarelo (favorito)
     function FAV.star(parent, s)
         local box = mk("Frame", { Size = UDim2.fromOffset(s, s), BackgroundTransparency = 1, Active = false }, parent)
         local R, c = s * 0.46, s / 2
@@ -3568,13 +3569,22 @@ do
             corner(bar, 2)
             bars[k] = bar
         end
+        local pop = mk("UIScale", { Scale = 1 }, box)
+        local cur, ready = false, false
         local function set(filled)
+            -- v5.28: favorito = a MESMA estrela de contorno, so que amarela (sem barras grossas)
             for _, b in ipairs(bars) do
-                b.Size = UDim2.fromOffset(b.Size.X.Offset, filled and math.max(3, s * 0.3) or 2)
+                b.Size = UDim2.fromOffset(b.Size.X.Offset, 2)
                 b.BackgroundColor3 = filled and Color3.fromRGB(255, 205, 60) or Color3.fromRGB(235, 238, 255)
             end
+            if ready and filled and not cur then
+                pop.Scale = 1.35
+                tw(pop, 0.28, { Scale = 1 }, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
+            end
+            cur = filled
         end
         set(false)
+        ready = true
         return { box = box, set = set }
     end
 end
@@ -3624,6 +3634,23 @@ local function makeCard(cat, it)
         local pb = button("", card, UDim2.fromOffset(28, 28), UDim2.fromOffset(92, 10), C.accent, function() playEmote(it.id) end)
         icon("play", pb, 16, C.text)
         pb.ZIndex = 3
+        -- v5.27: botao + / - para por / tirar o emote da ROLETA (ate 10, salva em CATALAGO/emotewheel.json)
+        local wb = button("+", card, UDim2.fromOffset(28, 28), UDim2.fromOffset(51, 10), C.btn, nil)
+        wb.ZIndex = 3 wb.TextSize = 20
+        local function wbUpd()
+            if not wb.Parent then return false end
+            local has = XT.wheelHas and XT.wheelHas(it.id)
+            wb.Text = has and "-" or "+"
+            wb.BackgroundColor3 = has and C.good or C.btn
+            return true
+        end
+        wbUpd()
+        wb.MouseButton1Click:Connect(function()
+            if not XT.wheelToggle then return end
+            local _, msg = XT.wheelToggle(it.id, it.name)
+            notify(msg)
+        end)
+        if XT.wheelOnChange then XT.wheelOnChange(wbUpd) end
     end
     local starBtn = mk("TextButton", {
         Text = "", Size = UDim2.fromOffset(30, 30), Position = UDim2.fromOffset(10, 10), BackgroundColor3 = Color3.new(0, 0, 0),
@@ -4079,6 +4106,358 @@ playEmote = function(id)
         notify("Não consegui tocar este emote (GetObjects indisponível ou não é Animation).")
     end)
 end
+
+---------------------------------------------------------------- ROLETA DE EMOTES (v5.27)
+-- Ate 10 emotes escolhidos no catalogo (botao +/- no card). Salva em CATALAGO/emotewheel.json (writefile).
+-- Abre com a tecla (padrao B, pode trocar) ou pelo botao redondo (arrastavel). ScreenGui propria => funciona nos modos tela e 3D.
+-- Tudo dentro de uma funcao: nao consome locals do chunk principal.
+;(function()
+    local MAX = 10
+    local FILE = "CATALAGO/emotewheel.json"
+    local W = { slots = {}, key = "B", btn = true, bx = 14, by = nil, edit = false, listening = false, isOpen = false }
+    XT.W = W
+
+    local canFS = type(writefile) == "function" and type(readfile) == "function" and type(isfile) == "function"
+    local function save()
+        if not canFS then return end
+        pcall(function()
+            if type(isfolder) == "function" and type(makefolder) == "function" and not isfolder("CATALAGO") then makefolder("CATALAGO") end
+            local out = { slots = {}, key = W.key, btn = W.btn, bx = W.bx, by = W.by }
+            for _, s in ipairs(W.slots) do out.slots[#out.slots + 1] = { id = tostring(s.id), name = s.name } end
+            writefile(FILE, HttpService:JSONEncode(out))
+        end)
+    end
+    if canFS then
+        pcall(function()
+            if not isfile(FILE) then return end
+            local d = HttpService:JSONDecode(readfile(FILE))
+            if type(d) ~= "table" then return end
+            for _, s in ipairs(d.slots or {}) do
+                local id = type(s) == "table" and tonumber(s.id)
+                if id and #W.slots < MAX then W.slots[#W.slots + 1] = { id = id, name = tostring(s.name or id) } end
+            end
+            if type(d.key) == "string" then
+                local ok, kc = pcall(function() return Enum.KeyCode[d.key] end)
+                if ok and kc then W.key = d.key end
+            end
+            if type(d.btn) == "boolean" then W.btn = d.btn end
+            if type(d.bx) == "number" then W.bx = d.bx end
+            if type(d.by) == "number" then W.by = d.by end
+        end)
+    end
+
+    local function indexOf(id) for i, s in ipairs(W.slots) do if s.id == id then return i end end end
+    local changed = {}
+    local function fire()
+        for i = #changed, 1, -1 do
+            local ok, alive = pcall(changed[i])
+            if not ok or alive == false then table.remove(changed, i) end
+        end
+    end
+    XT.wheelHas = function(id) return indexOf(id) ~= nil end
+    XT.wheelOnChange = function(f) changed[#changed + 1] = f end
+    -- devolve: true (adicionou) / false (removeu) / nil (cheia), e uma mensagem
+    XT.wheelToggle = function(id, name)
+        local i = indexOf(id)
+        if i then
+            table.remove(W.slots, i) save() fire()
+            return false, ("Removido da roda (%d/%d)"):format(#W.slots, MAX)
+        end
+        if #W.slots >= MAX then return nil, "A roda está cheia (10/10). Remova um emote antes." end
+        W.slots[#W.slots + 1] = { id = id, name = tostring(name or id) }
+        save() fire()
+        return true, ("Adicionado à roda (%d/%d): %s"):format(#W.slots, MAX, tostring(name or id))
+    end
+
+    ------------------------------------------------ UI
+    W.btn = true   -- v5.28: o botao redondo e sempre visivel (os botoes Editar/Tecla/Botao foram removidos)
+    local wg = mk("ScreenGui", {
+        Name = "CATALAGO_WHEEL", ResetOnSpawn = false, IgnoreGuiInset = true, DisplayOrder = 1000000,
+        ZIndexBehavior = Enum.ZIndexBehavior.Sibling,
+    })
+    pcall(function() wg.ScreenInsets = Enum.ScreenInsets.None end)
+    wg.Parent = guiParent()
+    XT.wheelDestroy = function() pcall(function() wg:Destroy() end) end
+
+    local back = mk("TextButton", {
+        Text = "", Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.new(0, 0, 0), BackgroundTransparency = 1,
+        AutoButtonColor = false, Visible = false, ZIndex = 1,
+    }, wg)
+    local root = mk("Frame", {
+        Size = UDim2.fromOffset(400, 400), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5),
+        BackgroundTransparency = 1, Visible = false, ZIndex = 2,
+    }, wg)
+    local rscale = mk("UIScale", { Scale = 1 }, root)
+    local disc = mk("Frame", {
+        Size = UDim2.fromOffset(400, 400), BackgroundTransparency = 1, ZIndex = 2,
+    }, root)
+    local centerLbl = mk("TextLabel", {
+        Size = UDim2.fromOffset(150, 70), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(200, 200),
+        BackgroundTransparency = 1, TextColor3 = C.text, Font = Enum.Font.GothamBold, TextSize = 15, TextWrapped = true,
+        Text = "", ZIndex = 3, TextStrokeTransparency = 0.3,
+    }, disc)
+
+    local RAD = 140
+    local function idleText() return ("ROLETA\n%d/%d"):format(#W.slots, MAX) end
+    local function slotAng(i) return math.rad(-90 + (i - 1) * 36) end
+    local function slotPos(i) return UDim2.fromOffset(200 + math.cos(slotAng(i)) * RAD, 200 + math.sin(slotAng(i)) * RAD) end
+
+    local slotBtns = {}
+    local close, render
+    -- animate = true: cada botao nasce num ponto ALEATORIO da tela e voa (tween 0.3s) ate o lugar dele na roda
+    render = function(animate)
+        for _, d in ipairs(slotBtns) do pcall(function() d.b:Destroy() end) end
+        table.clear(slotBtns)
+        centerLbl.Text = idleText()
+        local cam = workspace.CurrentCamera
+        local vs = cam and cam.ViewportSize or Vector2.new(800, 600)
+        local k = math.max(rscale.Scale, 0.05)
+        for i = 1, MAX do
+            local s = W.slots[i]
+            local pos = slotPos(i)
+            local b
+            if s then
+                b = mk("ImageButton", {
+                    Size = UDim2.fromOffset(76, 76), AnchorPoint = Vector2.new(0.5, 0.5), Position = pos,
+                    BackgroundColor3 = C.card, Image = "rbxthumb://type=Asset&id=" .. s.id .. "&w=150&h=150",
+                    ScaleType = Enum.ScaleType.Crop, AutoButtonColor = false, ZIndex = 4,
+                }, disc)
+            else
+                b = mk("TextButton", {
+                    Size = UDim2.fromOffset(76, 76), AnchorPoint = Vector2.new(0.5, 0.5), Position = pos,
+                    BackgroundColor3 = C.card, BackgroundTransparency = 0.5, Text = "+", TextColor3 = C.dim,
+                    Font = Enum.Font.GothamBold, TextSize = 26, AutoButtonColor = false, ZIndex = 4,
+                }, disc)
+            end
+            corner(b, 38)
+            local st = mk("UIStroke", { Color = C.rim, Thickness = 2.5 }, b)
+            local sc = mk("UIScale", { Scale = 1 }, b)
+            local d = { b = b, sc = sc, ang = slotAng(i), tws = {} }
+            if animate then
+                -- ponto aleatorio da tela convertido para o espaco do disco (a roda fica no centro da tela)
+                local rx, ry = math.random() * vs.X, math.random() * vs.Y
+                b.Position = UDim2.fromOffset(200 + (rx - vs.X / 2) / k, 200 + (ry - vs.Y / 2) / k)
+                b.Rotation = math.random(-300, 300)
+                sc.Scale = 0.3
+                d.tws[1] = tw(b, 0.3, { Position = pos, Rotation = 0 }, Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
+                d.tws[2] = tw(sc, 0.3, { Scale = 1 }, Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
+            end
+            b.MouseEnter:Connect(function()
+                if not W.isOpen then return end
+                d.tws[2] = tw(sc, 0.12, { Scale = 1.1 })
+                st.Color = C.accent
+                centerLbl.Text = s and s.name or "Vazio\n(adicione pelo catálogo)"
+            end)
+            b.MouseLeave:Connect(function()
+                if not W.isOpen then return end
+                d.tws[2] = tw(sc, 0.12, { Scale = 1 })
+                st.Color = C.rim
+                centerLbl.Text = idleText()
+            end)
+            b.MouseButton1Click:Connect(function()
+                if not W.isOpen then return end
+                if not s then notify("Slot vazio: no catálogo, toque no + do emote para pôr aqui.") return end
+                close()
+                playEmote(s.id)
+            end)
+            slotBtns[#slotBtns + 1] = d
+        end
+    end
+    changed[#changed + 1] = function()
+        if not wg.Parent then return false end
+        if W.isOpen then render(false) end
+        pcall(refreshSelection)   -- atualiza o contorno verde dos cards do catalogo
+        return true
+    end
+
+    ------------------------------------------------ ICONE do botao (desenhado so com Frames, sem fundo)
+    local FBS = 54
+    local DARK = Color3.fromRGB(10, 10, 22)
+    local CYAN = Color3.fromRGB(80, 220, 255)
+    local LILAC = Color3.fromRGB(176, 166, 255)
+    local fb = mk("TextButton", {
+        Text = "", AutoButtonColor = false, BackgroundTransparency = 1, BorderSizePixel = 0,
+        Size = UDim2.fromOffset(FBS, FBS), Visible = true, ZIndex = 6,
+        Position = UDim2.fromOffset(14, 14),
+    }, wg)
+    local icon = mk("Frame", {
+        Size = UDim2.fromOffset(FBS, FBS), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(27, 27),
+        BackgroundTransparency = 1, ZIndex = 7,
+    }, fb)
+    local iscale = mk("UIScale", { Scale = 1 }, icon)
+
+    -- v5.28: o botao fica NO MESMO LUGAR da pilula do catalogo minimizado (mesma borda, mesma posicao fixa),
+    -- mas ao lado dela, sem ficar por cima. Se a pilula mudar de lugar (TOP/BOTTOM/LEFT/RIGHT), o botao acompanha.
+    local dockSpot, dockX, dockY
+    local function dock()
+        local ok, c, sz = pcall(function() return XT.miniTarget() end)
+        if not ok or not c then return end
+        local S = gui.AbsoluteSize
+        if S.X < 100 or S.Y < 100 then return end
+        local spot = XT.mini.spot
+        if spot == dockSpot and S.X == dockX and S.Y == dockY then return end
+        local first = dockSpot == nil
+        dockSpot, dockX, dockY = spot, S.X, S.Y
+        local x, y
+        if spot >= 3 then x, y = c.X - FBS / 2, c.Y + sz.Y / 2 + 8      -- pilula vertical: botao embaixo dela
+        else x, y = c.X + sz.X / 2 + 8, c.Y - FBS / 2 end               -- pilula horizontal: botao a direita dela
+        x = math.clamp(x, 0, math.max(S.X - FBS, 0))
+        y = math.clamp(y, 0, math.max(S.Y - FBS, 0))
+        local pos = UDim2.fromOffset(math.round(x), math.round(y))
+        if first then fb.Position = pos else tw(fb, 0.25, { Position = pos }) end
+    end
+    dock()
+
+    local function group(parent, z)
+        return mk("Frame", {
+            Size = UDim2.fromOffset(FBS, FBS), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(27, 27),
+            BackgroundTransparency = 1, ZIndex = z,
+        }, parent)
+    end
+    local function dot(parent, x, y, dia, col, z)
+        local f = mk("Frame", {
+            Size = UDim2.fromOffset(dia, dia), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(x, y),
+            BackgroundColor3 = col, BorderSizePixel = 0, ZIndex = z,
+        }, parent)
+        mk("UICorner", { CornerRadius = UDim.new(0.5, 0) }, f)
+        mk("UIStroke", { Color = DARK, Thickness = 1.2, Transparency = 0.35 }, f)
+        return f
+    end
+    local function bar(parent, x1, y1, x2, y2, th, col, z)
+        local dx, dy = x2 - x1, y2 - y1
+        local len = math.sqrt(dx * dx + dy * dy) + th * 0.6
+        local f = mk("Frame", {
+            Size = UDim2.fromOffset(th, len), AnchorPoint = Vector2.new(0.5, 0.5),
+            Position = UDim2.fromOffset((x1 + x2) / 2, (y1 + y2) / 2), Rotation = math.deg(math.atan2(-dx, dy)),
+            BackgroundColor3 = col, BorderSizePixel = 0, ZIndex = z,
+        }, parent)
+        mk("UICorner", { CornerRadius = UDim.new(0.5, 0) }, f)
+        mk("UIStroke", { Color = DARK, Thickness = 1.2, Transparency = 0.35 }, f)
+        return f
+    end
+
+    -- aro com gradiente + 8 contas girando
+    local orbit = group(icon, 7)
+    local ringShadow = mk("Frame", {
+        Size = UDim2.fromOffset(42, 42), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(27, 27),
+        BackgroundTransparency = 1, ZIndex = 7,
+    }, orbit)
+    mk("UICorner", { CornerRadius = UDim.new(0.5, 0) }, ringShadow)
+    mk("UIStroke", { Color = DARK, Thickness = 5.5, Transparency = 0.55 }, ringShadow)
+    local ring = mk("Frame", {
+        Size = UDim2.fromOffset(42, 42), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(27, 27),
+        BackgroundTransparency = 1, ZIndex = 8,
+    }, orbit)
+    mk("UICorner", { CornerRadius = UDim.new(0.5, 0) }, ring)
+    local ringStroke = mk("UIStroke", { Color = Color3.new(1, 1, 1), Thickness = 2.5 }, ring)
+    mk("UIGradient", {
+        Rotation = 45,
+        Color = ColorSequence.new({
+            ColorSequenceKeypoint.new(0, C.accent), ColorSequenceKeypoint.new(0.5, CYAN), ColorSequenceKeypoint.new(1, C.accent),
+        }),
+    }, ringStroke)
+    for n = 0, 7 do
+        local a = math.rad(n * 45 - 90)
+        local big = n % 2 == 0
+        dot(orbit, 27 + math.cos(a) * 22.2, 27 + math.sin(a) * 22.2, big and 6.5 or 4.5, big and C.text or LILAC, 9)
+    end
+
+    -- X (estado ABERTO)
+    local xg = group(icon, 10)
+    xg.Rotation = -90
+    local xscale = mk("UIScale", { Scale = 0.001 }, xg)
+    bar(xg, 19.5, 19.5, 34.5, 34.5, 4, C.text, 10)
+    bar(xg, 34.5, 19.5, 19.5, 34.5, 4, C.text, 10)
+
+    local function setIcon(isOpen)
+        tw(xscale, 0.22, { Scale = isOpen and 1 or 0.001 }, isOpen and Enum.EasingStyle.Back or Enum.EasingStyle.Quint)
+        tw(xg, 0.22, { Rotation = isOpen and 0 or -90 }, Enum.EasingStyle.Quint)
+    end
+
+    -- vida do icone: o aro gira
+    local dockAcc = 0
+    track(RunService.Heartbeat:Connect(function(dt)
+        if not wg.Parent then return end
+        dockAcc += dt
+        if dockAcc > 0.25 then dockAcc = 0 dock() end
+        orbit.Rotation = (orbit.Rotation + dt * (W.isOpen and 70 or 24)) % 360
+    end))
+    fb.MouseEnter:Connect(function() tw(iscale, 0.12, { Scale = 1.1 }) end)
+    fb.MouseLeave:Connect(function() tw(iscale, 0.12, { Scale = 1 }) end)
+
+    -- abrir / fechar
+    local token = 0
+    local function fit()
+        local cam = workspace.CurrentCamera
+        local v = cam and cam.ViewportSize or Vector2.new(800, 600)
+        return math.clamp(math.min(v.X / 430, v.Y / 430), 0.5, 1)
+    end
+    local function open()
+        token += 1
+        W.isOpen = true
+        rscale.Scale = fit()
+        back.Visible, root.Visible = true, true
+        back.BackgroundTransparency = 1
+        tw(back, 0.2, { BackgroundTransparency = 0.55 })
+        render(true)
+        centerLbl.TextTransparency = 1
+        tw(centerLbl, 0.3, { TextTransparency = 0 })
+        setIcon(true)
+    end
+    -- fechar: a roleta GIRA EM ESPIRAL (raio -> 0, giro, encolhendo) e some em 0.2s
+    close = function()
+        if not W.isOpen then return end
+        token += 1
+        local my = token
+        W.isOpen = false
+        setIcon(false)
+        tw(back, 0.2, { BackgroundTransparency = 1 })
+        tw(centerLbl, 0.2, { TextTransparency = 1 })
+        local items = {}
+        for i, d in ipairs(slotBtns) do
+            items[i] = d
+            for _, t in ipairs(d.tws) do pcall(function() t:Cancel() end) end
+        end
+        task.spawn(function()
+            local t0 = os.clock()
+            while my == token do
+                local a = math.clamp((os.clock() - t0) / 0.2, 0, 1)
+                local e = a * a
+                for _, d in ipairs(items) do
+                    if d.b.Parent then
+                        local r = RAD * (1 - e)
+                        local ang = d.ang + e * math.rad(300)
+                        d.b.Position = UDim2.fromOffset(200 + math.cos(ang) * r, 200 + math.sin(ang) * r)
+                        d.b.Rotation = e * 360
+                        d.sc.Scale = math.max(0.001, 1 - e)
+                    end
+                end
+                if a >= 1 then break end
+                RunService.RenderStepped:Wait()
+            end
+            if my ~= token then return end
+            back.Visible, root.Visible = false, false
+        end)
+    end
+    W.toggle = function() if W.isOpen then close() else open() end end
+    back.MouseButton1Click:Connect(close)
+
+    -- toque: abre / fecha (a posicao agora e fixa, colada na pilula do catalogo)
+    fb.MouseButton1Down:Connect(function() tw(iscale, 0.08, { Scale = 0.88 }) end)
+    fb.MouseButton1Up:Connect(function() tw(iscale, 0.12, { Scale = 1 }) end)
+    fb.MouseButton1Click:Connect(function() W.toggle() end)
+
+    -- tecla de atalho (a salva em emotewheel.json, padrao B)
+    track(UIS.InputBegan:Connect(function(input, gp)
+        if input.UserInputType ~= Enum.UserInputType.Keyboard then return end
+        if gp or UIS:GetFocusedTextBox() or XT.tutOn then return end
+        if input.KeyCode.Name == W.key then
+            W.toggle()
+        elseif input.KeyCode == Enum.KeyCode.Escape and W.isOpen then
+            close()
+        end
+    end))
+end)()
 
 ---------------------------------------------------------------- avatar
 local copying = false
@@ -7186,7 +7565,7 @@ XT.runTutorial = function(mode)   -- mode = "new": so as novidades (para quem ja
           target = function() return catBar end },
 
         { title = "Emotes / Packs",
-          body = "[[Emotes]]: toque no card (ou no botão de play) para tocar a animação; toque de novo para parar. Ela também para sozinha se você andar ou pular.\n\n[[Packs de Animação]]: abre um menu com as animações do pack (parado, andar, correr, pular...) para marcar e equipar, com o botão [[Comprar]] quando o pack é vendido.",
+          body = "[[Emotes]]: toque no card (ou no botão de play) para tocar a animação; toque de novo para parar. Ela também para sozinha se você andar ou pular.\n\n[[Roleta]]: o botão [[+]] do card põe o emote na roleta (até 10) e o [[-]] tira. Abra a roleta com a tecla [[B]] ou pelo botão redondo; ela fica salva.\n\n[[Packs de Animação]]: abre um menu com as animações do pack (parado, andar, correr, pular...) para marcar e equipar, com o botão [[Comprar]] quando o pack é vendido.",
           prep = function() selTab("emotes") end,
           target = function() return catBar end },
 
@@ -8341,6 +8720,7 @@ local function unload()
     if folder then pcall(function() folder:Destroy() end) end
     for _, c in ipairs(conns) do pcall(function() c:Disconnect() end) end
     if charConn then charConn:Disconnect() end
+    pcall(function() if XT.wheelDestroy then XT.wheelDestroy() end end)
     gui:Destroy()
     genv.__CATALAGO_UNLOAD = nil
 end

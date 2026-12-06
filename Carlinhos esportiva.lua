@@ -176,7 +176,33 @@ local Config = {
 	SoundKeyEquip = "rbxassetid://9113849492",
 
 	EnginePerf = { Enabled = true, Hz = 20, LodDist = 120, Spin = true, Chain = true },
-	CacheDisk = true,
+	CacheDisk = false,
+	Fuse = {
+		Enabled = true,
+		Names = { Cunha = true, Banda = true, Parede = true },
+		ChunkParts = 200,
+		KeepEditable = true,
+		Log = true,
+	},
+	Perf = {
+		AsyncBuild = true,
+		AutoShadow = true,
+		LowFps = 35,
+		MobileShadowCut = true,
+		KeepShadowSize = 4,
+		Log = true,
+		GateWrites = true,
+		MoveShadow = false,
+		ParkEps = true,
+		WheelNoRefl = true,
+		WheelEvery = 2,
+		WheelSkipSpeed = 20,
+		MoveKeepSize = 6,
+		MoveOnSpeed = 6,
+		MoveOffSpeed = 2,
+		MoveOffDelay = 0.5,
+		Debug = true,
+	},
 	CheapGlass = true,
 	LiteMode = "off",
 
@@ -322,22 +348,43 @@ local function playSound(id, vol, pitch)
 	return snd
 end
 local controls = nil
+local controlsTry = 0
 local function getMove()
-	if controls == nil then
+	if controls == nil or (controls == false and os.clock() - controlsTry > 2) then
 		controls = false
+		controlsTry = os.clock()
 		pcall(function()
 			local ps = player:FindFirstChild("PlayerScripts")
 			local pm = ps and ps:FindFirstChild("PlayerModule")
 			if pm then controls = require(pm):GetControls() or false end
 		end)
 	end
+	local best = V3(0, 0, 0)
 	if controls then
 		local ok, v = pcall(function() return controls:GetMoveVector() end)
-		if ok and typeof(v) == "Vector3" then return v end
+		if ok and typeof(v) == "Vector3" then best = v end
 	end
 	local x = (UIS:IsKeyDown(Enum.KeyCode.D) and 1 or 0) - (UIS:IsKeyDown(Enum.KeyCode.A) and 1 or 0)
 	local z = (UIS:IsKeyDown(Enum.KeyCode.S) and 1 or 0) - (UIS:IsKeyDown(Enum.KeyCode.W) and 1 or 0)
-	return V3(x, 0, z)
+	if x ~= 0 or z ~= 0 then
+		local kb = V3(x, 0, z)
+		if kb.Magnitude > best.Magnitude then best = kb end
+	end
+	if best.Magnitude < 0.05 then
+		local ch = player.Character
+		local hum = ch and ch:FindFirstChildOfClass("Humanoid")
+		local cam = workspace.CurrentCamera
+		if hum and cam then
+			local md = hum.MoveDirection
+			local look = V3(cam.CFrame.LookVector.X, 0, cam.CFrame.LookVector.Z)
+			if md.Magnitude > 0.05 and look.Magnitude > 0.01 then
+				look = look.Unit
+				local rgt = V3(-look.Z, 0, look.X)
+				best = V3(clamp(md:Dot(rgt), -1, 1), 0, clamp(-md:Dot(look), -1, 1))
+			end
+		end
+	end
+	return best
 end
 local function charParts()
 	local ch = player.Character
@@ -491,7 +538,18 @@ local rp = RaycastParams.new()
 rp.FilterType = Enum.RaycastFilterType.Exclude
 rp.IgnoreWater = true
 
+local buildSliceT = os.clock()
+local function buildYield()
+	local P = Config.Perf
+	if not (P and P.AsyncBuild) then return end
+	if coroutine.isyieldable() and os.clock() - buildSliceT > 0.006 then
+		task.wait()
+		buildSliceT = os.clock()
+	end
+end
+
 local function buildModel()
+	buildSliceT = os.clock()
 	local model = Instance.new("Model")
 	model.Name = "MotoRoxa_JXz"
 
@@ -500,6 +558,7 @@ local function buildModel()
 		return CFrame.new(p.X * S, p.Y * S, p.Z * S) * (cf - p)
 	end
 	local function newPart(name, size, color, mat, shape, refl, trans, cls)
+		buildYield()
 		local p = Instance.new(cls or "Part")
 		p.Name = name
 		p.Size = V3(size.X * S, size.Y * S, size.Z * S)
@@ -1772,9 +1831,255 @@ local function buildBikeInner()
 	return M
 end
 
+local function wheelNoRefl(M)
+	local P = Config.Perf
+	if not (P and P.WheelNoRefl) then return end
+	local cores = {}
+	for _, w in ipairs({ M.wFWheel, M.wRWheel }) do
+		if w and w.Part1 then
+			cores[w.Part1] = true
+			w.Part1.Reflectance = 0
+		end
+	end
+	for _, d in ipairs(M.model:GetDescendants()) do
+		if d:IsA("Weld") and d.Part0 and cores[d.Part0] and d.Part1 and d.Part1.Reflectance ~= 0 then
+			d.Part1.Reflectance = 0
+		end
+	end
+end
+
+local function fuseStatic(M)
+	local FZ = Config.Fuse
+	if not (FZ and FZ.Enabled) then return end
+	local AS = game:GetService("AssetService")
+	local tStart = os.clock()
+	local function log(fmt, ...)
+		if FZ.Log ~= false then print("[MOTO-FUSE] " .. string.format(fmt, ...)) end
+	end
+
+	local okP, nmode = pcall(function()
+		local em = AS:CreateEditableMesh()
+		local a = em:AddVertex(V3(0, 0, 0))
+		local b = em:AddVertex(V3(1, 0, 0))
+		local c2 = em:AddVertex(V3(0, 1, 0))
+		local d3 = em:AddVertex(V3(0, 0, 1))
+		local f = em:AddTriangle(a, c2, b)
+		em:AddTriangle(a, b, d3)
+		em:AddTriangle(a, d3, c2)
+		em:AddTriangle(b, c2, d3)
+		local mode = "auto"
+		if pcall(function()
+			local n = em:AddNormal(V3(0, 0, 1))
+			em:SetFaceNormals(f, { n, n, n })
+		end) then mode = "explicit" end
+		local mp = AS:CreateMeshPartAsync(Content.fromObject(em))
+		assert(mp and mp:IsA("MeshPart"), "CreateMeshPartAsync nao devolveu MeshPart")
+		mp:Destroy()
+		pcall(function() em:Destroy() end)
+		return mode
+	end)
+	if not okP then
+		log("indisponivel neste ambiente (sondagem falhou): %s", tostring(nmode))
+		return
+	end
+
+	local tall = nil
+	pcall(function()
+		local w = Instance.new("WedgePart")
+		w.Size = V3(2, 2, 2)
+		w.Anchored = true
+		w.CanQuery = true
+		w.CFrame = CFrame.new(0, 30000, 0)
+		w.Parent = workspace
+		local pr = RaycastParams.new()
+		pr.FilterType = Enum.RaycastFilterType.Include
+		pr.FilterDescendantsInstances = { w }
+		local hb = workspace:Raycast(V3(0, 30010, 0.7), V3(0, -20, 0), pr)
+		local hf = workspace:Raycast(V3(0, 30010, -0.7), V3(0, -20, 0), pr)
+		w:Destroy()
+		if hb and hf then tall = (hb.Position.Y > hf.Position.Y) and 1 or -1 end
+	end)
+	if not tall then
+		log("nao foi possivel medir a orientacao da cunha; fusao cancelada, nada foi alterado")
+		return
+	end
+
+	local names = FZ.Names or { Cunha = true }
+	local groups = {}
+	local nCand = 0
+	for _, d in ipairs(M.model:GetDescendants()) do
+		if d:IsA("BasePart") and names[d.Name]
+			and (d.ClassName == "WedgePart" or (d.ClassName == "Part" and d.Shape == Enum.PartType.Block)) then
+			local kids = d:GetChildren()
+			local w = kids[1]
+			if #kids == 1 and w:IsA("Weld") and w.Part1 == d and w.Part0 and w.Part0 ~= d
+				and not names[w.Part0.Name] and w.C1 == CFrame.new() then
+				local col = d.Color
+				local key = string.format("%d|%d|%d|%d|%.3f|%.3f|%s", d.Material.Value,
+					math.floor(col.R * 255 + 0.5), math.floor(col.G * 255 + 0.5), math.floor(col.B * 255 + 0.5),
+					d.Reflectance, d.Transparency, tostring(d.CastShadow))
+				local byKey = groups[w.Part0]
+				if not byKey then byKey = {} groups[w.Part0] = byKey end
+				local g = byKey[key]
+				if not g then
+					g = { parent = w.Part0, parts = {}, ws = {}, color = col, mat = d.Material, refl = d.Reflectance,
+						trans = d.Transparency, shadow = d.CastShadow }
+					byKey[key] = g
+				end
+				g.parts[#g.parts + 1] = d
+				g.ws[#g.ws + 1] = w
+				nCand = nCand + 1
+			end
+		end
+	end
+
+	local keepAlive = {}
+	local sliceT = os.clock()
+	local function yieldSlice()
+		if os.clock() - sliceT > 0.008 then
+			task.wait()
+			sliceT = os.clock()
+		end
+	end
+
+	local function fuseChunk(g, i, j)
+		local tris = {}
+		local mn, mx = nil, nil
+		local function P(C, x, y, z)
+			local v = C * V3(x, y, z)
+			if not mn then
+				mn, mx = v, v
+			else
+				mn = V3(math.min(mn.X, v.X), math.min(mn.Y, v.Y), math.min(mn.Z, v.Z))
+				mx = V3(math.max(mx.X, v.X), math.max(mx.Y, v.Y), math.max(mx.Z, v.Z))
+			end
+			return v
+		end
+		local function quad(a, b, c2, d2, n)
+			tris[#tris + 1] = { a, b, c2, n }
+			tris[#tris + 1] = { a, c2, d2, n }
+			tris[#tris + 1] = { a, c2, b, n }
+			tris[#tris + 1] = { a, d2, c2, n }
+		end
+		local function tri3(a, b, c2, n)
+			tris[#tris + 1] = { a, b, c2, n }
+			tris[#tris + 1] = { a, c2, b, n }
+		end
+		for k = i, j do
+			local d, w = g.parts[k], g.ws[k]
+			local C = w.C0
+			local sz = d.Size
+			local hx, hy, hz = sz.X / 2, sz.Y / 2, sz.Z / 2
+			if d.ClassName == "WedgePart" then
+				local tz = tall * hz
+				quad(P(C, -hx, -hy, -hz), P(C, hx, -hy, -hz), P(C, hx, -hy, hz), P(C, -hx, -hy, hz),
+					C:VectorToWorldSpace(V3(0, -1, 0)))
+				quad(P(C, -hx, -hy, tz), P(C, hx, -hy, tz), P(C, hx, hy, tz), P(C, -hx, hy, tz),
+					C:VectorToWorldSpace(V3(0, 0, tall)))
+				quad(P(C, -hx, -hy, -tz), P(C, hx, -hy, -tz), P(C, hx, hy, tz), P(C, -hx, hy, tz),
+					C:VectorToWorldSpace(V3(0, hz, -tall * hy).Unit))
+				for _, sx in ipairs({ -1, 1 }) do
+					tri3(P(C, sx * hx, -hy, -tz), P(C, sx * hx, -hy, tz), P(C, sx * hx, hy, tz),
+						C:VectorToWorldSpace(V3(sx, 0, 0)))
+				end
+			else
+				for _, sg in ipairs({ -1, 1 }) do
+					quad(P(C, sg * hx, -hy, -hz), P(C, sg * hx, hy, -hz), P(C, sg * hx, hy, hz), P(C, sg * hx, -hy, hz),
+						C:VectorToWorldSpace(V3(sg, 0, 0)))
+					quad(P(C, -hx, sg * hy, -hz), P(C, hx, sg * hy, -hz), P(C, hx, sg * hy, hz), P(C, -hx, sg * hy, hz),
+						C:VectorToWorldSpace(V3(0, sg, 0)))
+					quad(P(C, -hx, -hy, sg * hz), P(C, hx, -hy, sg * hz), P(C, hx, hy, sg * hz), P(C, -hx, hy, sg * hz),
+						C:VectorToWorldSpace(V3(0, 0, sg)))
+				end
+			end
+		end
+		if not mn then return false end
+		local center = (mn + mx) / 2
+		local size = mx - mn
+		if size.X < 1e-3 or size.Y < 1e-3 or size.Z < 1e-3 then error("caixa da malha degenerada") end
+
+		local em = AS:CreateEditableMesh()
+		for _, t in ipairs(tris) do
+			local v1 = em:AddVertex(t[1] - center)
+			local v2 = em:AddVertex(t[2] - center)
+			local v3 = em:AddVertex(t[3] - center)
+			local f = em:AddTriangle(v1, v2, v3)
+			if nmode == "explicit" then
+				local nid = em:AddNormal(t[4])
+				em:SetFaceNormals(f, { nid, nid, nid })
+			end
+			yieldSlice()
+		end
+
+		local content = Content.fromObject(em)
+		local mp = nil
+		pcall(function() mp = AS:CreateMeshPartAsync(content, { CollisionFidelity = Enum.CollisionFidelity.Box }) end)
+		if not mp then mp = AS:CreateMeshPartAsync(content) end
+		if FZ.KeepEditable ~= false then keepAlive[#keepAlive + 1] = em else pcall(function() em:Destroy() end) end
+
+		local ms = mp.Size
+		local function bad(a, b) return math.abs(a - b) > math.max(0.02, b * 0.02) end
+		if bad(ms.X, size.X) or bad(ms.Y, size.Y) or bad(ms.Z, size.Z) then
+			mp:Destroy()
+			error(string.format("tamanho da malha %.3f,%.3f,%.3f diferente do esperado %.3f,%.3f,%.3f",
+				ms.X, ms.Y, ms.Z, size.X, size.Y, size.Z))
+		end
+
+		mp.Name = "Fundido"
+		mp.Color = g.color
+		mp.Material = g.mat
+		mp.Reflectance = g.refl
+		mp.Transparency = g.trans
+		mp.CastShadow = g.shadow
+		mp.Anchored = false
+		mp.CanCollide = false
+		mp.CanQuery = false
+		mp.CanTouch = false
+		mp.Massless = true
+		pcall(function() mp.RenderFidelity = Enum.RenderFidelity.Precise end)
+		mp.CFrame = g.parent.CFrame * CFrame.new(center)
+		local nw = Instance.new("Weld")
+		nw.Part0 = g.parent
+		nw.Part1 = mp
+		nw.C0 = CFrame.new(center)
+		nw.Parent = mp
+		mp.Parent = M.model
+		for k = i, j do
+			local d = g.parts[k]
+			pcall(function() d:Destroy() end)
+		end
+		return true
+	end
+
+	local fusedParts, meshes, failed = 0, 0, 0
+	for _, byKey in pairs(groups) do
+		for _, g in pairs(byKey) do
+			local chunk = math.max(FZ.ChunkParts or 200, 20)
+			local i = 1
+			while i <= #g.parts do
+				local j = math.min(i + chunk - 1, #g.parts)
+				local ok, res = pcall(fuseChunk, g, i, j)
+				if ok and res then
+					fusedParts = fusedParts + (j - i + 1)
+					meshes = meshes + 1
+				else
+					failed = failed + 1
+					if not ok then log("bloco falhou (pecas originais mantidas): %s", tostring(res)) end
+				end
+				i = j + 1
+			end
+		end
+	end
+	M.fuseKeep = keepAlive
+	log("%d de %d pecas fundidas em %d malhas | falhas=%d | normais=%s | cunha alta em Z=%d | malhas editaveis mantidas=%d | %.2fs",
+		fusedParts, nCand, meshes, failed, nmode, tall, #keepAlive, os.clock() - tStart)
+end
+
 local function buildBike()
 	local M = buildBikeInner()
 	pcall(collectHandles, M)
+	pcall(wheelNoRefl, M)
+	pcall(fuseStatic, M)
 	pcall(setPlate, M)
 	return M
 end
@@ -2661,6 +2966,29 @@ local function stepBike(cc, dt)
 	end
 end
 
+local VP = {}
+local VPD = Config.Perf and Config.Perf.Debug
+local EPS_POS, EPS_ROT = 1e-4, 2e-5
+local function cfMoved(a, b)
+	if not b or not (Config.Perf and Config.Perf.GateWrites) then return true end
+	if (a.Position - b.Position).Magnitude > EPS_POS then return true end
+	return (a.LookVector - b.LookVector).Magnitude > EPS_ROT or (a.UpVector - b.UpVector).Magnitude > EPS_ROT
+end
+
+local function setC0(lw, key, w, cf)
+	if cfMoved(cf, lw[key]) then
+		lw[key] = cf
+		if VPD then
+			local t0 = os.clock()
+			w.C0 = cf
+			VP[key] = (VP[key] or 0) + (os.clock() - t0)
+			VP.nC0 = (VP.nC0 or 0) + 1
+		else
+			w.C0 = cf
+		end
+	end
+end
+
 local function visualsBike(cc, dt)
 	local M = cc.M
 	local yaw = cc.yaw
@@ -2683,15 +3011,39 @@ local function visualsBike(cc, dt)
 		cf = cf * CFrame.new(pv) * CFrame.Angles(wp, 0, 0) * CFrame.new(-pv)
 	end
 	cc.cf = cf
-	M.root.CFrame = cf
+	local lw = cc._lw
+	if not lw then lw = {} cc._lw = lw end
+	if Config.Perf and Config.Perf.ParkEps and not cc.driver and math.abs(cc.vF or 0) < 0.3 then
+		EPS_POS, EPS_ROT = 1e-3, 1e-4
+	else
+		EPS_POS, EPS_ROT = 1e-4, 2e-5
+	end
+	VP.nFrames = (VP.nFrames or 0) + 1
+	if cfMoved(cf, lw.root) then
+		lw.root = cf
+		if VPD then
+			local t0 = os.clock()
+			M.root.CFrame = cf
+			VP.root = (VP.root or 0) + (os.clock() - t0)
+			VP.nRoot = (VP.nRoot or 0) + 1
+		else
+			M.root.CFrame = cf
+		end
+	end
 
 	cc.spinF = (cc.spinF - cc.vF * dt / (R * S)) % (math.pi * 2)
 	cc.spinR = (cc.spinR - (cc.lock and 0 or (cc.vF * dt / (R * S)))) % (math.pi * 2)
-	M.wFWheel.C0 = CFrame.Angles(cc.spinF, 0, 0)
+	local PW = Config.Perf
+	local wEvery = (PW and PW.WheelEvery) or 1
+	local wSkip = wEvery > 1 and math.abs(cc.vF or 0) > ((PW and PW.WheelSkipSpeed) or 20)
+	if wSkip then cc._wf = ((cc._wf or 0) + 1) % wEvery else cc._wf = 0 end
+	if not wSkip or cc._wf == 0 then
+		setC0(lw, "wFWheel", M.wFWheel, CFrame.Angles(cc.spinF, 0, 0))
+	end
 
 	local steerAng = -(cc.steer + (cc.parkSteer or 0) + (cc.kickSteer or 0)) * Config.ForkSteer * (1 - clamp(math.abs(cc.vF) / 150, 0, 0.6))
-	M.wFork.C0 = CFrame.new(HEAD.X * S, HEAD.Y * S, HEAD.Z * S) * CFrame.Angles(RAKE, 0, 0) * CFrame.Angles(0, steerAng, 0)
-	M.wSlider.C0 = CFrame.new(0, -(FL * S - cc.fT), 0)
+	setC0(lw, "wFork", M.wFork, CFrame.new(HEAD.X * S, HEAD.Y * S, HEAD.Z * S) * CFrame.Angles(RAKE, 0, 0) * CFrame.Angles(0, steerAng, 0))
+	setC0(lw, "wSlider", M.wSlider, CFrame.new(0, -(FL * S - cc.fT), 0))
 
 	do
 		local Hh, AA = M.handles, Config.AccelAnim
@@ -2720,9 +3072,15 @@ local function visualsBike(cc, dt)
 
 	local th = -cc.rT / (ARM_Z * S)
 	local rotS = CFrame.Angles(th, 0, 0)
-	M.wSwing.C0 = CFrame.new(PIV.X * S, PIV.Y * S, PIV.Z * S) * rotS
-	M.wRWheel.C0 = M.rtireBase * CFrame.Angles(cc.spinR, 0, 0)
-	updateChain(cc, M, dt, rotS, th)
+	setC0(lw, "wSwing", M.wSwing, CFrame.new(PIV.X * S, PIV.Y * S, PIV.Z * S) * rotS)
+	if not wSkip or cc._wf == 1 % wEvery then
+		setC0(lw, "wRWheel", M.wRWheel, M.rtireBase * CFrame.Angles(cc.spinR, 0, 0))
+	end
+	do
+		local t0 = VPD and os.clock()
+		updateChain(cc, M, dt, rotS, th)
+		if VPD then VP.chain = (VP.chain or 0) + (os.clock() - t0) end
+	end
 
 	if cc._shTh == nil or math.abs(th - cc._shTh) > 0.0015 then
 		cc._shTh = th
@@ -2730,6 +3088,7 @@ local function visualsBike(cc, dt)
 		local bW = (PIV + rotS:VectorToWorldSpace(SHOCK_B)) * S
 		local len = math.max((bW - aW).Magnitude, 0.2)
 		local dir = (bW - aW) / len
+		VP.nShock = (VP.nShock or 0) + 1
 		M.rod.Size = V3(len * 0.9, 0.3 * S, 0.3 * S)
 		M.wRod.C0 = CFrame.lookAt((aW + bW) / 2, bW) * CFrame.Angles(0, math.pi / 2, 0)
 		M.spring.Size = V3(len * 0.55, 0.46 * S, 0.46 * S)
@@ -2784,8 +3143,12 @@ local function visualsBike(cc, dt)
 			local fl = (cc.grounded and sk > 0.15) and math.sin(os.clock() * 55) * 0.03 * sk * sk or 0
 			local pv = M.platePivot
 			local rot = CFrame.new(pv) * CFrame.Angles(-(st.p + fl), 0, st.z) * CFrame.new(-pv)
-			for _, r in ipairs(PL) do
-				if r.w.Parent then r.w.C0 = rot * r.c0 end
+			if cfMoved(rot, lw.plate) then
+				lw.plate = rot
+				VP.nPlate = (VP.nPlate or 0) + 1
+				for _, r in ipairs(PL) do
+					if r.w.Parent then r.w.C0 = rot * r.c0 end
+				end
 			end
 		end
 	end
@@ -4315,7 +4678,11 @@ local function despawnBike(instant)
 	soundStep(nil)
 end
 
-local function spawnBike()
+local spawnAbort = false
+local spawning = false
+
+local function spawnBikeNow()
+	local tBuild = os.clock()
 	local ch, hum, rpart = charParts()
 	if not ch then return end
 	if c then despawnBike() end
@@ -4335,7 +4702,38 @@ local function spawnBike()
 	local gy = res and res.Position.Y or (rpart.Position.Y - 3)
 	local E = V3(p.X, gy, p.Z)
 	local M = buildBike()
+	if spawnAbort or not ch.Parent then
+		pcall(function() M.model:Destroy() end)
+		return
+	end
 	c = newState(M, E, yaw)
+	c._born = os.clock()
+	local PF = Config.Perf
+	if PF and PF.Log then
+		local mdl, dtB = M.model, os.clock() - tBuild
+		task.defer(function()
+			local nP, nSh, nW = 0, 0, 0
+			for _, d in ipairs(mdl:GetDescendants()) do
+				if d:IsA("BasePart") then
+					nP = nP + 1
+					if d.CastShadow then nSh = nSh + 1 end
+				elseif d:IsA("JointInstance") or d:IsA("WeldConstraint") then
+					nW = nW + 1
+				end
+			end
+			print(string.format("[MOTO-PERF] spawn %.2fs | partes=%d | com sombra=%d | solda=%d", dtB, nP, nSh, nW))
+			local cnt = {}
+			for _, d in ipairs(mdl:GetDescendants()) do
+				if d:IsA("BasePart") then cnt[d.Name] = (cnt[d.Name] or 0) + 1 end
+			end
+			local arr = {}
+			for k, v in pairs(cnt) do arr[#arr + 1] = { k, v } end
+			table.sort(arr, function(x, y) return x[2] > y[2] end)
+			local s = {}
+			for i = 1, math.min(15, #arr) do s[i] = arr[i][1] .. "=" .. arr[i][2] end
+			print("[MOTO-PERF] top nomes: " .. table.concat(s, ", "))
+		end)
+	end
 	c.fx = makeFx(c)
 	rp.FilterDescendantsInstances = { c.model, ch }
 	c.lastChar = ch
@@ -4349,6 +4747,19 @@ local function spawnBike()
 		end
 	end
 	visualsBike(c, 1 / 60)
+end
+
+local function spawnBike()
+	if not (Config.Perf and Config.Perf.AsyncBuild) then
+		return spawnBikeNow()
+	end
+	if spawning then return end
+	spawning = true
+	task.spawn(function()
+		local ok, err = pcall(spawnBikeNow)
+		spawning = false
+		if not ok then warn("[MOTO] erro no spawn: " .. tostring(err)) end
+	end)
 end
 
 local function buildHud()
@@ -5452,13 +5863,20 @@ do
     if NEON.rainbow then
       NEON.hue = (NEON.hue + dt * NC.HueRate) % 1
       NEON.col = Color3.fromHSV(NEON.hue, 1, 1)
-      NEON.paint()
+      NEON._pt = (NEON._pt or 0) + dt
+      if NEON._pt >= 1 / 15 then
+        NEON._pt = 0
+        NEON.paint()
+      end
     end
 
     -- quanto mais rapido a roda gira, mais o rastro do bico alonga ate fechar o circulo perfeito
     local vF = cc.vF or 0
     local omega = math.abs(vF) / (R * S)
     local tailLen = clamp(omega * NC.Persist, 0, TAU)
+    local clearNow = tailLen <= 0.05
+    if clearNow and NEON._clearFor == NEON.wheels then return end
+    NEON._clearFor = clearNow and NEON.wheels or nil
     local closed = clamp((tailLen - TAU * 0.82) / (TAU * 0.18), 0, 1)
     local dir = vF >= 0 and 1 or -1
     for _, wh in ipairs(NEON.wheels) do
@@ -5480,33 +5898,153 @@ do
   end
 end
 
+local perfAcc, perfN, perfLow = 0, 0, 0
+local function perfCut(cc, why)
+	cc._shadowCut = true
+	local P = Config.Perf
+	local keep, cut = (P.KeepShadowSize or 4) * S, 0
+	for _, d in ipairs(cc.model:GetDescendants()) do
+		if d:IsA("BasePart") and d.CastShadow and d.Size.Magnitude < keep then
+			d.CastShadow = false
+			cut = cut + 1
+		end
+	end
+	warn(string.format("[MOTO-PERF] %s: sombra desligada em %d pecas (so projecao de sombra, geometria intacta)", why, cut))
+end
+local function moveShadow(cc, dt)
+	local P = Config.Perf
+	if not (P and P.MoveShadow) or not cc or not cc.model or not cc.model.Parent or cc.anim then return end
+	local sp = math.abs(cc.vF or 0)
+	if not cc._msCut then
+		if sp < (P.MoveOnSpeed or 6) then return end
+		local keep = (P.MoveKeepSize or 6) * S
+		local list = {}
+		for _, d in ipairs(cc.model:GetDescendants()) do
+			if d:IsA("BasePart") and d.CastShadow and d.Size.Magnitude < keep then
+				d.CastShadow = false
+				list[#list + 1] = d
+			end
+		end
+		cc._msList, cc._msCut, cc._msIdle = list, true, 0
+		return
+	end
+	if sp > (P.MoveOffSpeed or 2) then cc._msIdle = 0 return end
+	cc._msIdle = (cc._msIdle or 0) + dt
+	if cc._msIdle < (P.MoveOffDelay or 0.5) then return end
+	local permKeep = (P.KeepShadowSize or 4) * S
+	for _, d in ipairs(cc._msList or {}) do
+		if d.Parent and not (cc._shadowCut and d.Size.Magnitude < permKeep) then d.CastShadow = true end
+	end
+	cc._msList, cc._msCut = nil, false
+end
+
+local function perfGovernor(rawDt)
+	local P = Config.Perf
+	if not (P and P.AutoShadow) or not (c and c.model and c.model.Parent) or c.anim or c._shadowCut then
+		perfAcc, perfN, perfLow = 0, 0, 0
+		return
+	end
+	if P.MobileShadowCut and UIS.TouchEnabled and not UIS.KeyboardEnabled then
+		perfCut(c, "celular")
+		return
+	end
+	if os.clock() - (c._born or 0) < 4 then
+		perfAcc, perfN, perfLow = 0, 0, 0
+		return
+	end
+	perfAcc = perfAcc + rawDt
+	perfN = perfN + 1
+	if perfAcc < 1 then return end
+	local fps = perfN / perfAcc
+	perfAcc, perfN = 0, 0
+	if fps < (P.LowFps or 35) then perfLow = perfLow + 1 else perfLow = 0 end
+	if perfLow >= 2 then perfCut(c, string.format("FPS %.0f", fps)) end
+end
+
+local PROF, profN = {}, 0
+local function T(name, f, a, b)
+	if not (Config.Perf and Config.Perf.Debug) then return f(a, b) end
+	local t0 = os.clock()
+	local r = f(a, b)
+	PROF[name] = (PROF[name] or 0) + (os.clock() - t0)
+	return r
+end
+local dbgT = 0
+local function perfDebug(rawDt)
+	local P = Config.Perf
+	if not (P and P.Debug) or not c then return end
+	profN = profN + 1
+	dbgT = dbgT + rawDt
+	if dbgT < 1 then return end
+	local parts, fr = {}, math.max(profN, 1)
+	for k, v in pairs(PROF) do parts[#parts + 1] = string.format("%s=%.2fms", k, v / fr * 1000) end
+	table.sort(parts)
+	print(string.format("[MOTO-PROF] frame=%.1fms | Lua da moto: %s (o resto do frame e motor/render)", dbgT / fr * 1000, table.concat(parts, " ")))
+	do
+		local vp, nf = {}, math.max(VP.nFrames or 0, 1)
+		for k, v in pairs(VP) do
+			if type(k) == "string" and string.sub(k, 1, 1) ~= "n" then vp[#vp + 1] = string.format("%s=%.2fms", k, v / nf * 1000) end
+		end
+		table.sort(vp)
+		print(string.format("[MOTO-VIS] frames=%d rootWrites=%d c0Writes=%d shockWrites=%d plateWrites=%d | por frame: %s",
+			VP.nFrames or 0, VP.nRoot or 0, VP.nC0 or 0, VP.nShock or 0, VP.nPlate or 0, table.concat(vp, " ")))
+		for k in pairs(VP) do VP[k] = nil end
+	end
+	PROF, profN = {}, 0
+	dbgT = 0
+	if not c._dbgCnt then
+		local np, ns, nj = 0, 0, 0
+		for _, d in ipairs(c.model:GetDescendants()) do
+			if d:IsA("BasePart") then
+				np = np + 1
+				if d.CastShadow then ns = ns + 1 end
+			elseif d:IsA("JointInstance") or d:IsA("WeldConstraint") then
+				nj = nj + 1
+			end
+		end
+		c._dbgCnt = true
+		print(string.format("[MOTO-PARTS] partes=%d comSombra=%d juntas=%d", np, ns, nj))
+	end
+	local mv = getMove()
+	print(string.format("[MOTO-DBG] driver=%s thr=%.2f brk=%.2f grounded=%s vF=%.1f mv=(%.2f,%.2f) brakeKey=%s brakeUi=%s dis=%s fps=%.0f",
+		tostring(c.driver), c.throttle or 0, c.brakeIn or 0, tostring(c.grounded), c.vF or 0, mv.X, mv.Z,
+		tostring(held.brake), tostring(held.brakeUi), tostring(c.dis ~= nil), 1 / math.max(rawDt, 0.001)))
+	local chD = player.Character
+	local hD = chD and chD:FindFirstChildOfClass("Humanoid")
+	print(string.format("[MOTO-DBG2] controles=%s moveDir=%.2f sit=%s", tostring(controls ~= false and controls ~= nil), hD and hD.MoveDirection.Magnitude or -1, tostring(hD and hD.Sit)))
+end
+
 RunService:BindToRenderStep("MotoJXz", Enum.RenderPriority.Camera.Value - 1, function(dt)
+	pcall(perfGovernor, dt)
+	pcall(perfDebug, dt)
 	dt = math.min(dt, 1 / 20)
+	pcall(moveShadow, c, dt)
 	if c and c.model.Parent then
 		if not c.anim then
 			autoMount()
-			stepBike(c, dt)
+			T("step", stepBike, c, dt)
 			Kick.step(c, dt)
-			visualsBike(c, dt)
+			T("visuals", visualsBike, c, dt)
 			fxStep(c)
-			pcall(NEON.step, c, dt)
-			holdRider(c, dt)
+			pcall(T, "neon", NEON.step, c, dt)
+			T("hold", holdRider, c, dt)
 		end
 	end
-	soundStep(c)
-	hudStep(c)
+	T("snd", soundStep, c)
+	T("hud", hudStep, c)
 end)
 
 track(RunService.Stepped:Connect(function(_, dt)
 	dt = math.clamp(dt or 1 / 60, 1 / 240, 0.05)
 	if c and c.model and c.model.Parent and c.driver then
-		pcall(driveRider, c, dt)
+		pcall(T, "ik", driveRider, c, dt)
 	elseif ARMS.on then
 		pcall(releaseArms)
 	end
 end))
 
 _G.__MOTO_JXZ_CLEANUP = function()
+	spawnAbort = true
 	pcall(function() RunService:UnbindFromRenderStep("MotoJXz") end)
 	pcall(releaseArms)
 	pcall(KEY.destroy)

@@ -73,6 +73,23 @@ local LEGENDA_EVENTOS = {
         {"Hehe... foi mal, apaguei tudo.", "bobo"},
         {"O espaço entre nós sumiu. E você junto!", "epico"},
     }},
+    erase_obj = {prio = 4, recarga = 0.5, falas = {
+        {"Some daí, The Hand!", "raiva"},
+        {"Não preciso de parede nenhuma!", "euforia"},
+        {"Vou apagar isso aí!", "raiva"},
+        {"Eu sou burro, mas apagar coisa eu sei!", "bobo"},
+    }},
+    pull = {prio = 4, recarga = 0.5, falas = {
+        {"Vem pra cá!", "euforia"},
+        {"Eu apago o espaço entre a gente!", "epico"},
+        {"Aproxima, The Hand!", "raiva"},
+        {"Se eu cortar o espaço, você vem até mim!", "epico"},
+    }},
+    pull_hit = {prio = 4, recarga = 0.5, falas = {
+        {"Chegou rapidinho, né?", "bobo"},
+        {"O espaço sumiu! Agora tá aqui!", "euforia"},
+        {"Hehe... a distância foi apagada.", "calmo"},
+    }},
     kuso = {prio = 4, recarga = 0.5, falas = {
         {"Kuso!", "raiva"},
         {"Maldição! Escapou!", "raiva"},
@@ -332,482 +349,31 @@ end)
 end
 
 -- =========================================================
--- SISTEMA DE ANIMAÇÕES CUSTOMIZADAS (COMPLETO)
+-- Animações customizadas do player, idle variant e pegadas: REMOVIDOS.
+-- Fica só o básico que o resto do script ainda usa (WalkSpeed original e JumpPower).
 -- =========================================================
 
-local CUSTOM_ANIMS = {
-    Idle         = "rbxassetid://87348029422645",
-    Walk         = "rbxassetid://83824798696498",
-    Run          = "rbxassetid://101871663749983",
-    JumpRunning  = "rbxassetid://131814798893284",
-    JumpStanding = "rbxassetid://131814798893284",
-    IdleVariant  = "rbxassetid://133201196209194",
-    Fall         = "rbxassetid://122194794537519",
-    SRun         = "rbxassetid://121350640829746",
-}
-
-local SETTINGS = {
-    JumpPower          = 50,
-    Enabled            = true,
-    FootprintInterval  = 0.32,
-    RunAnimSpeed       = 1.5,
-    SRunAnimSpeed      = 3,
-    SRunRestartInterval = 1.3
-}
-
-local function isR15()
-    if not hum then return false end
-    return hum.RigType == Enum.HumanoidRigType.R15
-end
-
-local originalIDs_anim = {}
+local SETTINGS = { JumpPower = 50 }
 local originalWalkSpeed_anim = 16
-local jumpingConnection_anim = nil
-local activeJumpTrack_anim = nil
-local jumpStateConnection_anim = nil
-local footprintConnection_anim = nil
-local lastFootprintTime_anim = 0
-local alternateFoot_anim = true
-local idleTimer_anim = nil
-local isIdle_anim = false
-local sRunTrack_anim = nil
-local lastSRunTime_anim = 0
 
--- =========================================================
--- FUNÇÕES DE ANIMAÇÃO
--- =========================================================
-
-local function loadCustomAnim(animationId)
-    if not hum or not hum:FindFirstChild("Animator") then return nil end
-    local anim = Instance.new("Animation")
-    anim.AnimationId = animationId
-    return hum.Animator:LoadAnimation(anim)
-end
-
-local function safeSetAnim(animate, path, id)
-    local obj = animate
-    for i, key in ipairs(path) do
-        local child = obj:FindFirstChild(key)
-        if not child then
-            if i == #path then
-                child = Instance.new("Animation")
-                child.Name = key
-            else
-                child = Instance.new("Folder")
-                child.Name = key
-            end
-            child.Parent = obj
-        end
-        obj = child
-    end
-    if obj:IsA("Animation") then
-        obj.AnimationId = id
-    end
-end
-
--- =========================================================
--- SISTEMA IDLE VARIANT (COMPLETO)
--- =========================================================
-
-local IDLE_VARIANT_SETTINGS = {
-    AnimId = "rbxassetid://83615056142248",
-    SoundId = "rbxassetid://6982324232",
-    SpeechId = "113908928162095",
-    WaitTime = 10,
-    SoundVolume = 1.8,
-    SpeechDuration = 3,
-    SpeechSide = "right"
-}
-
-local idleVariant_Track = nil
-local idleVariant_Timer = 0
-local idleVariant_Active = false      -- true = a animação está tocando agora
-local idleVariant_StartedAt = 0
-local idleVariant_Extras = {}         -- som e balão de fala criados (para cancelar junto com a animação)
-local idleVariant_LastPos = nil
-
--- Cancela tudo na hora (animação + som + balão): usado quando o personagem se mexe
-local function cancelIdleVariant()
-    if idleVariant_Track then
-        pcall(function() idleVariant_Track:Stop(0.2) end)
-        idleVariant_Track = nil
-    end
-    for _, o in ipairs(idleVariant_Extras) do
-        pcall(function()
-            if o:IsA("Sound") then o:Stop() end
-            o:Destroy()
-        end)
-    end
-    idleVariant_Extras = {}
-    idleVariant_Active = false
-    legendaCancelar(1)
-end
-
-local function playIdleVariant()
-    if not hum or not character then return end
-    
-    cancelIdleVariant()
-    idleVariant_Active = true
-    idleVariant_StartedAt = os.clock()
-    
-    local anim = Instance.new("Animation")
-    anim.AnimationId = IDLE_VARIANT_SETTINGS.AnimId
-    idleVariant_Track = hum:LoadAnimation(anim)
-
-    if idleVariant_Track then
-        idleVariant_Track.Looped = false      
-        idleVariant_Track.Priority = Enum.AnimationPriority.Idle
-        idleVariant_Track:Play(0.3)
-        idleVariant_Track:AdjustSpeed(1.4)      
-    end
-    
-    local head = character:FindFirstChild("Head")
-    local sound = Instance.new("Sound")
-    sound.SoundId = IDLE_VARIANT_SETTINGS.SoundId
-    sound.Volume = IDLE_VARIANT_SETTINGS.SoundVolume
-    sound.Parent = head or character:FindFirstChild("HumanoidRootPart") or workspace
-    sound:Play()
-    game.Debris:AddItem(sound, 6)
-    idleVariant_Extras[#idleVariant_Extras + 1] = sound
-    
-    Falar("ocioso", true, IDLE_VARIANT_SETTINGS.SpeechDuration)
-    
-end
-
--- "Parado de verdade": sem input de movimento, sem velocidade (nem vertical), no chão,
--- sem pular/cair/sentar/escalar/nadar e sem ser empurrado/teleportado (mede a posição real).
-local STILL_STATES = {
-    [Enum.HumanoidStateType.Running] = true,
-    [Enum.HumanoidStateType.RunningNoPhysics] = true,
-    [Enum.HumanoidStateType.Landed] = true,
-}
-
-local function isReallyStill(root, deltaTime)
-    if hum.Health <= 0 then return false end
-    if hum.MoveDirection.Magnitude > 0.05 then return false end
-    if hum.Sit or hum.PlatformStand then return false end
-    if hum.FloorMaterial == Enum.Material.Air then return false end
-    if not STILL_STATES[hum:GetState()] then return false end
-
-    if root.AssemblyLinearVelocity.Magnitude > 1.5 then return false end
-
-    -- velocidade pode ser 0 em alguns jogos (movido por CFrame/seat): confere o deslocamento real
-    local pos = root.Position
-    local moved = idleVariant_LastPos and (pos - idleVariant_LastPos).Magnitude or 0
-    idleVariant_LastPos = pos
-    if deltaTime > 0 and (moved / deltaTime) > 1.5 then return false end
-
-    return true
-end
-
-local function checkIdleStatus(deltaTime)
-    if not hum or not character then return end
-    
-    local root = character:FindFirstChild("HumanoidRootPart")
-    if not root then return end
-    
-    -- Qualquer movimento: zera a contagem e corta a animação/som/balão na hora
-    if not isReallyStill(root, deltaTime) then
-        idleVariant_Timer = 0
-        if idleVariant_Active then cancelIdleVariant() end
-        return
-    end
-    
-    -- Tocando: não conta tempo. Quando termina, agenda a próxima (mais WaitTime parado)
-    if idleVariant_Active then
-        local t = idleVariant_Track
-        if (not t) or ((not t.IsPlaying) and (os.clock() - idleVariant_StartedAt) > 0.6) then
-            cancelIdleVariant()
-            idleVariant_Timer = 0
-        end
-        return
-    end
-    
-    idleVariant_Timer = idleVariant_Timer + deltaTime
-    
-    if idleVariant_Timer >= IDLE_VARIANT_SETTINGS.WaitTime then
-        idleVariant_Timer = 0
-        playIdleVariant()
-    end
-end
-
-RunService.Heartbeat:Connect(function(deltaTime)
-    if not isR15() then return end
-    checkIdleStatus(deltaTime)
-end)
-
-player.CharacterAdded:Connect(function(newChar)
-    idleVariant_Timer = 0
-    idleVariant_LastPos = nil
-    cancelIdleVariant()
-end)
-
--- =========================================================
--- OUTRAS FUNÇÕES DE ANIMAÇÃO
--- =========================================================
-
-local function updateNormalRunSpeed_anim()
-    if not hum or not SETTINGS.Enabled then return end
-    for _, track in ipairs(hum:GetPlayingAnimationTracks()) do
-        if track and track.Animation and track.Animation.AnimationId == CUSTOM_ANIMS.Run then
-            pcall(function()
-                track.Speed = SETTINGS.RunAnimSpeed
-            end)
-        end
-    end
-end
-
-local function updateRunAnimation_anim()
-    if not hum or not character or not SETTINGS.Enabled then
-        if sRunTrack_anim then 
-            pcall(function() sRunTrack_anim:Stop(0.2) end) 
-            sRunTrack_anim = nil 
-        end
-        return
-    end
-
-    local root = character:FindFirstChild("HumanoidRootPart")
-    if not root then return end
-    local horizSpeed = Vector3.new(root.Velocity.X, 0, root.Velocity.Z).Magnitude
-
-    if horizSpeed > 20 then
-        if not sRunTrack_anim then
-            sRunTrack_anim = loadCustomAnim(CUSTOM_ANIMS.SRun)
-            if not sRunTrack_anim then return end
-            sRunTrack_anim.Looped = false
-            sRunTrack_anim.Priority = Enum.AnimationPriority.Movement
-        end
-
-        local now = os.clock()
-        if (now - lastSRunTime_anim >= SETTINGS.SRunRestartInterval) or not sRunTrack_anim.IsPlaying then
-            if sRunTrack_anim.IsPlaying then sRunTrack_anim:Stop(0) end
-            sRunTrack_anim:Play(0.1, 1, SETTINGS.SRunAnimSpeed)
-            lastSRunTime_anim = now
-        end
-    else
-        if sRunTrack_anim then
-            pcall(function() sRunTrack_anim:Stop(0.2) end)
-            sRunTrack_anim = nil
-        end
-        lastSRunTime_anim = 0
-    end
-end
-
-local function spawnFootprint_anim(root)
-    if not root then return end
-    local rayOrigin = root.Position - Vector3.new(0, 2.8, 0)
-    local rayDirection = Vector3.new(0, -6, 0)
-    local raycastParams = RaycastParams.new()
-    raycastParams.FilterDescendantsInstances = {character}
-    raycastParams.FilterType = Enum.RaycastFilterType.Exclude
-    local result = workspace:Raycast(rayOrigin, rayDirection, raycastParams)
-    if not result then return end
-
-    local hitPos = result.Position
-    local hitNormal = result.Normal
-    local groundColor = Color3.fromRGB(80, 80, 80)
-    if result.Instance:IsA("Terrain") then
-        groundColor = workspace.Terrain:GetMaterialColor(result.Material)
-    elseif result.Instance:IsA("BasePart") then
-        groundColor = result.Instance.Color
-    end
-
-    local darkenedColor = Color3.new(groundColor.R * 0.65, groundColor.G * 0.65, groundColor.B * 0.65)
-    local footprint = Instance.new("Part")
-    local footSize = Vector3.new(1.2, 0.08, 2.2)
-
-    if character then
-        local footPart = alternateFoot_anim and (character:FindFirstChild("RightFoot") or character:FindFirstChild("Right Leg")) 
-                        or (character:FindFirstChild("LeftFoot") or character:FindFirstChild("Left Leg"))
-        if footPart and footPart:IsA("BasePart") then
-            footSize = Vector3.new(footPart.Size.X * 1.1, 0.08, footPart.Size.Z * 1.15)
-        end
-    end
-
-    footprint.Size = footSize
-    footprint.Color = darkenedColor
-    footprint.Transparency = 0
-    footprint.Anchored = true
-    footprint.CanCollide = false
-    footprint.Material = Enum.Material.SmoothPlastic
-    footprint.Parent = workspace
-
-    local rightVector = root.CFrame.RightVector
-    local sideOffset = alternateFoot_anim and (rightVector * 0.65) or (-rightVector * 0.65)
-    footprint.CFrame = CFrame.new(hitPos + hitNormal * 0.06 + sideOffset) * CFrame.Angles(0, root.CFrame.Rotation.Y, 0)
-
-    local fadeTween = TweenService:Create(footprint, TweenInfo.new(2.8, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {Transparency = 1})
-    fadeTween:Play()
-    fadeTween.Completed:Connect(function() footprint:Destroy() end)
-end
-
--- =========================================================
--- LIMPEZA E CONFIGURAÇÃO DAS ANIMAÇÕES
--- =========================================================
-
-local function cleanupCustomAnims()
-    idleVariant_Timer = 0
-    cancelIdleVariant()
-
-    if sRunTrack_anim then 
-        pcall(function() sRunTrack_anim:Stop() end) 
-        sRunTrack_anim = nil 
-    end
-    lastSRunTime_anim = 0
-
-    if footprintConnection_anim then footprintConnection_anim:Disconnect() footprintConnection_anim = nil end
-    if jumpingConnection_anim then jumpingConnection_anim:Disconnect() jumpingConnection_anim = nil end
-    if jumpStateConnection_anim then jumpStateConnection_anim:Disconnect() jumpStateConnection_anim = nil end
-
-    lastFootprintTime_anim = 0
-    if hum then hum.JumpPower = SETTINGS.JumpPower end
-end
-
-local function setCustomAnims()
-    if not character then return end
-    local animate = character:FindFirstChild("Animate")
-    if not animate then return end
-
-    local ids
-    if not SETTINGS.Enabled then
-        ids = originalIDs_anim
-    else
-        ids = {
-            Idle = CUSTOM_ANIMS.Idle, 
-            Idle2 = CUSTOM_ANIMS.Idle,
-            Walk = CUSTOM_ANIMS.Walk, 
-            Run = CUSTOM_ANIMS.Run,
-            Fall = CUSTOM_ANIMS.Fall
-        }
-    end
-
-    safeSetAnim(animate, {"idle", "Animation1"}, ids.Idle)
-    safeSetAnim(animate, {"idle", "Animation2"}, ids.Idle2 or ids.Idle)
-    safeSetAnim(animate, {"walk", "WalkAnim"}, ids.Walk)
-    safeSetAnim(animate, {"run", "RunAnim"}, ids.Run)
-    safeSetAnim(animate, {"fall", "FallAnim"}, ids.Fall)
-    
-    if character and hum then
-        for _, track in ipairs(hum:GetPlayingAnimationTracks()) do
-            track:Stop(0)
-        end
-        local animate2 = character:FindFirstChild("Animate")
-        if animate2 then
-            animate2.Disabled = true
-            task.wait(0.08)
-            animate2.Disabled = false
-        end
-    end
-    
-    if hum then hum.WalkSpeed = originalWalkSpeed_anim end
-end
-
-local function onCharacterAddedCustomAnims(char)
-    cleanupCustomAnims()
+local function onCharacterAddedBase(char)
     character = char
     hum = char:WaitForChild("Humanoid")
-    
     originalWalkSpeed_anim = hum.WalkSpeed
-
-    -- ==================== SÓ APLICAR EM R15 ====================
-    if not isR15() then
-        print("🛑 Custom Anims, IdleVariant e Footprints desativados (R6 detectado)")
-        return
+    if hum.RigType == Enum.HumanoidRigType.R15 then
+        hum.JumpPower = SETTINGS.JumpPower
     end
-    -- ========================================================
-
-    local animate = char:WaitForChild("Animate", 5)
-
-    if animate then
-        animate:WaitForChild("idle", 3)
-        animate:WaitForChild("walk", 3)
-        animate:WaitForChild("run", 3)
-        animate:WaitForChild("fall", 3)
-    else
-        warn("[TheHand] Animate não encontrado no personagem!")
-    end
-    
-    local anim2Id = animate.idle.Animation1.AnimationId
-    if animate.idle:FindFirstChild("Animation2") then 
-        anim2Id = animate.idle.Animation2.AnimationId 
-    end
-    
-    local fallId = ""
-    if animate.fall and animate.fall:FindFirstChild("FallAnim") then 
-        fallId = animate.fall.FallAnim.AnimationId 
-    end
-    
-    originalIDs_anim = {
-        Idle  = animate.idle.Animation1.AnimationId,
-        Idle2 = anim2Id,
-        Walk  = animate.walk.WalkAnim.AnimationId,
-        Run   = animate.run.RunAnim.AnimationId,
-        Fall  = fallId
-    }
-
-    hum.JumpPower = SETTINGS.JumpPower
-    setCustomAnims()
-
-    if jumpingConnection_anim then jumpingConnection_anim:Disconnect() end
-    jumpingConnection_anim = hum.Jumping:Connect(function()
-        if not SETTINGS.Enabled or not isR15() then return end
-        local root = character:FindFirstChild("HumanoidRootPart")
-        if not root then return end
-        local speed = Vector3.new(root.Velocity.X, 0, root.Velocity.Z).Magnitude
-        local animId = speed >= 8 and CUSTOM_ANIMS.JumpRunning or CUSTOM_ANIMS.JumpStanding
-        
-        if activeJumpTrack_anim and activeJumpTrack_anim.IsPlaying then 
-            activeJumpTrack_anim:Stop(0.2) 
-        end
-        
-        activeJumpTrack_anim = loadCustomAnim(animId)
-        if not activeJumpTrack_anim then return end
-        activeJumpTrack_anim.Looped = false
-        activeJumpTrack_anim.Priority = Enum.AnimationPriority.Movement
-        activeJumpTrack_anim:Play(0.3)
-        activeJumpTrack_anim.Stopped:Once(function() activeJumpTrack_anim = nil end)
-    end)
-
-    if jumpStateConnection_anim then jumpStateConnection_anim:Disconnect() end
-    jumpStateConnection_anim = hum.StateChanged:Connect(function(oldState, newState)
-        if not isR15() then return end
-        if activeJumpTrack_anim and activeJumpTrack_anim.IsPlaying then
-            if newState ~= Enum.HumanoidStateType.Jumping and newState ~= Enum.HumanoidStateType.Freefall then
-                activeJumpTrack_anim:Stop(0.15)
-            end
-        end
-    end)
-
-    if footprintConnection_anim then footprintConnection_anim:Disconnect() end
-    footprintConnection_anim = RunService.Heartbeat:Connect(function()
-        if not isR15() then return end
-        
-        updateRunAnimation_anim()
-        updateNormalRunSpeed_anim()
-        
-        if not character or not hum then return end
-        local root = character:FindFirstChild("HumanoidRootPart")
-        if not root then return end
-
-        local horizSpeed = Vector3.new(root.Velocity.X, 0, root.Velocity.Z).Magnitude
-        if horizSpeed >= 15 and (os.clock() - lastFootprintTime_anim >= SETTINGS.FootprintInterval) then
-            spawnFootprint_anim(root)
-            lastFootprintTime_anim = os.clock()
-            alternateFoot_anim = not alternateFoot_anim
-        end
-    end)
 end
 
-player.CharacterRemoving:Connect(cleanupCustomAnims)
-player.CharacterAdded:Connect(onCharacterAddedCustomAnims)
-if player.Character then onCharacterAddedCustomAnims(player.Character) end
+player.CharacterAdded:Connect(onCharacterAddedBase)
+if player.Character then onCharacterAddedBase(player.Character) end
 
 -- ============================================================
 -- ASSETS DO THE HAND
 -- ============================================================
 local ASSETS = {
     STAND_ACTIVATE_SFX = "rbxassetid://1228344855",
-    ERASE_SOUND = "rbxassetid://129674320502853",
+    ERASE_SOUND = "rbxassetid://102671360937528",
     STAND_IDLE = "rbxassetid://98789048056989",
     STAND_WALK = "rbxassetid://91106826233224",
     STAND_RUN = "rbxassetid://99823081022996",  
@@ -2893,12 +2459,12 @@ local ERASE_TRAIL_BLOCKS = {
     MaxPerFrame       = 30,     -- teto de blocos criados por frame
     MaxDuration       = 8,      -- segurança: para de criar blocos depois disso
 
-    -- Highlight (um só no contêiner): contorno preto, sem preenchimento.
+    -- Highlight (um só no contêiner): preenchimento e contorno roxos (85, 0, 255), sólidos.
     Highlight = {
         Enabled             = true,
-        FillColor           = Color3.fromRGB(10, 35, 140),
-        OutlineColor        = Color3.fromRGB(0, 0, 0),
-        FillTransparency    = 1,
+        FillColor           = Color3.fromRGB(85, 0, 255),
+        OutlineColor        = Color3.fromRGB(85, 0, 255),
+        FillTransparency    = -1000,  -- igual ao Properties do Studio (na prática: totalmente opaco)
         OutlineTransparency = 0,
         DepthMode           = Enum.HighlightDepthMode.Occluded,
     },
@@ -3382,12 +2948,7 @@ task.spawn(function()
         stopTrail = nil
     end
     
-    -- 🔊 Som de retorno
-    local returnSound = Instance.new("Sound", workspace)
-    returnSound.SoundId = "rbxassetid://9114330698"
-    returnSound.Volume = 1.2
-    returnSound:Play()
-    Debris:AddItem(returnSound, 2)
+
     
     -- 💨 Partículas de retorno
     local returnVFX = Instance.new("Part")
@@ -3482,7 +3043,7 @@ local function performSelfErase()
     local slashAt  = STAND_LUNGE_TIME + SLASH_WAIT
     local standOn  = sRoot ~= nil and sHum ~= nil
     local finished = false
-    local stopTrail, dashConn, bodyVelocity, bodyGyro
+    local stopTrail, dashConn, followConn, bodyVelocity, bodyGyro
 
     if standOn then
         if idleTrack and idleTrack.IsPlaying then idleTrack:Stop(0.05) end
@@ -3502,25 +3063,29 @@ local function performSelfErase()
         end)
     end
 
-    -- Posição alvo do stand: na frente do player, mesma altura
-    local standTargetCF = charRoot.CFrame * CFrame.new(0, 0, -STAND_LUNGE_DIST)
+    -- Posição alvo do stand: SEMPRE na frente do player, mesma altura.
+    -- Recalculada a cada frame a partir do CFrame atual do player (se ele estiver andando, o alvo anda junto).
+    local function standFrontCF()
+        return charRoot.CFrame * CFrame.new(0, 0, -STAND_LUNGE_DIST)
+    end
 
     if sRoot and sHum then
         -- Paralisa a IA do stand temporariamente
         sHum.WalkSpeed = 0
 
-        -- Voa suavemente até a posição à frente
+        -- Voa suavemente até a posição à frente e DEPOIS continua grudado nela até o corte
+        -- (antes: ia até um ponto fixo calculado uma vez e ficava parado lá)
         local t0 = os.clock()
         local originCF = sRoot.CFrame
-        local conn
-        conn = RunService.Heartbeat:Connect(function()
+        followConn = RunService.Heartbeat:Connect(function()
+            if not sRoot.Parent or not charRoot.Parent then
+                if followConn then followConn:Disconnect() followConn = nil end
+                return
+            end
             local progress = math.clamp((os.clock() - t0) / STAND_LUNGE_TIME, 0, 1)
             -- Easing Out Cubic para movimento fluido e impactante
             local eased = 1 - (1 - progress)^3
-            if sRoot and sRoot.Parent then
-                sRoot.CFrame = originCF:Lerp(standTargetCF, eased)
-            end
-            if progress >= 1 then conn:Disconnect() end
+            sRoot.CFrame = originCF:Lerp(standFrontCF(), eased)
         end)
     end
 
@@ -3531,25 +3096,25 @@ local function performSelfErase()
     local ok, err = pcall(function()
             if not charRoot or not charRoot.Parent then return end
 
+            -- Passa o controle do stand para o follow do dash (sem os dois brigando pelo CFrame)
+            if followConn then followConn:Disconnect() followConn = nil end
+
+            -- O player pode ter andado/virado desde o clique: o dash e o corte usam a posição e a direção de AGORA,
+            -- assim o stand fica exatamente na frente do caminho do dash
+            moveDirection = charRoot.CFrame.LookVector
+            startPos      = charRoot.Position
+
             if not TRAIL_DURING_DASH and stopTrail then stopTrail() stopTrail = nil end
 
-            -- 🔊 Som do corte de espaço (impacto seco + whoosh)
-            local slashSound = Instance.new("Sound", workspace)
-            slashSound.SoundId = "rbxassetid://9114330698"
-            slashSound.Volume = 2.2
-            slashSound.PlaybackSpeed = 0.85
-            slashSound:Play()
-            Debris:AddItem(slashSound, 2)
-
-            local whooshSound = Instance.new("Sound", workspace)
-            whooshSound.SoundId = "rbxassetid://70940902232180"
-            whooshSound.Volume = 1.8
-            whooshSound.PlaybackSpeed = 1.3
-            whooshSound:Play()
-            Debris:AddItem(whooshSound, 2)
+            -- 🔊 Som do corte do espaço (próprio do SelfErase)
+            local eraseCutSound = Instance.new("Sound", workspace)
+            eraseCutSound.SoundId = "rbxassetid://104923150462110"
+            eraseCutSound.Volume = 2
+            eraseCutSound:Play()
+            Debris:AddItem(eraseCutSound, 3)
 
             -- ✂️ VFX DO CORTE — rasgo no espaço à frente do stand
-            local slashPos = standTargetCF.Position
+            local slashPos = standFrontCF().Position
             local slashPart = Instance.new("Part")
             slashPart.Name   = "SpaceSlashVFX"
             slashPart.Size   = Vector3.new(0.1, 6, 0.1)
@@ -3788,6 +3353,7 @@ local function performSelfErase()
             hum.JumpPower = SETTINGS.JumpPower
         end
     end
+    if followConn then followConn:Disconnect() followConn = nil end
     if dashConn then dashConn:Disconnect() dashConn = nil end
     if stopTrail then stopTrail() stopTrail = nil end
     if bodyVelocity and bodyVelocity.Parent then bodyVelocity:Destroy() end
@@ -3800,6 +3366,1176 @@ local function performSelfErase()
     isAttacking = false
     end)
 end
+
+-- ============================================================
+-- 🔀 VARIANTS DO ERASE
+--   [1] ALVO   : o Erase original (apaga/arremessa quem estiver na mira).
+--   [2] APAGAR : apaga COISAS do mapa (parede, prop, modelo). Só no seu cliente.
+--   [3] PUXAR  : corta o espaço e puxa a coisa até você: treme bagunçada, 1 frame esticada, chega.
+-- Mira: ponto da tela (centro no celular, mouse no PC). Um contorno mostra o que vai ser atingido.
+-- O botão pequeno em cima do Erase troca de variant. Segurar ~0.6s nele restaura tudo que foi apagado/puxado.
+-- Fica DEPOIS de performErase/performSelfErase de propósito (usa HandPose, standFlight, dustBurst...).
+-- Tudo roda dentro de uma função anônima: não cria NENHUM local novo no escopo principal (limite de 200).
+-- O estado fica em HandPose.EV (usado por toggleStand, pelo clique do Erase e por fullCleanup).
+-- ============================================================
+xpcall(function()
+    local UserInputService = game:GetService("UserInputService")
+    local rad, rnd = math.rad, math.random
+    local function rs() return rnd() * 2 - 1 end -- aleatório em [-1, 1]
+
+    -- ----------------------------------------------------------
+    -- CONFIG (valores de feeling, NÃO calibrados: ajuste em jogo)
+    -- ----------------------------------------------------------
+    local VCFG = {
+        -- mira / limites
+        ObjectRange       = nil,   -- alcance do APAGAR em studs a partir de você (nil = usa ERASE_RANGE.Range)
+        PullRange         = 32,    -- alcance do PUXAR em studs a partir de você
+        MaxPartDim        = 80,    -- parte maior que isso (em qualquer eixo) é recusada
+        MaxModelDim       = 40,    -- sobe pro Model pai (casa, carro...) só se ele couber nisso
+        MaxParts          = 250,   -- máximo de partes por alvo (custo por frame)
+        PullCharacters    = true,  -- PUXAR aceita personagens/NPCs (só visual no seu cliente)
+        -- apagar
+        ShrinkTime        = 0.22,  -- tempo encolhendo até sumir
+        EraseRestoreAfter = 0,     -- 0 = fica apagado até restaurar; >0 = volta sozinho depois de N segundos
+        -- puxar
+        JitterTime        = 0.5,   -- tempo da tremida bagunçada (corte do espaço)
+        JitterAmp         = 0.35,  -- força da tremida (fração do tamanho; cresce até o fim)
+        StretchFrames     = 1,     -- quantos frames a coisa fica esticada
+        StretchFactor     = 5,     -- quanto estica no eixo do puxão
+        StretchThin       = 0.7,   -- quanto afina nos outros eixos (1 = não afina)
+        PullStopDist      = 5,     -- onde a coisa para: studs de você até a superfície dela
+        PullStandReach    = 6,     -- o Stand fica a essa distância na frente de você ao puxar
+        SettleTime        = 0.14,  -- tempo do assentamento (recuo) depois que chega
+        PullKeepAnchored  = true,  -- coisa puxada fica parada onde chegou (personagens são sempre soltos)
+        PullRestoreAfter  = 0,     -- 0 = fica onde chegou; >0 = volta ao lugar sozinha depois de N segundos
+        RealPull          = true,  -- puxão REAL (todo mundo vê): só em coisa SOLTA da qual você é dono da física; o resto vira visual local
+        PullAssemblyFallback = true, -- se o Model mirado tem parte ancorada, tenta puxar só a assembly solta da parte mirada
+
+        AllowVisualPull   = false, -- false = só puxa DE VERDADE; ancorado / sem ownership não puxa (nem visual). true = volta o visual local
+        OwnerWait         = 0.6,   -- segundos tentando virar dono da física antes de desistir do puxão
+        RealPullHold      = 0.45,  -- segundos segurando a pose final antes de soltar a física (deixa a posição assentar e replicar)
+        RealPullMaxDrift  = 6,     -- studs: se a coisa for lida tão longe da pose escrita, o servidor está devolvendo ela
+        RealPullLossTime  = 0.4,   -- segundos de desvio contínuo até desistir do puxão real (dá tempo do ownership chegar)
+        RealPullMaxAssemblies = 40, -- máximo de assemblies soltas movidas de uma vez
+        HoldToRestore     = 0.6,   -- segundos segurando o botão de variant para restaurar tudo
+    }
+
+    local VARIANTS = {
+        { label = "ALVO",  color = Color3.fromRGB(0, 150, 255) },
+        { label = "PUXAR", color = Color3.fromRGB(0, 220, 255) },
+    }
+
+    local EV = { variant = 1, history = {}, switchShown = false }
+    HandPose.EV = EV
+
+    local function clampSize(v) return math.clamp(v, 0.05, 2000) end
+    local function scaleSize(s, k) return Vector3.new(clampSize(s.X * k), clampSize(s.Y * k), clampSize(s.Z * k)) end
+
+    local function sfx(id, vol, speed)
+        local s = Instance.new("Sound")
+        s.SoundId = id
+        s.Volume = vol
+        s.PlaybackSpeed = speed or 1
+        s.Parent = workspace
+        s:Play()
+        Debris:AddItem(s, 3)
+    end
+
+    -- ----------------------------------------------------------
+    -- MIRA: raio do ponto da tela (centro no celular, mouse no PC)
+    -- ----------------------------------------------------------
+    local function aimRay()
+        local cam = workspace.CurrentCamera
+        if not cam then return nil end
+        local vs = cam.ViewportSize
+        -- sempre o centro da tela (a mira/crosshair), no celular e no PC
+        return cam:ViewportPointToRay(vs.X / 2, vs.Y / 2)
+    end
+
+    local function humanoidModelOf(inst)
+        local cur = inst
+        while cur and cur ~= workspace do
+            if cur:IsA("Model") and cur:FindFirstChildOfClass("Humanoid") then return cur end
+            cur = cur.Parent
+        end
+        return nil
+    end
+
+    -- Acha a parte visível sob a mira, dentro do alcance. Parte transparente é atravessada;
+    -- personagens são atravessados no APAGAR (allowCharacters = false) para dar pra apagar a parede atrás deles.
+    -- Devolve (parte, ponto) ou nil.
+    local function castAim(range, allowCharacters)
+        local ray = aimRay()
+        local root = character and character:FindFirstChild("HumanoidRootPart")
+        if not (ray and root) then return nil end
+        local params = RaycastParams.new()
+        params.FilterType = Enum.RaycastFilterType.Exclude
+        params.IgnoreWater = true
+        local ignore = { character }
+        if currentStand then ignore[#ignore + 1] = currentStand end
+        local trail = workspace:FindFirstChild("TheHandTrailBlocks")
+        if trail then ignore[#ignore + 1] = trail end
+        for _ = 1, 8 do
+            params.FilterDescendantsInstances = ignore
+            local hit = workspace:Raycast(ray.Origin, ray.Direction * 400, params)
+            if not hit then return nil end
+            local inst = hit.Instance
+            if inst:IsA("Terrain") then return nil end
+            if inst.Transparency >= 0.98 then
+                ignore[#ignore + 1] = inst
+            else
+                local hm = humanoidModelOf(inst)
+                if hm and not allowCharacters then
+                    ignore[#ignore + 1] = hm
+                else
+                    if (hit.Position - root.Position).Magnitude > range then return nil end
+                    return inst, hit.Position
+                end
+            end
+        end
+        return nil
+    end
+
+    -- cache do tamanho dos Models (GetExtentsSize em Model gigante custa caro e a mira roda 12x por segundo)
+    local extCache = setmetatable({}, { __mode = "k" })
+    local function modelMaxDim(m)
+        local c = extCache[m]
+        local now = os.clock()
+        if c and now - c.t < 3 then return c.v end
+        local ok, ext = pcall(function() return m:GetExtentsSize() end)
+        local v = ok and math.max(ext.X, ext.Y, ext.Z) or math.huge
+        extCache[m] = { t = now, v = v }
+        return v
+    end
+
+    -- A "coisa" é a parte tocada, ou o Model mais alto que ainda caiba em MaxModelDim; personagem = o Model dele.
+    local function resolveTarget(inst)
+        local hm = humanoidModelOf(inst)
+        if hm then return hm end
+        local best = inst
+        local cur = inst.Parent
+        while cur and cur ~= workspace and cur:IsA("Model") do
+            if modelMaxDim(cur) > VCFG.MaxModelDim then break end
+            best = cur
+            cur = cur.Parent
+        end
+        return best
+    end
+
+    local function pickTarget(forPull)
+        local range = forPull and VCFG.PullRange or (VCFG.ObjectRange or ERASE_RANGE.Range)
+        local inst, point = castAim(range, forPull and VCFG.PullCharacters)
+        if not inst then return nil end
+        return resolveTarget(inst), point, inst
+    end
+
+    -- ----------------------------------------------------------
+    -- SNAPSHOT do alvo: guarda tudo para animar e para restaurar
+    -- ----------------------------------------------------------
+    local function extraProp(d)
+        if d:IsA("Decal") then return "Transparency", 1 end -- Decal e Texture
+        if d:IsA("ParticleEmitter") or d:IsA("Beam") or d:IsA("Trail") or d:IsA("Fire")
+            or d:IsA("Smoke") or d:IsA("Sparkles") or d:IsA("Light") or d:IsA("LayerCollector") then
+            return "Enabled", false
+        end
+        return nil
+    end
+
+    local function bboxOfParts(list)
+        local mn = Vector3.new(math.huge, math.huge, math.huge)
+        local mx = Vector3.new(-math.huge, -math.huge, -math.huge)
+        for _, q in ipairs(list) do
+            local _, _, _, r00, r01, r02, r10, r11, r12, r20, r21, r22 = q.CFrame:GetComponents()
+            local s, pos = q.Size, q.Position
+            local hx = (math.abs(r00) * s.X + math.abs(r01) * s.Y + math.abs(r02) * s.Z) * 0.5
+            local hy = (math.abs(r10) * s.X + math.abs(r11) * s.Y + math.abs(r12) * s.Z) * 0.5
+            local hz = (math.abs(r20) * s.X + math.abs(r21) * s.Y + math.abs(r22) * s.Z) * 0.5
+            mn = Vector3.new(math.min(mn.X, pos.X - hx), math.min(mn.Y, pos.Y - hy), math.min(mn.Z, pos.Z - hz))
+            mx = Vector3.new(math.max(mx.X, pos.X + hx), math.max(mx.Y, pos.Y + hy), math.max(mx.Z, pos.Z + hz))
+        end
+        return CFrame.new((mn + mx) * 0.5), mx - mn
+    end
+
+    -- forced = lista de partes (assembly inteira); sem ela, usa a parte/Model como antes
+    local function capture(root, forced)
+        local list = {}
+        if forced then
+            list = forced
+        elseif root:IsA("BasePart") then
+            list[1] = root
+        else
+            for _, d in ipairs(root:GetDescendants()) do
+                if d:IsA("BasePart") then list[#list + 1] = d end
+            end
+        end
+        if #list == 0 or #list > VCFG.MaxParts then return nil end
+
+        local cf, size
+        if forced then
+            cf, size = bboxOfParts(list)
+        elseif root:IsA("Model") then
+            local ok, c, s = pcall(function() return root:GetBoundingBox() end)
+            if not ok then return nil end
+            cf, size = c, s
+        else
+            cf, size = root.CFrame, root.Size
+        end
+
+        local isChar = root:IsA("Model") and root:FindFirstChildOfClass("Humanoid") ~= nil
+        local maxDim = math.max(size.X, size.Y, size.Z)
+        local limit = (forced or root:IsA("Model")) and VCFG.MaxModelDim or VCFG.MaxPartDim
+        if (not isChar) and maxDim > limit then return nil end
+
+        local snap = {
+            root = root, isChar = isChar,
+            center = cf.Position, extent = size,
+            radius = maxDim / 2,
+            parts = {}, extras = {}, dirtySize = false,
+        }
+        for i, p in ipairs(list) do
+            snap.parts[i] = {
+                p = p, cf = p.CFrame, size = p.Size, anchored = p.Anchored,
+                tr = p.Transparency, cc = p.CanCollide, cq = p.CanQuery, ct = p.CanTouch,
+            }
+        end
+        for _, d in ipairs(root:GetDescendants()) do
+            if #snap.extras >= 400 then break end
+            local prop, hidden = extraProp(d)
+            if prop then snap.extras[#snap.extras + 1] = { d, prop, d[prop], hidden } end
+        end
+
+        function snap.restore()
+            if snap.pinStop then snap.pinStop() end
+            for _, d in ipairs(snap.parts) do
+                local p = d.p
+                if p.Parent then
+                    pcall(function()
+                        p.Size = d.size
+                        p.CFrame = d.cf
+                        p.Transparency = d.tr
+                        p.CanCollide = d.cc
+                        p.CanQuery = d.cq
+                        p.CanTouch = d.ct
+                        p.Anchored = d.anchored
+                    end)
+                end
+            end
+            for _, e in ipairs(snap.extras) do
+                if e[1].Parent then pcall(function() e[1][e[2]] = e[3] end) end
+            end
+        end
+        return snap
+    end
+
+    local function captureTarget(root, inst)
+        local snap = capture(root)
+        if not snap and inst and root ~= inst then snap = capture(inst) end
+        return snap
+    end
+
+    -- assembly solta inteira da parte (peças soldadas entre si), como o Pegar mede o objeto
+    local function captureAssembly(part)
+        local r = part.AssemblyRootPart
+        if not r or r.Anchored then return nil end
+        local list, hasRoot = {}, false
+        for _, q in ipairs(r:GetConnectedParts(true)) do
+            if q.AssemblyRootPart == r then
+                list[#list + 1] = q
+                if q == r then hasRoot = true end
+            end
+        end
+        if not hasRoot then list[#list + 1] = r end
+        return capture(part, list)
+    end
+
+    local function pushHistory(snap, restoreAfter)
+        EV.history[#EV.history + 1] = snap
+        if #EV.history > 150 then table.remove(EV.history, 1) end
+        if restoreAfter and restoreAfter > 0 then
+            task.delay(restoreAfter, function() pcall(snap.restore) end)
+        end
+    end
+
+    function EV.restoreAll()
+        local n = #EV.history
+        for i = n, 1, -1 do pcall(EV.history[i].restore) end
+        EV.history = {}
+        return n
+    end
+
+    -- ----------------------------------------------------------
+    -- TRANSFORMAÇÕES (todas partem do estado original guardado no snapshot)
+    -- ----------------------------------------------------------
+    -- k = escala uniforme em torno do centro | off = deslocamento | rot = rotação em torno do centro
+    -- slice = {n, sd, mag}: partes de um lado do plano n deslizam +sd, do outro lado -sd (espaço "cortado" desalinhado)
+    -- ----------------------------------------------------------
+    -- PUXÃO REAL (sistema do "Pegar" do EMOTZ-HAND, melhorado)
+    --   * a coisa é movida pela RAIZ de cada assembly (não parte por parte)
+    --   * a pose é reaplicada a CADA passo de física (Stepped + RenderStepped) com a velocidade zerada
+    --   * NoCollisionConstraint com você e com o Stand, para não ser empurrada nem te empurrar
+    --   * se o servidor devolver a coisa (desvio contínuo), vira puxão visual sem quebrar a animação
+    -- ----------------------------------------------------------
+    -- Pede ao servidor mais raio de simulação (para virar dono da física de coisas soltas mais longe).
+    -- Depende do executor (sethiddenproperty); sem ele só tenta a propriedade pública. Tudo em pcall.
+    local function claimSimulation()
+        if type(sethiddenproperty) == "function" then
+            pcall(sethiddenproperty, player, "SimulationRadius", 1e8)
+        end
+        pcall(function() player.MaximumSimulationRadius = 1e8 end)
+    end
+
+    local function buildGroups(snap)
+        local groups, seen = {}, {}
+        for _, d in ipairs(snap.parts) do
+            local p = d.p
+            local r = p.Parent and p.AssemblyRootPart
+            if r and not seen[r] then
+                seen[r] = true
+                local g = { root = r, cf = r.CFrame, parts = {} }
+                local hasRoot = false
+                for _, q in ipairs(r:GetConnectedParts(true)) do
+                    if q.AssemblyRootPart == r then
+                        g.parts[#g.parts + 1] = q
+                        if q == r then hasRoot = true end
+                    end
+                end
+                if not hasRoot then g.parts[#g.parts + 1] = r end
+                groups[#groups + 1] = g
+            end
+        end
+        return groups
+    end
+
+    -- você é o dono da física de todas as assemblies? (sem isnetworkowner no executor: não dá pra saber, assume que sim)
+    local function ownsAll(snap)
+        if type(isnetworkowner) ~= "function" then return true end
+        for _, g in ipairs(snap.groups or {}) do
+            local ok, o = pcall(isnetworkowner, g.root)
+            if ok and not o then return false end
+        end
+        return true
+    end
+
+    -- perdeu o ownership no meio: por padrão CANCELA (devolve a coisa ao lugar, nada de puxão só visual)
+    local function degradeToVisual(snap, err, reason)
+        if not snap.real then return end
+        snap.real = false
+        local msg = err and ("o servidor devolveu a coisa (" .. string.format("%.1f", err) .. " studs de erro): sem ownership")
+            or tostring(reason)
+        if VCFG.AllowVisualPull then
+            for _, d in ipairs(snap.parts) do
+                if d.p.Parent then pcall(function() d.p.Anchored = true end) end -- local: fica onde a animação puser
+            end
+            warn("[TheHand][Variants] puxão virou só VISUAL: " .. msg)
+        else
+            snap.aborted = true
+            warn("[TheHand][Variants] puxão cancelado: " .. msg)
+        end
+    end
+
+    local function pinStop(snap)
+        if snap.pinStop then snap.pinStop() end
+    end
+
+    local function pinStart(snap)
+        if snap.pinStop then return end
+        snap.pinned = {}
+        for _, g in ipairs(snap.groups) do snap.pinned[g] = g.root.CFrame end
+
+        local function write()
+            if not snap.real or snap.stretching then return end
+            for _, g in ipairs(snap.groups) do
+                local want, r = snap.pinned[g], g.root
+                if want and r.Parent then
+                    r.CFrame = want
+                    r.AssemblyLinearVelocity = Vector3.zero
+                    r.AssemblyAngularVelocity = Vector3.zero
+                end
+            end
+        end
+
+        local driftSince, lastClaim = nil, os.clock()
+        -- lê DEPOIS da física e compara com a pose que escrevemos: longe = o servidor devolveu a coisa
+        local function check()
+            if not snap.real or snap.stretching then return end
+            local worst = 0
+            for _, g in ipairs(snap.groups) do
+                local want = snap.pinned[g]
+                if want and g.root.Parent then
+                    local e = (g.root.Position - want.Position).Magnitude
+                    if e > worst then worst = e end
+                end
+            end
+            if worst > VCFG.RealPullMaxDrift then
+                driftSince = driftSince or os.clock()
+                if os.clock() - driftSince >= VCFG.RealPullLossTime then degradeToVisual(snap, worst) end
+            else
+                driftSince = nil
+            end
+            if os.clock() - lastClaim > 0.5 then
+                lastClaim = os.clock()
+                claimSimulation()
+            end
+        end
+
+        local conns = {
+            RunService.Stepped:Connect(write),
+            RunService.RenderStepped:Connect(write),
+            RunService.Heartbeat:Connect(check),
+        }
+
+        -- sem colisão com você e com o Stand (só enquanto a coisa é segurada)
+        local made, n = {}, 0
+        local mine = {}
+        for _, holder in ipairs({ character, currentStand }) do
+            if holder then
+                for _, c in ipairs(holder:GetChildren()) do
+                    if c:IsA("BasePart") then mine[#mine + 1] = c end
+                end
+            end
+        end
+        for _, g in ipairs(snap.groups) do
+            for _, q in ipairs(g.parts) do
+                if n >= 30 then break end
+                n += 1
+                for _, c in ipairs(mine) do
+                    local nc = Instance.new("NoCollisionConstraint")
+                    nc.Part0, nc.Part1 = q, c
+                    nc.Parent = q
+                    made[#made + 1] = nc
+                end
+            end
+        end
+
+        snap.pinStop = function()
+            snap.pinStop = nil
+            for _, c in ipairs(conns) do c:Disconnect() end
+            task.delay(1, function() -- depois de soltar, dá um tempo para não empurrar você
+                for _, nc in ipairs(made) do nc:Destroy() end
+            end)
+        end
+    end
+
+    -- move cada assembly pela raiz: mesmo deslocamento/rotação em torno do centro do snapshot
+    local function applyRigidReal(snap, off, rot, slice)
+        local c = snap.center
+        if snap.dirtySize then
+            for _, d in ipairs(snap.parts) do
+                if d.p.Parent then d.p.Size = d.size end
+            end
+            snap.dirtySize = false
+        end
+        snap.stretching = false
+        snap.pinned = snap.pinned or {}
+        for _, g in ipairs(snap.groups) do
+            local r = g.root
+            if r.Parent then
+                local rel = g.cf.Position - c
+                local pos = c + off + (rot and rot:VectorToWorldSpace(rel) or rel)
+                if slice then
+                    pos += slice.sd * (slice.mag * ((rel:Dot(slice.n) >= 0) and 1 or -1))
+                end
+                local cf = CFrame.new(pos) * (rot and (rot * g.cf.Rotation) or g.cf.Rotation)
+                snap.pinned[g] = cf
+                r.CFrame = cf
+                r.AssemblyLinearVelocity = Vector3.zero
+                r.AssemblyAngularVelocity = Vector3.zero
+            end
+        end
+    end
+
+    local function applyRigid(snap, k, off, rot, slice)
+        if snap.real and snap.groups then
+            return applyRigidReal(snap, off, rot, slice)
+        end
+        local c = snap.center
+        for _, d in ipairs(snap.parts) do
+            local p = d.p
+            if p.Parent then
+                local rel = d.cf.Position - c
+                local pos = c + off + (rot and rot:VectorToWorldSpace(rel) or rel) * k
+                if slice then
+                    pos += slice.sd * (slice.mag * ((rel:Dot(slice.n) >= 0) and 1 or -1))
+                end
+                p.CFrame = CFrame.new(pos) * (rot and (rot * d.cf.Rotation) or d.cf.Rotation)
+                if k ~= 1 or snap.dirtySize then p.Size = scaleSize(d.size, k) end
+            end
+        end
+        snap.dirtySize = (k ~= 1)
+    end
+
+    -- estica tudo ao longo de dir (posições x s, eixo local mais alinhado x s, os outros x thin) e desloca por shift
+    local function applyStretch(snap, dir, s, thin, shift)
+        -- esticar é só VISUAL (como antes): enquanto dura, o pin não reaplica a pose nem checa desvio;
+        -- o applyRigid seguinte devolve tamanho e pose pela raiz
+        if snap.real and snap.groups then snap.stretching = true end
+        local c = snap.center
+        for _, d in ipairs(snap.parts) do
+            local p = d.p
+            if p.Parent then
+                local rel = d.cf.Position - c
+                local along = rel:Dot(dir)
+                local newRel = dir * (along * s) + (rel - dir * along) * thin
+                p.CFrame = CFrame.new(c + shift + newRel) * d.cf.Rotation
+
+                local cf = d.cf
+                local axes = { cf.RightVector, cf.UpVector, cf.LookVector }
+                local best, bestV = 1, -1
+                for i = 1, 3 do
+                    local v = math.abs(axes[i]:Dot(dir))
+                    if v > bestV then best, bestV = i, v end
+                end
+                local sz = d.size
+                local comp = { sz.X, sz.Y, sz.Z }
+                for i = 1, 3 do comp[i] = comp[i] * ((i == best) and s or thin) end
+                p.Size = Vector3.new(clampSize(comp[1]), clampSize(comp[2]), clampSize(comp[3]))
+                if snap.real and snap.groups then
+                    p.AssemblyLinearVelocity = Vector3.zero
+                    p.AssemblyAngularVelocity = Vector3.zero
+                end
+            end
+        end
+        snap.dirtySize = true
+    end
+
+    -- ----------------------------------------------------------
+    -- VFX
+    -- ----------------------------------------------------------
+    local GHOST_COLORS = { Color3.fromRGB(0, 0, 0), Color3.fromRGB(0, 160, 255), Color3.fromRGB(255, 255, 255) }
+
+    local function spawnVortex(pos, size)
+        local core = Instance.new("Part")
+        core.Name = "ErasureVortex"
+        core.Size = Vector3.one
+        core.Position = pos
+        core.Anchored = true
+        core.CanCollide = false
+        core.CanQuery = false
+        core.CanTouch = false
+        core.Transparency = 1
+        core.Parent = workspace
+        Debris:AddItem(core, 2)
+        local at = Instance.new("Attachment", core)
+        local function emitter(color, sz, glow)
+            local pe = Instance.new("ParticleEmitter", at)
+            pe.Texture = "rbxassetid://14317181033"
+            pe.Color = ColorSequence.new(color)
+            pe.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, sz), NumberSequenceKeypoint.new(1, 0) })
+            pe.Lifetime = NumberRange.new(0.5, 0.8)
+            pe.Rate = 150
+            pe.Speed = NumberRange.new(0, 2)
+            pe.SpreadAngle = Vector2.new(180, 180)
+            pe.RotSpeed = NumberRange.new(-100, 100)
+            pe.Acceleration = Vector3.new(0, 5, 0)
+            pe.ZOffset = 1
+            if glow then
+                pe.LightEmission = 1
+                pe.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0), NumberSequenceKeypoint.new(1, 1) })
+            end
+            task.delay(0.5, function() pe.Enabled = false end)
+        end
+        emitter(Color3.new(0, 0, 0), size, false)
+        emitter(Color3.fromRGB(0, 150, 255), size * 0.6, true)
+    end
+
+    -- rastro do puxão: do lugar de origem até onde a coisa vai parar
+    local function spawnStreak(a, b, thick)
+        local len = (b - a).Magnitude
+        if len < 0.5 then return end
+        local mid = (a + b) / 2
+        for i = 1, 2 do
+            local p = Instance.new("Part")
+            p.Anchored = true
+            p.CanCollide = false
+            p.CanQuery = false
+            p.CanTouch = false
+            p.CastShadow = false
+            p.Material = Enum.Material.Neon
+            p.Color = (i == 1) and Color3.fromRGB(0, 170, 255) or Color3.new(1, 1, 1)
+            local t = (i == 1) and thick or thick * 0.4
+            p.Size = Vector3.new(t, t, len)
+            p.CFrame = CFrame.lookAt(mid, b)
+            p.Transparency = 0.25
+            p.Parent = workspace
+            TweenService:Create(p, TweenInfo.new(0.2, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
+                { Transparency = 1, Size = Vector3.new(0.05, 0.05, len) }):Play()
+            Debris:AddItem(p, 0.3)
+        end
+    end
+
+    -- cópias neon que piscam por ~1-2 frames em outro lugar (só em alvos pequenos)
+    local function spawnGlitchGhosts(snap, amp)
+        if #snap.parts > 12 then return end
+        for _, d in ipairs(snap.parts) do
+            local p = d.p
+            if p.Parent and p.Transparency < 0.95 then
+                local ok, g = pcall(function() return p:Clone() end)
+                if ok and g then
+                    for _, ch in ipairs(g:GetChildren()) do
+                        if not ch:IsA("DataModelMesh") then ch:Destroy() end
+                    end
+                    g.Anchored = true
+                    g.CanCollide = false
+                    g.CanQuery = false
+                    g.CanTouch = false
+                    g.CastShadow = false
+                    g.Material = Enum.Material.Neon
+                    g.Color = GHOST_COLORS[rnd(1, #GHOST_COLORS)]
+                    g.Transparency = 0.35 + rnd() * 0.3
+                    if g:IsA("MeshPart") then pcall(function() g.TextureID = "" end) end
+                    g.CFrame = p.CFrame + Vector3.new(rs(), rs(), rs()) * amp
+                    g.Parent = workspace
+                    Debris:AddItem(g, 0.07)
+                end
+            end
+        end
+    end
+
+    -- ----------------------------------------------------------
+    -- ANIMAÇÃO: APAGAR coisa (encolhe em torno do centro + vórtice)
+    -- ----------------------------------------------------------
+    local function eraseAnim(snap)
+        spawnVortex(snap.center, math.clamp(snap.radius * 1.2, 3, 14))
+
+        local hl = Instance.new("Highlight")
+        hl.Name = "TheHandEraseHighlight"
+        hl.OutlineColor = Color3.new(0, 0, 0)
+        hl.FillColor = Color3.fromRGB(0, 80, 200)
+        hl.FillTransparency = 0.5
+        hl.OutlineTransparency = 0.5
+        hl.Adornee = snap.root
+        hl.Parent = snap.root
+
+        for _, d in ipairs(snap.parts) do
+            local p = d.p
+            if p.Parent then
+                p.Anchored = true
+                p.CanCollide = false
+                p.CanQuery = false
+                p.CanTouch = false
+            end
+        end
+        for _, e in ipairs(snap.extras) do
+            if e[1].Parent then pcall(function() e[1][e[2]] = e[4] end) end
+        end
+
+        local t0 = os.clock()
+        while true do
+            local a = math.clamp((os.clock() - t0) / VCFG.ShrinkTime, 0, 1)
+            applyRigid(snap, math.max(0.03, 1 - a * a), Vector3.zero, nil, nil)
+            for _, d in ipairs(snap.parts) do
+                if d.p.Parent then d.p.Transparency = d.tr + (1 - d.tr) * a end
+            end
+            if a >= 1 then break end
+            RunService.RenderStepped:Wait()
+        end
+        for _, d in ipairs(snap.parts) do
+            if d.p.Parent then d.p.Transparency = 1 end
+        end
+        hl:Destroy()
+    end
+
+    -- ----------------------------------------------------------
+    -- ANIMAÇÃO: PUXAR coisa
+    --   1) tremida bagunçada (passos irregulares de 1-3 frames, deslocamento + rotação + fatias desalinhadas + cópias neon)
+    --   2) UM frame esticada ao longo do puxão, a meio caminho, com rastro
+    --   3) chega no destino com um recuo curto e poeira
+    -- ----------------------------------------------------------
+    local function pullAnim(snap, destCenter)
+        local c0 = snap.center
+        local delta = destCenter - c0
+        local dist = delta.Magnitude
+        if dist < 0.5 then return end
+        local dir = delta.Unit
+
+        for _, d in ipairs(snap.parts) do
+            local p = d.p
+            if p.Parent then
+                if not snap.real then p.Anchored = true end -- real: continua solta, senão não replica
+                p.CanCollide = false
+                p.CanTouch = false
+            end
+        end
+        if snap.real and snap.groups then pinStart(snap) end
+
+        local hl = Instance.new("Highlight")
+        hl.Name = "TheHandPullGlitch"
+        hl.OutlineColor = Color3.new(1, 1, 1)
+        hl.FillColor = Color3.fromRGB(0, 120, 255)
+        hl.FillTransparency = 0.6
+        hl.OutlineTransparency = 0.2
+        hl.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
+        hl.Adornee = snap.root
+        hl.Parent = snap.root
+
+        sfx(ASSETS.ERASE_SOUND, 1.2, 0.7)
+
+        -- FASE 1: tremida bagunçada
+        local t0 = os.clock()
+        local nextTick = 0
+        while true do
+            local now = os.clock()
+            local el = now - t0
+            if el >= VCFG.JitterTime or snap.aborted then break end
+            if now >= nextTick then
+                nextTick = now + rnd(1, 3) / 60
+                local ramp = el / VCFG.JitterTime
+                local amp = VCFG.JitterAmp * math.clamp(snap.radius * 2, 1.5, 10) * (0.35 + 0.65 * ramp)
+                local off = Vector3.new(rs(), rs() * 0.7, rs()) * amp
+                local ang = 3 + 11 * ramp
+                local rot = CFrame.Angles(rad(rs() * ang), rad(rs() * ang), rad(rs() * ang))
+                if rnd() < 0.2 then off, rot = Vector3.zero, CFrame.new() end -- "pulo" de volta ao lugar: dá o tranco
+                local slice
+                if #snap.parts > 1 and rnd() < 0.55 then
+                    local n = Vector3.new(rs(), rs(), rs())
+                    if n.Magnitude < 0.1 then n = Vector3.yAxis end
+                    local sd = Vector3.new(rs(), rs(), rs())
+                    if sd.Magnitude < 0.1 then sd = Vector3.xAxis end
+                    slice = { n = n.Unit, sd = sd.Unit, mag = amp * 0.9 }
+                end
+                applyRigid(snap, 1, off, rot, slice)
+                hl.FillColor = GHOST_COLORS[rnd(1, #GHOST_COLORS)]
+                hl.FillTransparency = 0.3 + rnd() * 0.6
+                if rnd() < 0.6 then spawnGlitchGhosts(snap, amp) end
+            end
+            RunService.RenderStepped:Wait()
+        end
+
+        -- antes do teleporte: sem ownership o puxão não replicaria
+        if snap.real and snap.groups and not ownsAll(snap) then
+            degradeToVisual(snap, nil, "você ainda não é o dono da física depois da tremida")
+        end
+
+        local function bail()
+            hl:Destroy()
+            pinStop(snap)
+            pcall(snap.restore)
+        end
+        if snap.aborted then return bail() end
+
+        -- FASE 2: um frame esticada e já a caminho
+        local maxDim = math.max(snap.extent.X, snap.extent.Y, snap.extent.Z, 0.1)
+        local s = math.min(VCFG.StretchFactor, 1800 / maxDim)
+        local thick = math.clamp(snap.radius * 0.8, 0.4, 3)
+        sfx(ASSETS.ERASE_SOUND, 1.4, 1.8)
+        spawnStreak(c0, destCenter, thick)
+        for _ = 1, math.max(1, VCFG.StretchFrames) do
+            applyStretch(snap, dir, s, VCFG.StretchThin, dir * (dist * 0.4))
+            RunService.RenderStepped:Wait()
+        end
+        if snap.aborted then return bail() end
+
+        -- FASE 3: chegou (recuo curto passando um pouco do ponto e assentando)
+        applyRigid(snap, 1, delta, nil, nil) -- também devolve o tamanho original
+        dustBurst(destCenter, 3)
+        hitShake(0.22, 1.0)
+        hl:Destroy()
+        local ov = math.min(1.6, dist * 0.1)
+        local st = os.clock()
+        while true do
+            local a = math.clamp((os.clock() - st) / VCFG.SettleTime, 0, 1)
+            applyRigid(snap, 1, delta + dir * (ov * (1 - a) * (1 - a)), nil, nil)
+            if a >= 1 or snap.aborted then break end
+            RunService.RenderStepped:Wait()
+        end
+        if snap.aborted then return bail() end
+        applyRigid(snap, 1, delta, nil, nil)
+
+        -- real: segura a pose final por um tempo (reaplicando a cada passo) para assentar e replicar antes de soltar a física
+        if snap.real then
+            local th = os.clock()
+            while snap.real and os.clock() - th < VCFG.RealPullHold do
+                RunService.Heartbeat:Wait()
+            end
+        end
+        if snap.aborted then return bail() end
+        pinStop(snap)
+
+        local keep = VCFG.PullKeepAnchored and not snap.isChar and not snap.real
+        for _, d in ipairs(snap.parts) do
+            local p = d.p
+            if p.Parent then
+                p.CanCollide = d.cc
+                p.CanTouch = d.ct
+                p.Anchored = keep and true or d.anchored
+            end
+        end
+
+        -- diagnóstico do puxão real: se o servidor devolveu a coisa, você não era o dono da física
+        if snap.real then
+            task.delay(0.6, function()
+                local d1 = snap.parts[1]
+                if not (d1 and d1.p.Parent) then return end
+                local expected = d1.cf.Position + delta
+                local cur = d1.p.Position
+                local h = Vector3.new(cur.X - expected.X, 0, cur.Z - expected.Z).Magnitude
+                if h > 4 then
+                    warn("[TheHand][Variants] o servidor devolveu a coisa (" .. string.format("%.1f", h)
+                        .. " studs de erro): sem ownership, o puxão ficou só visual pra você")
+                else
+                    print("[TheHand][Variants] puxão real: a coisa ficou no destino")
+                end
+            end)
+        end
+    end
+
+    -- ----------------------------------------------------------
+    -- GOLPE em comum (voo do Stand, pose, trail, som, hit, retorno). Só muda o que acontece no hit.
+    -- cfg = { frames = pose, getDest = function() -> CFrame do Stand, onHit = function(sRoot) }
+    -- ----------------------------------------------------------
+    local function noTarget()
+        Falar("kuso", true)
+        sfx("rbxassetid://110528754168298", 1.5, 1)
+        lockAbility("Erase")
+        lastUsed["Erase"] = tick()
+        showCooldownOnButton(eraseBtn, "Erase")
+        RangeArea.flash = 1
+    end
+
+    local function runStrike(cfg)
+        local stand = currentStand
+        local sHum = stand and stand:FindFirstChildOfClass("Humanoid")
+        local sRoot = stand and stand:FindFirstChild("HumanoidRootPart")
+        local charRoot = character and character:FindFirstChild("HumanoidRootPart")
+        if not (sHum and sRoot and charRoot) then
+            isAttacking = false
+            return
+        end
+
+        local stopTrail
+        local ok, err = pcall(function()
+            if idleTrack and idleTrack.IsPlaying then idleTrack:Stop(0.05) end
+            if walkTrack and walkTrack.IsPlaying then walkTrack:Stop(0.05) end
+            if runTrack and runTrack.IsPlaying then runTrack:Stop(0.05) end
+            for _, tr in ipairs(sHum:GetPlayingAnimationTracks()) do
+                pcall(function() tr:Stop(0.05) end)
+            end
+            HandPose.start(stand, cfg.frames, 1)
+
+            local destCF = cfg.getDest()
+            local flightDur = math.clamp((destCF.Position - sRoot.Position).Magnitude / 90, 0.25, 0.45)
+            dustBurst(sRoot.Position, 3)
+            standFlight(stand, sRoot, destCF, flightDur, easeOutQuad, 3, 4)
+            dustBurst(sRoot.Position, 4)
+
+            local sRightHand = findRightHand(stand)
+            stopTrail = sRightHand and startBlockTrail(sRightHand) or nil
+            sfx(ASSETS.ERASE_SOUND, 2, 1)
+
+            task.wait(math.max(0, (HandPose.t0 + HAND_HIT_T) - os.clock()))
+            if not (isStandActive and currentStand == stand) then return end
+            cfg.onHit(sRoot)
+
+            task.wait(math.max(0, (HandPose.t0 + (HAND_POSE.TotalDuration - 0.35)) - os.clock()))
+            if not (isStandActive and currentStand == stand) then return end
+            if stopTrail then stopTrail() stopTrail = nil end
+
+            dustBurst(sRoot.Position, 3)
+            standFlight(stand, sRoot, function()
+                local r = character and character:FindFirstChild("HumanoidRootPart") or charRoot
+                return r.CFrame * CFrame.new(STAND_OFFSET)
+            end, 0.35, easeOutBack, 2, -3)
+            HandPose.stop(HAND_POSE.FadeOut)
+            idleTrack = playAnim(sHum, ASSETS.STAND_IDLE, 1, true, Enum.AnimationPriority.Idle)
+        end)
+
+        -- caminho único de saída (normal, abortado ou com erro)
+        if stopTrail then pcall(stopTrail) end
+        if not ok then
+            warn("[TheHand][Variants] erro no golpe: " .. tostring(err))
+            pcall(HandPose.stop, HAND_POSE.FadeOut)
+        end
+        lastUsed["Erase"] = tick()
+        isAttacking = false
+        showCooldownOnButton(eraseBtn, "Erase")
+    end
+
+    -- pose do PUXAR: prepara e varre como o corte horizontal, mas no fim o braço é puxado pro peito
+    local PULL_FRAMES = hpBuildVariant({
+        HAND_ERASE_FRAMES[4], -- preparação (igual ao corte horizontal)
+        HAND_ERASE_FRAMES[5], -- varrida (o corte do espaço)
+        { t = 0.94, crouch = 0.38,
+          waist = V3d(-14, 30, 0), neck = V3d(6, -22, 0),
+          rsh = V3d(58, 0, -30),   rel = V3d(85, 0, 0),   rwr = V3d(-20, 0, 0),
+          lsh = V3d(-30, 0, -50),  lel = V3d(30, 0, 0),   lwr = V3d(10, 0, 0),
+          rh = V3d(-30, 0, 10),    rk = V3d(-15, 0, 0),
+          lh = V3d(42, 0, -8),     lk = V3d(-50, 0, 0) },
+        { t = 1.18, crouch = 0.32,
+          waist = V3d(-8, 14, 0),  neck = V3d(4, -10, 0),
+          rsh = V3d(40, 0, -18),   rel = V3d(100, 0, 0),  rwr = V3d(-12, 0, 0),
+          lsh = V3d(-24, 0, -44),  lel = V3d(30, 0, 0),   lwr = V3d(10, 0, 0),
+          rh = V3d(-28, 0, 10),    rk = V3d(-15, 0, 0),
+          lh = V3d(40, 0, -8),     lk = V3d(-48, 0, 0) },
+    })
+
+    -- ----------------------------------------------------------
+    -- VARIANT 2: PUXAR
+    -- ----------------------------------------------------------
+    -- Só dá pra mover DE VERDADE (replicando pra todos) o que o seu cliente simula:
+    -- coisa solta de verdade (a RAIZ da assembly não pode ser ancorada, nem por solda com algo ancorado).
+    -- Personagem de outro jogador = o dono da física é o cliente dele.
+    -- O ownership NÃO barra aqui: ele pode chegar durante a tremida; é checado de novo antes do teleporte.
+    local function canPullForReal(snap)
+        if not VCFG.RealPull then return false, "RealPull desligado no VCFG" end
+        if snap.isChar and Players:GetPlayerFromCharacter(snap.root) then
+            return false, "personagem de outro jogador (a física dele é do cliente dele)"
+        end
+        for _, d in ipairs(snap.parts) do
+            local p = d.p
+            local r = p.Parent and p.AssemblyRootPart
+            if not r then return false, "parte sem assembly" end
+            if r.Anchored then
+                return false, p.Anchored and "tem parte ancorada (só o servidor move)"
+                    or "está soldada a algo ancorado (só o servidor move)"
+            end
+        end
+        local groups = buildGroups(snap)
+        if #groups == 0 then return false, "sem assembly solta" end
+        if #groups > VCFG.RealPullMaxAssemblies then
+            return false, "assemblies demais (" .. #groups .. ")"
+        end
+        snap.groups = groups
+        if type(isnetworkowner) == "function" then
+            local own = 0
+            for _, g in ipairs(groups) do
+                local ok, o = pcall(isnetworkowner, g.root)
+                if ok and o then own += 1 end
+            end
+            print("[TheHand][Variants] ownership agora: " .. own .. "/" .. #groups .. " assemblies")
+        end
+        return true
+    end
+
+    -- tenta o alvo mirado; se o Model tem parte ancorada, tenta só a assembly solta da parte mirada
+    local function resolveRealSnap(snap, inst, root)
+        local real, why = canPullForReal(snap)
+        if not real and VCFG.PullAssemblyFallback and inst and inst:IsA("BasePart") and not snap.isChar and root ~= inst then
+            local asnap = captureAssembly(inst)
+            if asnap then
+                local r2 = canPullForReal(asnap)
+                if r2 then
+                    print("[TheHand][Variants] Model não é solto (" .. tostring(why) .. "): usando só a assembly solta da parte mirada")
+                    return asnap, true, nil
+                end
+            end
+        end
+        return snap, real, why
+    end
+
+    -- pede raio de simulação e espera até OwnerWait para virar dono da física
+    local function waitOwnership(snap)
+        if type(isnetworkowner) ~= "function" then return true end
+        claimSimulation()
+        local t0 = os.clock()
+        while not ownsAll(snap) and os.clock() - t0 < VCFG.OwnerWait do
+            claimSimulation()
+            RunService.Heartbeat:Wait()
+        end
+        return ownsAll(snap)
+    end
+    EV.canPullForReal, EV.waitOwnership = canPullForReal, waitOwnership
+
+    local function pullDestination(snap, charRoot)
+        local cp, tp = charRoot.Position, snap.center
+        local off = tp - cp
+        local stop = VCFG.PullStopDist + snap.radius
+        if off.Magnitude <= stop + 1 then return nil end -- já está perto demais
+        return cp + off.Unit * stop
+    end
+
+    function EV.performPull()
+        if not canUseStrict("Erase") then return end
+        if not isStandActive or not currentStand or isAttacking then return end
+        local charRoot = character and character:FindFirstChild("HumanoidRootPart")
+        if not charRoot then return end
+
+        local root, _, inst = pickTarget(true)
+        local snap = root and captureTarget(root, inst)
+        if not snap then return noTarget() end
+
+        claimSimulation()
+        local real, why
+        snap, real, why = resolveRealSnap(snap, inst, root)
+        if not real and not VCFG.AllowVisualPull then
+            print("[TheHand][Variants] não dá pra puxar: " .. tostring(why))
+            return noTarget()
+        end
+        local dest = pullDestination(snap, charRoot)
+        if not dest then return noTarget() end
+        snap.real = real
+        if not real then print("[TheHand][Variants] puxão só VISUAL (local): " .. tostring(why)) end
+
+        -- tenta virar dono da física antes de golpear; sem ownership não puxa
+        if real and not waitOwnership(snap) then
+            print("[TheHand][Variants] não dá pra puxar: você não é o dono da física dessa coisa")
+            if not VCFG.AllowVisualPull then return noTarget() end
+            snap.real = false
+        end
+
+        lockAbility("Erase")
+        isAttacking = true
+        Falar("pull", true)
+
+        runStrike({
+            frames = PULL_FRAMES,
+            getDest = function()
+                local cp, tp = charRoot.Position, snap.center
+                local flat = Vector3.new(tp.X - cp.X, 0, tp.Z - cp.Z)
+                local dir = flat.Magnitude > 0.1 and flat.Unit or charRoot.CFrame.LookVector
+                local pos = cp + dir * VCFG.PullStandReach + Vector3.new(0, ERASE_RANGE.StandHeight, 0)
+                local look = Vector3.new(tp.X, pos.Y, tp.Z)
+                if (look - pos).Magnitude < 0.1 then look = pos + dir end
+                return CFrame.lookAt(pos, look)
+            end,
+            onHit = function(sRoot)
+                if not (snap.root and snap.root.Parent) then
+                    RangeArea.flash = 1
+                    Falar("kuso", true)
+                    return
+                end
+                hitShake(0.3, 1.4)
+                negativeFlash()
+                Falar("pull_hit", true)
+                pushHistory(snap, VCFG.PullRestoreAfter)
+                task.spawn(function()
+                    local ok, e = pcall(pullAnim, snap, dest)
+                    if not ok then
+                        warn("[TheHand][Variants] erro ao puxar: " .. tostring(e))
+                        pcall(snap.restore)
+                    end
+                end)
+            end,
+        })
+    end
+
+    -- chamado pelo botão Erase: despacha para a variant escolhida
+    function EV.perform()
+        if EV.variant == 2 then return EV.performPull() end
+        return performErase()
+    end
+
+    -- ----------------------------------------------------------
+    -- ----------------------------------------------------------
+    -- CONTORNO DA MIRA
+    -- ----------------------------------------------------------
+    local previewFolder = Instance.new("Folder")
+    previewFolder.Name = "TheHandAimPreview"
+    previewFolder.Parent = workspace
+    -- Highlight sem Adornee destaca o próprio Parent: por isso fica dentro de uma pasta vazia
+    local preview = Instance.new("Highlight")
+    preview.Name = "AimPreview"
+    preview.FillTransparency = 1
+    preview.OutlineTransparency = 0
+    preview.DepthMode = Enum.HighlightDepthMode.Occluded -- não aparece através das coisas
+    preview.OutlineColor = Color3.new(0, 0, 0)
+    preview.Enabled = false
+    preview.Parent = previewFolder
+
+    -- crosshair no centro exato da tela (ScreenGui próprio com IgnoreGuiInset: bate com o raio da mira)
+    local crossGui = Instance.new("ScreenGui")
+    crossGui.Name = "TheHandCrosshair"
+    crossGui.ResetOnSpawn = false
+    crossGui.IgnoreGuiInset = true
+    crossGui.DisplayOrder = 998
+    crossGui.Parent = player.PlayerGui
+    local crossRing = Instance.new("Frame")
+    crossRing.Name = "Ring"
+    crossRing.AnchorPoint = Vector2.new(0.5, 0.5)
+    crossRing.Position = UDim2.fromScale(0.5, 0.5)
+    crossRing.Size = UDim2.fromOffset(22, 22)
+    crossRing.BackgroundTransparency = 1
+    crossRing.Visible = false
+    crossRing.Parent = crossGui
+    local crossDot = Instance.new("Frame")
+    crossDot.Name = "Dot"
+    crossDot.AnchorPoint = Vector2.new(0.5, 0.5)
+    crossDot.Position = UDim2.fromScale(0.5, 0.5)
+    crossDot.Size = UDim2.fromOffset(4, 4)
+    crossDot.BackgroundColor3 = Color3.new(1, 1, 1)
+    crossDot.BorderSizePixel = 0
+    crossDot.Parent = crossRing
+    Instance.new("UICorner", crossDot).CornerRadius = UDim.new(1, 0)
+
+    local function setVariant(i)
+        EV.variant = i
+        local v = VARIANTS[i]
+        eraseStroke.Color = v.color
+        eraseGlow.Color = v.color
+        if i == 1 then
+            preview.Adornee = nil
+            preview.Enabled = false
+        end
+    end
+
+    function EV.setSwitchVisible(on)
+        EV.switchShown = on
+        if not on then
+            preview.Adornee = nil
+            preview.Enabled = false
+        end
+    end
+
+    -- ciclo de variant exposto pro duplo clique do eraseBtn
+    EV._variants = VARIANTS
+    function EV.cycleVariant()
+        if isAttacking then return end
+        setVariant(EV.variant % #VARIANTS + 1)
+    end
+
+    local acc = 0
+    EV.previewConn = RunService.Heartbeat:Connect(function(dt)
+        acc += dt
+        if acc < 0.08 then return end
+        acc = 0
+        local root, hitInst
+        crossRing.Visible = isStandActive and EV.variant ~= 1
+        if isStandActive and not isAttacking and EV.variant ~= 1 and hum and hum.Health > 0 then
+            local ok, r, _, hi = pcall(pickTarget, true)
+            if ok then root, hitInst = r, hi end
+        end
+        -- ponto branco = parado | ciano = dá pra mover | vermelho = ancorado ou personagem de jogador | âmbar = solto, mas sem ownership agora
+        local dotColor = Color3.new(1, 1, 1) -- branco (parado, sem alvo)
+        local canPull = false
+        if hitInst then
+            local aroot = hitInst.AssemblyRootPart
+            local hm = humanoidModelOf(hitInst)
+            if not aroot or aroot.Anchored or (hm and Players:GetPlayerFromCharacter(hm)) then
+                dotColor = Color3.fromRGB(255, 40, 40)
+                canPull = false
+            elseif type(isnetworkowner) == "function" then
+                local okk, own = pcall(isnetworkowner, aroot)
+                if okk and not own then
+                    dotColor = Color3.fromRGB(255, 175, 0)
+                    canPull = false
+                else
+                    canPull = true
+                end
+            else
+                canPull = true
+            end
+        end
+        if canPull then dotColor = Color3.fromRGB(0, 255, 255) end -- ciano = dá pra puxar
+        crossDot.BackgroundColor3 = dotColor
+        -- highlight preto removido: o contorno da mira fica sempre desligado
+        preview.Adornee = nil
+        preview.Enabled = false
+    end)
+
+    function EV.cleanup(destroy)
+        EV.setSwitchVisible(false)
+        if destroy then
+            if EV.previewConn then EV.previewConn:Disconnect() EV.previewConn = nil end
+            pcall(function() previewFolder:Destroy() end)
+            pcall(function() crossGui:Destroy() end)
+        end
+    end
+
+    setVariant(1)
+    print("[TheHand][Variants] carregado: ALVO / APAGAR / PUXAR | executor: isnetworkowner="
+        .. tostring(type(isnetworkowner) == "function") .. " sethiddenproperty=" .. tostring(type(sethiddenproperty) == "function"))
+end, function(e)
+    warn("[TheHand][Variants] falhou ao iniciar: " .. tostring(e) .. "\n" .. debug.traceback())
+end)
 
 -- ============================================================
 -- EFEITO DE PULSAÇÃO NO BOTÃO STAND
@@ -4625,9 +5361,10 @@ local function toggleStand()
     CleanUpFling()
     
     Falar("stand_off", true)
-        
+
         -- Anima o Erase saindo
         spawn(function() animateButtonIn(eraseBtn, 0) end)
+        if HandPose.EV then HandPose.EV.setSwitchVisible(false) end
         
         local tweenSelfEraseBack = TweenService:Create(selfEraseBtn, 
     TweenInfo.new(0.35, Enum.EasingStyle.Back, Enum.EasingDirection.Out), 
@@ -4666,6 +5403,7 @@ local function toggleStand()
 
         -- Anima o Erase aparecendo
         spawn(function() animateButtonOut(eraseBtn, UDim2.new(0.6, 0, 0.78, 0), 0.12) end)
+        if HandPose.EV then HandPose.EV.setSwitchVisible(true) end
         
         local tweenSelfEraseSlide = TweenService:Create(selfEraseBtn, 
     TweenInfo.new(0.35, Enum.EasingStyle.Back, Enum.EasingDirection.Out), 
@@ -5012,14 +5750,33 @@ activateBtn.MouseButton1Click:Connect(function()
     buttonDebounce = false
 end)
 
-eraseBtn.MouseButton1Click:Connect(function()
-    if buttonDebounce then return end
-    buttonDebounce = true
-    animateClick(eraseBtn)  
-    performErase()
-    task.wait(0.3)
-    buttonDebounce = false
-end)
+do
+    local HOLD_SWITCH = 0.4   -- segundos segurando o Erase para trocar de variant
+    local holdTask, held = nil, false
+
+    eraseBtn.MouseButton1Down:Connect(function()
+        held = false
+        if holdTask then task.cancel(holdTask) end
+        holdTask = task.delay(HOLD_SWITCH, function()
+            holdTask = nil
+            if buttonDebounce then return end
+            held = true
+            if HandPose.EV then HandPose.EV.cycleVariant() end
+            animateClick(eraseBtn)
+        end)
+    end)
+
+    eraseBtn.MouseButton1Click:Connect(function()
+        if holdTask then task.cancel(holdTask) holdTask = nil end
+        if held then held = false return end   -- era segurar: só trocou de variant
+        if buttonDebounce then return end
+        buttonDebounce = true
+        animateClick(eraseBtn)
+        if HandPose.EV then HandPose.EV.perform() else performErase() end
+        task.wait(0.3)
+        buttonDebounce = false
+    end)
+end
 
 selfEraseBtn.MouseButton1Click:Connect(function()
     if buttonDebounce then return end
@@ -5628,8 +6385,6 @@ local function fullCleanup(preserveStand)
     
     CleanUpFling()
     
-    cleanupCustomAnims()
-    
     -- ⚠️ SÓ DESTRÓI O STAND SE NÃO FOR PRA PRESERVAR
     if not preserveStand then
         -- Destrói Stand ativo
@@ -5670,6 +6425,9 @@ local function fullCleanup(preserveStand)
             standPulseConnection = nil
         end
         
+        -- Esconde o botão de variant do Erase (e solta o contorno da mira); aqui é o fim do script
+        if HandPose.EV then pcall(HandPose.EV.cleanup, true) end
+
         -- Esconde o botão de ERASE
         if eraseBtn and eraseBtn.Parent then
             pcall(function()
@@ -5682,7 +6440,7 @@ local function fullCleanup(preserveStand)
     
     -- Limpa sons (sempre)
     for _, sound in ipairs(workspace:GetDescendants()) do
-        if sound:IsA("Sound") and (sound.SoundId:find("9114330698") or sound.SoundId:find("140225325762905")) then
+        if sound:IsA("Sound") and sound.SoundId:find("140225325762905") then
             pcall(function() sound:Destroy() end)
         end
     end

@@ -1,3 +1,4 @@
+-- AVISO: NAO ADICIONAR COMENTARIOS NESTE SCRIPT. Todos os comentarios foram removidos de proposito e nao devem ser reinseridos.
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
@@ -580,6 +581,136 @@ local defaultEmotes = {
 				pernaDir = { x = 0, y = 0, z = 0, px = 0, py = 0, pz = 0 }, pernaEsq = { x = 0, y = 0, z = 0, px = 0, py = 0, pz = 0 } },
 		},
 	},
+	["Lapse Azul"] = {
+		animado = true, duracao = 3, loop = true, suave = true,
+		usa = { bracoDir = true, bracoEsq = true, cabeca = true, torso = true, pernas = true },
+		frames = {
+			{ t = 0,
+				usa = { bracoDir = true, bracoEsq = true, cabeca = true, torso = false, pernas = true },
+				vel = 0,
+				dir = { x = -30, y = 30, z = 85, px = 0, py = 0, pz = 0 }, palmaDir = { x = 0, y = 0, z = 3 },
+				dedosDir = { {10,10}, {10,10}, {10,10}, {10,10}, {10,10} }, afastDir = 0,
+				esq = { x = 39, y = -30, z = -85, px = 0, py = -1.05, pz = 0 }, palmaEsq = { x = 0, y = 0, z = -3 },
+				dedosEsq = { {10,10}, {10,36,0,0,19,0,0,0}, {10,29,0,0,16,0,0,0}, {10,10}, {45,45,0,0,73,0,0,0} }, afastEsq = 0,
+				cabeca = { x = 19, y = 0, z = 0, px = 0, py = 0, pz = 0 }, torso = { x = 0, y = 0, z = 0, px = 0, py = 0, pz = 0 },
+				pernaDir = { x = 0, y = 0, z = 0, px = 0, py = 0, pz = 0 }, pernaEsq = { x = 0, y = 0, z = 0, px = 0, py = 0, pz = 0 } },
+			{ t = 0.26,
+				usa = { bracoDir = true, bracoEsq = true, cabeca = true, torso = false, pernas = true },
+				vel = 0,
+				dir = { x = 3, y = 30, z = 85, px = 0, py = -0.42, pz = 0 }, palmaDir = { x = 0, y = 0, z = 0 },
+				dedosDir = { {10,10}, {10,10}, {10,10}, {10,10}, {10,10} }, afastDir = 0,
+				esq = { x = 3, y = -30, z = -85, px = 0, py = -0.42, pz = 0 }, palmaEsq = { x = 0, y = 0, z = 0 },
+				dedosEsq = { {10,10}, {10,10}, {10,10}, {10,10}, {10,10} }, afastEsq = 0,
+				cabeca = { x = 19, y = 0, z = 0, px = 0, py = 0, pz = 0 }, torso = { x = 0, y = 0, z = 0, px = 0, py = 0, pz = 0 },
+				pernaDir = { x = 0, y = 0, z = 0, px = 0, py = 0, pz = 0 }, pernaEsq = { x = 0, y = 0, z = 0, px = 0, py = 0, pz = 0 } },
+			{ t = 0.52,
+				usa = { bracoDir = true, bracoEsq = true, cabeca = true, torso = true, pernas = true },
+				vel = 0,
+				dir = { x = 39, y = 30, z = 85, px = 0, py = -1.05, pz = 0 }, palmaDir = { x = 0, y = 0, z = 0 },
+				dedosDir = { {10,10}, {10,26,0,0,20,0,0,0}, {10,10}, {10,10}, {10,10} }, afastDir = 0,
+				esq = { x = -30, y = -30, z = -85, px = 0, py = 0, pz = 0 }, palmaEsq = { x = 0, y = 0, z = 0 },
+				dedosEsq = { {10,10}, {10,10,0,0,25,0,0,0}, {10,26,0,0,25,0,0,0}, {10,10}, {10,10} }, afastEsq = 0,
+				cabeca = { x = 14, y = 0, z = 0, px = 0, py = 0, pz = 0 }, torso = { x = 8, y = 0, z = 0, px = 0, py = 0, pz = 0 },
+				pernaDir = { x = 0, y = -26, z = 10, px = 0, py = -0.02, pz = 0 }, pernaEsq = { x = 0, y = 36, z = 17, px = 0, py = 0, pz = 0 } },
+		},
+	},
+	["Vazio Roxo"] = {
+		animado = true, duracao = 3.5, loop = false, suave = false,
+		usa = { bracoDir = true, bracoEsq = true, cabeca = true, torso = true, pernas = true },
+		itens = {
+			{ tipo = "acessorio", id = "82260344488673", parte = "Right Arm", pos = { x = -0.15, y = -1.56, z = -0.17 }, rot = { x = -83, y = 0, z = 0 }, size = { x = 1, y = 1, z = 1 } },
+			{ tipo = "acessorio", id = "82260344488673", parte = "Right Arm", pos = { x = -0.15, y = -1.56, z = -0.17 }, rot = { x = 0, y = 0, z = 0 }, size = { x = 1, y = 1, z = 1 } },
+			{ tipo = "acessorio", id = "82260344488673", parte = "Right Arm", pos = { x = -0.15, y = -1.56, z = -0.17 }, rot = { x = -181, y = 0, z = 0 }, size = { x = 1, y = 1, z = 1 } },
+		},
+		frames = {
+			{ t = 0,
+				usa = { bracoDir = false, bracoEsq = false, cabeca = false, torso = false, pernas = false },
+				itensVis = { false, false, false },
+				dir = { x = -50, y = 16, z = 173, px = 0.65, py = -1.31, pz = 0.06 }, palmaDir = { x = 0, y = 0, z = 0 },
+				dedosDir = { {10,10}, {10,10}, {10,10}, {10,10}, {10,10} }, afastDir = 0,
+				esq = { x = -50, y = -16, z = -173, px = -0.65, py = -1.31, pz = 0.06 }, palmaEsq = { x = 0, y = 0, z = 0 },
+				dedosEsq = { {10,10}, {10,10}, {10,10}, {10,10}, {10,10} }, afastEsq = 0,
+				cabeca = { x = 0, y = 0, z = 0, px = 0, py = 0, pz = 0 }, torso = { x = 0, y = 0, z = 0, px = 0, py = 0, pz = 0 },
+				pernaDir = { x = 0, y = 0, z = 0, px = 0, py = 0, pz = 0 }, pernaEsq = { x = 0, y = 0, z = 0, px = 0, py = 0, pz = 0 } },
+			{ t = 0.15,
+				usa = { bracoDir = true, bracoEsq = true, cabeca = false, torso = true, pernas = true },
+				vel = 0,
+				itensVis = { false, false, false },
+				dir = { x = -50, y = 16, z = 173, px = 0.65, py = -1.31, pz = 0.06 }, palmaDir = { x = 0, y = 0, z = 0 },
+				dedosDir = { {10,10}, {10,10}, {10,10}, {10,10}, {10,10} }, afastDir = 0,
+				esq = { x = -50, y = -16, z = -173, px = -0.65, py = -1.31, pz = 0.06 }, palmaEsq = { x = 0, y = 0, z = 0 },
+				dedosEsq = { {10,10}, {10,10}, {10,10}, {10,10}, {10,10} }, afastEsq = 0,
+				cabeca = { x = 0, y = 0, z = 0, px = 0, py = 0, pz = 0 }, torso = { x = 0, y = 0, z = 0, px = 0, py = 0, pz = 0 },
+				pernaDir = { x = 0, y = 0, z = 0, px = 0, py = 0, pz = 0 }, pernaEsq = { x = 0, y = 0, z = 0, px = 0, py = 0, pz = 0 } },
+			{ t = 1.5,
+				usa = { bracoDir = true, bracoEsq = true, cabeca = false, torso = true, pernas = true },
+				vel = 0,
+				itensVis = { false, false, false },
+				dir = { x = -50, y = 16, z = 173, px = 0.65, py = -1.31, pz = 0.06 }, palmaDir = { x = 0, y = 0, z = 0 },
+				dedosDir = { {10,10}, {10,10}, {10,10}, {10,10}, {10,10} }, afastDir = 0,
+				esq = { x = -50, y = -16, z = -173, px = -0.65, py = -1.31, pz = 0.06 }, palmaEsq = { x = 0, y = 0, z = 0 },
+				dedosEsq = { {10,10}, {10,10}, {10,10}, {10,10}, {10,10} }, afastEsq = 0,
+				cabeca = { x = 0, y = 0, z = 0, px = 0, py = 0, pz = 0 }, torso = { x = 0, y = 0, z = 0, px = 0, py = 0, pz = 0 },
+				pernaDir = { x = 0, y = 0, z = 0, px = 0, py = 0, pz = 0 }, pernaEsq = { x = 0, y = 0, z = 0, px = 0, py = 0, pz = 0 } },
+			{ t = 1.6,
+				usa = { bracoDir = true, bracoEsq = true, cabeca = true, torso = true, pernas = true },
+				vel = 0,
+				itensVis = { false, false, false },
+				dir = { x = 16, y = 13.5, z = 124.5, px = 0.65, py = -0.62, pz = 0.06 }, palmaDir = { x = 0, y = 0, z = 0 },
+				dedosDir = { {8,35,0,-17,22.5,0,0,0}, {10,10}, {5,40,0,-4.5,-20,0,0,0}, {10,10}, {10,10} }, afastDir = 0,
+				esq = { x = -30, y = -16, z = -173, px = -0.65, py = -1.34, pz = 0.06 }, palmaEsq = { x = 0, y = -11, z = 0 },
+				dedosEsq = { {5,22.5,0,0,-31,-0.05,-0.02,0.01}, {10,10,-1.5,0,9.5,0,0,0}, {10,10,0,1.5,7,0,0,0}, {10,10,0,1.5,8.5,0,0,0}, {10,10,0,0,15.5,0,0,0} }, afastEsq = 0,
+				cabeca = { x = 0, y = 0, z = -23, px = 0, py = 0, pz = 0 }, torso = { x = 0, y = 0, z = 8, px = 0, py = 0, pz = 0 },
+				pernaDir = { x = 0, y = 0, z = 0, px = 0, py = 0, pz = 0 }, pernaEsq = { x = 0, y = 0, z = 0, px = 0, py = 0, pz = 0 } },
+			{ t = 1.7,
+				usa = { bracoDir = true, bracoEsq = true, cabeca = true, torso = true, pernas = true },
+				vel = 0,
+				dir = { x = 82, y = 11, z = 115, px = 0.23, py = -0.04, pz = -0.15 }, palmaDir = { x = 0, y = 0, z = 0 },
+				dedosDir = { {6,60,0,-34,45,0,0,0}, {10,10}, {0,70,0,-9,-40,0,0,0}, {10,10}, {10,10} }, afastDir = 0,
+				esq = { x = -70, y = -16, z = -173, px = -0.65, py = -1.26, pz = -0.08 }, palmaEsq = { x = 0, y = -22, z = 0 },
+				dedosEsq = { {0,49,0,0,-72,-0.11,0.11,0.07}, {10,10,-3,0,19,0,0,0}, {10,10,0,3,14,0,0,0}, {10,10,0,3,17,0,0,0}, {10,10,0,0,31,0,0,0} }, afastEsq = 0,
+				cabeca = { x = 0, y = -8, z = -25, px = 0, py = 0, pz = 0 }, torso = { x = 0, y = 0, z = 25, px = 0, py = 0, pz = 0 },
+				pernaDir = { x = 0, y = -26, z = 0, px = -0.17, py = 0, pz = 0 }, pernaEsq = { x = 0, y = 0, z = 0, px = 0, py = 0, pz = 0 } },
+			{ t = 2.6,
+				usa = { bracoDir = true, bracoEsq = true, cabeca = true, torso = true, pernas = true },
+				vel = 0,
+				dir = { x = 82, y = 11, z = 115, px = 0.23, py = -0.04, pz = -0.15 }, palmaDir = { x = 0, y = 0, z = 0 },
+				dedosDir = { {6,60,0,-34,45,0,0,0}, {10,10}, {0,70,0,-9,-40,0,0,0}, {10,10}, {10,10} }, afastDir = 0,
+				esq = { x = -70, y = -16, z = -173, px = -0.65, py = -1.26, pz = -0.08 }, palmaEsq = { x = 0, y = -22, z = 0 },
+				dedosEsq = { {0,49,0,0,-72,-0.11,0.11,0.07}, {10,10,-3,0,19,0,0,0}, {10,10,0,3,14,0,0,0}, {10,10,0,3,17,0,0,0}, {10,10,0,0,31,0,0,0} }, afastEsq = 0,
+				cabeca = { x = 0, y = -8, z = -25, px = 0, py = 0, pz = 0 }, torso = { x = 0, y = 0, z = 25, px = 0, py = 0, pz = 0 },
+				pernaDir = { x = 0, y = -26, z = 0, px = -0.17, py = 0, pz = 0 }, pernaEsq = { x = 0, y = 0, z = 0, px = 0, py = 0, pz = 0 } },
+			{ t = 2.75,
+				usa = { bracoDir = true, bracoEsq = true, cabeca = true, torso = true, pernas = true },
+				vel = 0,
+				dir = { x = 82, y = 28, z = 115, px = 0.23, py = -0.04, pz = -0.15 }, palmaDir = { x = 0, y = 0, z = 0 },
+				dedosDir = { {6,60,0,-34,45,0,0,0}, {10,10}, {0,70,0,-9,-40,0,0,0}, {10,10}, {10,10} }, afastDir = 0,
+				esq = { x = -70, y = 3, z = -165, px = -0.65, py = -1.26, pz = -0.08 }, palmaEsq = { x = 0, y = -25, z = -20 },
+				dedosEsq = { {0,49,0,0,-72,-0.11,0.11,0.07}, {10,10,-3,0,19,0,0,0}, {10,10,0,3,14,0,0,0}, {10,10,0,3,17,0,0,0}, {10,10,0,0,31,0,0,0} }, afastEsq = 0,
+				cabeca = { x = 14, y = 0, z = -25, px = 0, py = 0, pz = 0 }, torso = { x = -11, y = 0, z = 25, px = 0, py = 0, pz = 0 },
+				pernaDir = { x = 0, y = -26, z = -15, px = -0.1, py = -0.1, pz = 0 }, pernaEsq = { x = -5, y = 0, z = 15, px = 0.05, py = 0.04, pz = 0 } },
+			{ t = 2.9,
+				usa = { bracoDir = true, bracoEsq = true, cabeca = true, torso = true, pernas = true },
+				vel = 0,
+				itensVis = { false, false, false },
+				dir = { x = 82, y = 11, z = 115, px = 0.23, py = -0.04, pz = -0.15 }, palmaDir = { x = 0, y = 0, z = 0 },
+				dedosDir = { {6,60,0,-34,45,0,0,0}, {10,10}, {0,70,0,-9,-40,0,0,0}, {10,10}, {10,10} }, afastDir = 0,
+				esq = { x = -70, y = -16, z = -173, px = -0.65, py = -1.26, pz = -0.08 }, palmaEsq = { x = 0, y = -22, z = 0 },
+				dedosEsq = { {0,49,0,0,-72,-0.11,0.11,0.07}, {10,10,-3,0,19,0,0,0}, {10,10,0,3,14,0,0,0}, {10,10,0,3,17,0,0,0}, {10,10,0,0,31,0,0,0} }, afastEsq = 0,
+				cabeca = { x = 0, y = -8, z = -25, px = 0, py = 0, pz = 0 }, torso = { x = 0, y = 0, z = 25, px = 0, py = 0, pz = 0 },
+				pernaDir = { x = 0, y = -26, z = 0, px = -0.17, py = 0, pz = 0 }, pernaEsq = { x = 0, y = 0, z = 0, px = 0, py = 0, pz = 0 } },
+			{ t = 3.5,
+				usa = { bracoDir = true, bracoEsq = true, cabeca = true, torso = true, pernas = true },
+				vel = 0,
+				itensVis = { false, false, false },
+				dir = { x = 82, y = 11, z = 115, px = 0.23, py = -0.04, pz = -0.15 }, palmaDir = { x = 0, y = 0, z = 0 },
+				dedosDir = { {6,60,0,-34,45,0,0,0}, {10,10}, {0,70,0,-9,-40,0,0,0}, {10,10}, {10,10} }, afastDir = 0,
+				esq = { x = -70, y = -16, z = -173, px = -0.65, py = -1.26, pz = -0.08 }, palmaEsq = { x = 0, y = -22, z = 0 },
+				dedosEsq = { {0,49,0,0,-72,-0.11,0.11,0.07}, {10,10,-3,0,19,0,0,0}, {10,10,0,3,14,0,0,0}, {10,10,0,3,17,0,0,0}, {10,10,0,0,31,0,0,0} }, afastEsq = 0,
+				cabeca = { x = 0, y = -8, z = -25, px = 0, py = 0, pz = 0 }, torso = { x = 0, y = 0, z = 25, px = 0, py = 0, pz = 0 },
+				pernaDir = { x = 0, y = -26, z = 0, px = -0.17, py = 0, pz = 0 }, pernaEsq = { x = 0, y = 0, z = 0, px = 0, py = 0, pz = 0 } },
+		},
+	},
 }
 
 local function poseMaoVazia()
@@ -823,6 +954,43 @@ do
 		end
 		l[#l + 1] = ind .. "}"
 		return table.concat(l, "\n")
+	end
+
+	function ItensEmote.visNorm(v)
+		if type(v) ~= "table" then return nil end
+		local r, algum = {}, false
+		for i = 1, ItensEmote.MAX do
+			local on = v[i] ~= false
+			r[i] = on
+			if not on then algum = true end
+		end
+		if not algum then return nil end
+		return r
+	end
+
+	function ItensEmote.visTexto(v, n)
+		v = ItensEmote.visNorm(v)
+		if not v then return nil end
+		n = math.max(1, math.min(tonumber(n) or ItensEmote.MAX, ItensEmote.MAX))
+		local p = {}
+		for i = 1, n do p[i] = tostring(v[i] ~= false) end
+		return "itensVis = { " .. table.concat(p, ", ") .. " }"
+	end
+
+	function ItensEmote.visOcultos(v)
+		v = ItensEmote.visNorm(v)
+		if not v then return "" end
+		local p = {}
+		for i = 1, ItensEmote.MAX do
+			if v[i] == false then p[#p + 1] = tostring(i) end
+		end
+		return table.concat(p, ",")
+	end
+
+	function ItensEmote.visPreview(custom, emote)
+		if custom then return customPose.itensVis end
+		local d = (type(emote) == "string") and defaultEmotes[emote] or nil
+		return d and d.itensVisAtual or nil
 	end
 
 	function ItensEmote.parteDoChar(char, nome)
@@ -1073,16 +1241,29 @@ do
 			end
 		end
 
-		function A.atualizar(lista)
+		function A.atualizar(lista, vis)
 			A.lista = lista
 			if A.raiz == nil or type(lista) ~= "table" then return end
 			for i, v in pairs(A.vivos) do
 				local it = lista[i]
-				if it and v.peca.Parent then
-					ItensEmote.tamanho(v.obj, it.size)
-					local p, r = it.pos, it.rot
-					local cf = v.base * CFrame.new(p.x, p.y, p.z) * CFrame.Angles(rad(r.x), rad(r.y), rad(r.z))
-					if v.weld then v.weld.C0 = cf else v.peca.CFrame = v.body.CFrame * cf end
+				if it then
+					local ocultar = type(vis) == "table" and vis[i] == false
+					if ocultar ~= (v.oculto == true) then
+						v.oculto = ocultar
+						pcall(function()
+							if ocultar then
+								v.peca.Parent = nil
+							else
+								v.peca.Parent = real and pastaDe() or A.raiz
+							end
+						end)
+					end
+					if not v.oculto and v.peca.Parent then
+						ItensEmote.tamanho(v.obj, it.size)
+						local p, r = it.pos, it.rot
+						local cf = v.base * CFrame.new(p.x, p.y, p.z) * CFrame.Angles(rad(r.x), rad(r.y), rad(r.z))
+						if v.weld then v.weld.C0 = cf else v.peca.CFrame = v.body.CFrame * cf end
+					end
 				end
 			end
 		end
@@ -1166,7 +1347,7 @@ local function lerpAnim(a, b, t)
 	if type(a) ~= "table" then return a end
 	local r = {}
 	for k, v in pairs(a) do
-		if k == "usa" or k == "vel" then r[k] = v
+		if k == "usa" or k == "vel" or k == "itensVis" then r[k] = v
 		elseif b[k] ~= nil then r[k] = lerpAnim(v, b[k], t) else r[k] = v end
 	end
 	return r
@@ -1184,6 +1365,7 @@ local function prepararEmoteAnimado(d)
 		f.afastDir, f.afastEsq = f.afastDir or 0, f.afastEsq or 0
 		f.usa = USA.norm(f.usa)
 		f.vel = (type(f.vel) == "number") and clamp(f.vel, 0, 500) or nil
+		f.itensVis = ItensEmote.visNorm(f.itensVis)
 		f.dedosDir, f.dedosEsq = f.dedosDir or {}, f.dedosEsq or {}
 		for i = 1, 5 do
 			f.dedosDir[i] = copiaDedo(f.dedosDir[i])
@@ -1259,6 +1441,7 @@ local function atualizarEmotesAnimados()
 			local f = amostrarFrame(d, tempo)
 			d.usaAtual = f.usa
 			d.velAtual = f.vel
+			d.itensVisAtual = f.itensVis
 			d.dir, d.esq = f.dir, f.esq
 			d.palmaDir, d.palmaEsq = f.palmaDir, f.palmaEsq
 			d.dedosDir, d.dedosEsq = f.dedosDir, f.dedosEsq
@@ -1275,6 +1458,7 @@ for _, d in pairs(defaultEmotes) do
 		local f = d.frames[1]
 		d.usaAtual = f.usa
 		d.velAtual = f.vel
+		d.itensVisAtual = f.itensVis
 		d.dir, d.esq = f.dir, f.esq
 		d.palmaDir, d.palmaEsq = f.palmaDir, f.palmaEsq
 		d.dedosDir, d.dedosEsq = f.dedosDir, f.dedosEsq
@@ -1339,6 +1523,8 @@ do
 				l[#l + 1] = string.format("\t\t{ t = %s,", f2(f.t))
 				l[#l + 1] = "\t\t\t" .. USA.texto(f.usa or d.usa) .. ","
 				if f.vel ~= nil then l[#l + 1] = "\t\t\tvel = " .. f2(f.vel) .. "," end
+				local visTxt = ItensEmote.visTexto(f.itensVis, #(d.itens or {}))
+				if visTxt then l[#l + 1] = "\t\t\t" .. visTxt .. "," end
 				l[#l + 1] = linhasPose(f, "\t\t\t") .. " },"
 			end
 			l[#l + 1] = "\t},"
@@ -1356,7 +1542,7 @@ do
 		listar = function()
 			local n = {}
 			for nome, d in pairs(defaultEmotes) do
-				if type(d) == "table" and (d.dir or d.frames) then n[#n + 1] = nome end
+				if type(d) == "table" and (d.dir or d.frames) and not d.loco then n[#n + 1] = nome end
 			end
 			table.sort(n)
 			return n
@@ -1593,6 +1779,550 @@ local function calcularPoseCustom()
 		P.PL = cfPerna(customPose.pernaEsq)
 	end
 	return P
+end
+
+do
+	local LOCO = {
+		ativo = false,
+		mesclarComEmote = true,
+		limiteCorrida = 16,
+		histerese = 0.4,
+		atrasoQueda = 0.31,
+		nome = nil,
+		tempo = 0,
+		fade = 1,
+		arDesde = nil,
+		de = {}, saida = {}, buf = {},
+	}
+	KAME.LOCO = LOCO
+
+	LOCO.anims = {
+		idle = {
+			loop = true, cr = true, duracao = 4, modo = "tempo", fade = 0.25,
+			frames = {
+				{ t = 0,
+					dir = { x = -4, z = 3 }, esq = { x = -4, z = -4.3 },
+					pernaDir = { x = -3 }, pernaEsq = { x = -3 },
+					torso = { x = 1.2 }, cabeca = { x = -1, y = 1.4 } },
+				{ t = 0.5,
+					dir = { x = -5, z = 4.4 }, esq = { x = -5, z = -5 },
+					pernaDir = { x = -3, z = 1.1 }, pernaEsq = { x = -3, z = 1.1 },
+					torso = { x = 2, pz = 0.03 }, cabeca = { x = -1.8, y = 1.4, z = 2.8 } },
+				{ t = 1,
+					dir = { x = -4, z = 5 }, esq = { x = -4, z = -4.5 },
+					pernaDir = { x = -3, z = 1.5 }, pernaEsq = { x = -3, z = 1.5 },
+					torso = { x = 1.2 }, cabeca = { x = -1, y = 0.5, z = 4 } },
+				{ t = 1.5,
+					dir = { x = -3, z = 4.4 }, esq = { x = -3, z = -3.2 },
+					pernaDir = { x = -3, z = 1.1 }, pernaEsq = { x = -3, z = 1.1 },
+					torso = { x = 0.4, pz = -0.03 }, cabeca = { x = -0.2, y = -0.6, z = 2.8 } },
+				{ t = 2,
+					dir = { x = -4, z = 3 }, esq = { x = -4, z = -1.7 },
+					pernaDir = { x = -3 }, pernaEsq = { x = -3 },
+					torso = { x = 1.2 }, cabeca = { x = -1, y = -1.4 } },
+				{ t = 2.5,
+					dir = { x = -5, z = 1.6 }, esq = { x = -5, z = -1 },
+					pernaDir = { x = -3, z = -1.1 }, pernaEsq = { x = -3, z = -1.1 },
+					torso = { x = 2, pz = 0.03 }, cabeca = { x = -1.8, y = -1.4, z = -2.8 } },
+				{ t = 3,
+					dir = { x = -4, z = 1 }, esq = { x = -4, z = -1.5 },
+					pernaDir = { x = -3, z = -1.5 }, pernaEsq = { x = -3, z = -1.5 },
+					torso = { x = 1.2 }, cabeca = { x = -1, y = -0.5, z = -4 } },
+				{ t = 3.5,
+					dir = { x = -3, z = 1.6 }, esq = { x = -3, z = -2.8 },
+					pernaDir = { x = -3, z = -1.1 }, pernaEsq = { x = -3, z = -1.1 },
+					torso = { x = 0.4, pz = -0.03 }, cabeca = { x = -0.2, y = 0.6, z = -2.8 } },
+			},
+		},
+		walk = {
+			loop = true, cr = true, duracao = 1, modo = "dist", passo = 5.4, grupo = "andar", fade = 0.15,
+			frames = {
+				{ t = 0,
+					dir = { x = -5, z = -28 }, esq = { x = -5, z = -28 },
+					pernaDir = { x = -3, z = 32 }, pernaEsq = { x = -3, z = 32 },
+					torso = { x = 3, z = -5, pz = -0.14 }, cabeca = { x = -2, z = 3.5 } },
+				{ t = 0.083,
+					dir = { x = -5, z = -24.2 }, esq = { x = -5, z = -24.2 },
+					pernaDir = { x = -3, z = 27.7 }, pernaEsq = { x = -3, z = 27.7, py = 0.06 },
+					torso = { x = 3, z = -4.3, pz = -0.11 }, cabeca = { x = -2, z = 3 } },
+				{ t = 0.167,
+					dir = { x = -5, z = -14 }, esq = { x = -5, z = -14 },
+					pernaDir = { x = -3, z = 16 }, pernaEsq = { x = -3, z = 16, py = 0.1 },
+					torso = { x = 3, z = -2.5, pz = -0.04 }, cabeca = { x = -2, z = 1.8 } },
+				{ t = 0.25,
+					dir = { x = -5 }, esq = { x = -5 },
+					pernaDir = { x = -3 }, pernaEsq = { x = -3, py = 0.12 },
+					torso = { x = 3 }, cabeca = { x = -2 } },
+				{ t = 0.333,
+					dir = { x = -5, z = 14 }, esq = { x = -5, z = 14 },
+					pernaDir = { x = -3, z = -16 }, pernaEsq = { x = -3, z = -16, py = 0.1 },
+					torso = { x = 3, z = 2.5, pz = -0.03 }, cabeca = { x = -2, z = -1.7 } },
+				{ t = 0.417,
+					dir = { x = -5, z = 24.2 }, esq = { x = -5, z = 24.2 },
+					pernaDir = { x = -3, z = -27.7 }, pernaEsq = { x = -3, z = -27.7, py = 0.06 },
+					torso = { x = 3, z = 4.3, pz = -0.11 }, cabeca = { x = -2, z = -3 } },
+				{ t = 0.5,
+					dir = { x = -5, z = 28 }, esq = { x = -5, z = 28 },
+					pernaDir = { x = -3, z = -32 }, pernaEsq = { x = -3, z = -32 },
+					torso = { x = 3, z = 5, pz = -0.14 }, cabeca = { x = -2, z = -3.5 } },
+				{ t = 0.583,
+					dir = { x = -5, z = 24.2 }, esq = { x = -5, z = 24.2 },
+					pernaDir = { x = -3, z = -27.7, py = 0.06 }, pernaEsq = { x = -3, z = -27.7 },
+					torso = { x = 3, z = 4.3, pz = -0.1 }, cabeca = { x = -2, z = -3 } },
+				{ t = 0.667,
+					dir = { x = -5, z = 14 }, esq = { x = -5, z = 14 },
+					pernaDir = { x = -3, z = -16, py = 0.1 }, pernaEsq = { x = -3, z = -16 },
+					torso = { x = 3, z = 2.5, pz = -0.04 }, cabeca = { x = -2, z = -1.8 } },
+				{ t = 0.75,
+					dir = { x = -5 }, esq = { x = -5 },
+					pernaDir = { x = -3, py = 0.12 }, pernaEsq = { x = -3 },
+					torso = { x = 3 }, cabeca = { x = -2 } },
+				{ t = 0.833,
+					dir = { x = -5, z = -14 }, esq = { x = -5, z = -14 },
+					pernaDir = { x = -3, z = 16, py = 0.1 }, pernaEsq = { x = -3, z = 16 },
+					torso = { x = 3, z = -2.5, pz = -0.04 }, cabeca = { x = -2, z = 1.8 } },
+				{ t = 0.917,
+					dir = { x = -5, z = -24.2 }, esq = { x = -5, z = -24.2 },
+					pernaDir = { x = -3, z = 27.7, py = 0.06 }, pernaEsq = { x = -3, z = 27.7 },
+					torso = { x = 3, z = -4.3, pz = -0.1 }, cabeca = { x = -2, z = 3 } },
+			},
+		},
+		run = {
+			loop = true, cr = false, duracao = 1, modo = "dist", passo = 7.6, grupo = "andar", fade = 0.15,
+			usa = { bracoDir = true, bracoEsq = true, cabeca = true, torso = true, pernas = true },
+			frames = {
+				{ t = 0,
+					usa = { bracoDir = true, bracoEsq = true, cabeca = true, torso = true, pernas = true },
+					dir = { x = -8, y = 0, z = -54, px = -0.39, py = -0.25, pz = 0 }, palmaDir = { x = 0, y = 0, z = 0 },
+					dedosDir = { {10,10}, {10,10}, {10,10}, {10,10}, {10,10} }, afastDir = 0,
+					esq = { x = -8, y = 0, z = -54, px = -0.39, py = -0.25, pz = 0 }, palmaEsq = { x = 0, y = 0, z = 0 },
+					dedosEsq = { {10,10}, {10,10}, {10,10}, {10,10}, {10,10} }, afastEsq = 0,
+					cabeca = { x = -10, y = 0, z = 6, px = 0, py = 0, pz = 0 }, torso = { x = 15.5, y = 0, z = -8, px = 0, py = 0, pz = -0.28 },
+					pernaDir = { x = 0, y = 0, z = 58, px = 0.66, py = 0.06, pz = 0 }, pernaEsq = { x = -3, y = 0, z = 58, px = 0.4, py = -0.1, pz = 0 } },
+				{ t = 0.25,
+					usa = { bracoDir = true, bracoEsq = true, cabeca = true, torso = true, pernas = true },
+					dir = { x = -8, y = 0, z = 0, px = 0, py = -0.25, pz = 0 }, palmaDir = { x = 0, y = 0, z = 0 },
+					dedosDir = { {10,10}, {10,10}, {10,10}, {10,10}, {10,10} }, afastDir = 0,
+					esq = { x = -8, y = 0, z = 0, px = 0, py = -0.25, pz = 0 }, palmaEsq = { x = 0, y = 0, z = 0 },
+					dedosEsq = { {10,10}, {10,10}, {10,10}, {10,10}, {10,10} }, afastEsq = 0,
+					cabeca = { x = -10, y = 0, z = 0, px = 0, py = 0, pz = 0 }, torso = { x = 10, y = 0, z = 0, px = 0, py = 0, pz = 0 },
+					pernaDir = { x = -3, y = 0, z = 0, px = 0.33, py = 0.03, pz = 0 }, pernaEsq = { x = -3, y = 0, z = 0, px = -0.33, py = 0.03, pz = 0 } },
+				{ t = 0.5,
+					usa = { bracoDir = true, bracoEsq = true, cabeca = true, torso = true, pernas = true },
+					dir = { x = -8, y = 0, z = 54, px = 0.39, py = -0.25, pz = 0 }, palmaDir = { x = 0, y = 0, z = 0 },
+					dedosDir = { {10,10}, {10,10}, {10,10}, {10,10}, {10,10} }, afastDir = 0,
+					esq = { x = -8, y = 0, z = 54, px = 0.39, py = -0.25, pz = 0 }, palmaEsq = { x = 0, y = 0, z = 0 },
+					dedosEsq = { {10,10}, {10,10}, {10,10}, {10,10}, {10,10} }, afastEsq = 0,
+					cabeca = { x = -10, y = 0, z = -6, px = 0, py = 0, pz = 0 }, torso = { x = 15.5, y = 0, z = 8, px = 0, py = 0, pz = -0.28 },
+					pernaDir = { x = 0, y = 0, z = -58, px = -0.4, py = -0.1, pz = 0 }, pernaEsq = { x = -3, y = 0, z = -58, px = -0.4, py = 0.06, pz = 0 } },
+				{ t = 0.75,
+					usa = { bracoDir = true, bracoEsq = true, cabeca = true, torso = true, pernas = true },
+					dir = { x = -8, y = 0, z = 0, px = 0, py = -0.25, pz = 0 }, palmaDir = { x = 0, y = 0, z = 0 },
+					dedosDir = { {10,10}, {10,10}, {10,10}, {10,10}, {10,10} }, afastDir = 0,
+					esq = { x = -8, y = 0, z = 0, px = 0, py = -0.25, pz = 0 }, palmaEsq = { x = 0, y = 0, z = 0 },
+					dedosEsq = { {10,10}, {10,10}, {10,10}, {10,10}, {10,10} }, afastEsq = 0,
+					cabeca = { x = -10, y = 0, z = 0, px = 0, py = 0, pz = 0 }, torso = { x = 10, y = 0, z = 0, px = 0, py = 0, pz = 0 },
+					pernaDir = { x = -3, y = 0, z = 0, px = 0.33, py = 0.03, pz = 0 }, pernaEsq = { x = -3, y = 0, z = 0, px = -0.33, py = 0.03, pz = 0 } },
+			},
+		},
+		jump = {
+			loop = true, cr = true, duracao = 0.31, modo = "tempo", fade = 0.08,
+			usa = { bracoDir = true, bracoEsq = true, cabeca = true, torso = true, pernas = true },
+			frames = {
+				{ t = 0,
+					usa = { bracoDir = true, bracoEsq = true, cabeca = true, torso = true, pernas = true },
+					dir = { x = -80, y = 15, z = 28, px = 0.15, py = -0.29, pz = 0.49 }, palmaDir = { x = 0, y = 0, z = 0 },
+					dedosDir = { {10,10}, {10,10}, {10,10}, {10,10}, {10,10} }, afastDir = 0,
+					esq = { x = -80, y = -15, z = -28, px = -0.15, py = -0.29, pz = 0.49 }, palmaEsq = { x = 0, y = 0, z = 0 },
+					dedosEsq = { {10,10}, {10,10}, {10,10}, {10,10}, {10,10} }, afastEsq = 0,
+					cabeca = { x = 20, y = 0, z = 0, px = 0, py = -0.1, pz = 0.05 }, torso = { x = -4, y = 0, z = 0, px = 0, py = 0, pz = 0 },
+					pernaDir = { x = -5, y = -2, z = -25, px = 1.17, py = 0.67, pz = 0.09 }, pernaEsq = { x = -5, y = 2, z = 12, px = 0, py = 0, pz = 0 } },
+				{ t = 0.31,
+					usa = { bracoDir = true, bracoEsq = true, cabeca = true, torso = true, pernas = true },
+					dir = { x = -80, y = 15, z = 28, px = 0.15, py = -0.29, pz = 0.49 }, palmaDir = { x = 0, y = 0, z = 0 },
+					dedosDir = { {10,10}, {10,10}, {10,10}, {10,10}, {10,10} }, afastDir = 0,
+					esq = { x = -80, y = -15, z = -28, px = -0.15, py = -0.29, pz = 0.49 }, palmaEsq = { x = 0, y = 0, z = 0 },
+					dedosEsq = { {10,10}, {10,10}, {10,10}, {10,10}, {10,10} }, afastEsq = 0,
+					cabeca = { x = 20, y = 0, z = 0, px = 0, py = -0.1, pz = 0.05 }, torso = { x = -4, y = 0, z = 0, px = 0, py = 0, pz = 0 },
+					pernaDir = { x = -5, y = -2, z = -25, px = 1.17, py = 0.67, pz = 0.09 }, pernaEsq = { x = -5, y = 2, z = 12, px = 0, py = 0, pz = 0 } },
+			},
+		},
+		fall = {
+			loop = true, cr = true, duracao = 1, modo = "tempo", fade = 0.2,
+			usa = { bracoDir = true, bracoEsq = true, cabeca = true, torso = true, pernas = true },
+			frames = {
+				{ t = 0,
+					usa = { bracoDir = true, bracoEsq = true, cabeca = true, torso = true, pernas = true },
+					dir = { x = -90, y = 0, z = 20, px = 0.07, py = -0.2, pz = 0.48 }, palmaDir = { x = 0, y = 0, z = 0 },
+					dedosDir = { {10,10}, {10,10}, {10,10}, {10,10}, {10,10} }, afastDir = 0,
+					esq = { x = -90, y = 0, z = -20, px = -0.07, py = -0.2, pz = 0.48 }, palmaEsq = { x = 0, y = 0, z = 0 },
+					dedosEsq = { {10,10}, {10,10}, {10,10}, {10,10}, {10,10} }, afastEsq = 0,
+					cabeca = { x = 10, y = 0, z = 0, px = 0, py = 0, pz = 0 }, torso = { x = 7.1, y = 0, z = 0, px = 0, py = 0, pz = 0 },
+					pernaDir = { x = 0, y = 11, z = -39, px = 1.14, py = 0.52, pz = 0.09 }, pernaEsq = { x = 0, y = -11, z = 39, px = -1.14, py = 0.52, pz = 0.09 } },
+				{ t = 1,
+					usa = { bracoDir = true, bracoEsq = true, cabeca = true, torso = true, pernas = true },
+					dir = { x = -90, y = 0, z = 20, px = 0.07, py = -0.2, pz = 0.48 }, palmaDir = { x = 0, y = 0, z = 0 },
+					dedosDir = { {10,10}, {10,10}, {10,10}, {10,10}, {10,10} }, afastDir = 0,
+					esq = { x = -90, y = 0, z = -20, px = -0.07, py = -0.2, pz = 0.48 }, palmaEsq = { x = 0, y = 0, z = 0 },
+					dedosEsq = { {10,10}, {10,10}, {10,10}, {10,10}, {10,10} }, afastEsq = 0,
+					cabeca = { x = 10, y = 0, z = 0, px = 0, py = 0, pz = 0 }, torso = { x = 7.1, y = 0, z = 0, px = 0, py = 0, pz = 0 },
+					pernaDir = { x = 0, y = 11, z = -39, px = 1.14, py = 0.52, pz = 0.09 }, pernaEsq = { x = 0, y = -11, z = 39, px = -1.14, py = 0.52, pz = 0.09 } },
+			},
+		},
+		climb = {
+			loop = true, cr = true, duracao = 1, modo = "distY", passo = 6, fade = 0.15,
+			frames = {
+				{ t = 0,
+					dir = { x = -15, z = 150 }, esq = { x = -15, z = -150 },
+					pernaDir = { x = -4, z = 14 }, pernaEsq = { x = -4, z = -14 },
+					torso = {}, cabeca = { x = -12 } },
+				{ t = 0.083,
+					dir = { x = -15, z = 162.5 }, esq = { x = -15, z = -137.5 },
+					pernaDir = { x = -4, z = 4 }, pernaEsq = { x = -4, z = -24, py = 0.07 },
+					torso = { z = 2, pz = 0.03 }, cabeca = { x = -12, z = -1.5 } },
+				{ t = 0.167,
+					dir = { x = -15, z = 171.7 }, esq = { x = -15, z = -128.3 },
+					pernaDir = { x = -4, z = -3.3 }, pernaEsq = { x = -4, z = -31.3, py = 0.13 },
+					torso = { z = 3.5, pz = 0.03 }, cabeca = { x = -12, z = -2.6 } },
+				{ t = 0.25,
+					dir = { x = -15, z = 175 }, esq = { x = -15, z = -125 },
+					pernaDir = { x = -4, z = -6 }, pernaEsq = { x = -4, z = -34, py = 0.15 },
+					torso = { z = 4 }, cabeca = { x = -12, z = -3 } },
+				{ t = 0.333,
+					dir = { x = -15, z = 171.7 }, esq = { x = -15, z = -128.3 },
+					pernaDir = { x = -4, z = -3.3 }, pernaEsq = { x = -4, z = -31.3, py = 0.13 },
+					torso = { z = 3.5, pz = -0.03 }, cabeca = { x = -12, z = -2.6 } },
+				{ t = 0.417,
+					dir = { x = -15, z = 162.5 }, esq = { x = -15, z = -137.5 },
+					pernaDir = { x = -4, z = 4 }, pernaEsq = { x = -4, z = -24, py = 0.07 },
+					torso = { z = 2, pz = -0.03 }, cabeca = { x = -12, z = -1.5 } },
+				{ t = 0.5,
+					dir = { x = -15, z = 150 }, esq = { x = -15, z = -150 },
+					pernaDir = { x = -4, z = 14 }, pernaEsq = { x = -4, z = -14 },
+					torso = {}, cabeca = { x = -12 } },
+				{ t = 0.583,
+					dir = { x = -15, z = 137.5 }, esq = { x = -15, z = -162.5 },
+					pernaDir = { x = -4, z = 24, py = 0.07 }, pernaEsq = { x = -4, z = -4 },
+					torso = { z = -2, pz = 0.03 }, cabeca = { x = -12, z = 1.5 } },
+				{ t = 0.667,
+					dir = { x = -15, z = 128.3 }, esq = { x = -15, z = -171.7 },
+					pernaDir = { x = -4, z = 31.3, py = 0.13 }, pernaEsq = { x = -4, z = 3.3 },
+					torso = { z = -3.5, pz = 0.03 }, cabeca = { x = -12, z = 2.6 } },
+				{ t = 0.75,
+					dir = { x = -15, z = 125 }, esq = { x = -15, z = -175 },
+					pernaDir = { x = -4, z = 34, py = 0.15 }, pernaEsq = { x = -4, z = 6 },
+					torso = { z = -4 }, cabeca = { x = -12, z = 3 } },
+				{ t = 0.833,
+					dir = { x = -15, z = 128.3 }, esq = { x = -15, z = -171.7 },
+					pernaDir = { x = -4, z = 31.3, py = 0.13 }, pernaEsq = { x = -4, z = 3.3 },
+					torso = { z = -3.5, pz = -0.03 }, cabeca = { x = -12, z = 2.6 } },
+				{ t = 0.917,
+					dir = { x = -15, z = 137.5 }, esq = { x = -15, z = -162.5 },
+					pernaDir = { x = -4, z = 24, py = 0.08 }, pernaEsq = { x = -4, z = -4 },
+					torso = { z = -2, pz = -0.03 }, cabeca = { x = -12, z = 1.5 } },
+			},
+		},
+		swim = {
+			loop = true, cr = true, duracao = 1, modo = "vel", ref = 9, rmin = 0.7, rmax = 1.8, fade = 0.25,
+			giro = { [3] = -360, [9] = 360 },
+			frames = {
+				{ t = 0,
+					dir = { x = -10, z = 180 }, esq = { x = -10 },
+					pernaDir = { x = -4 }, pernaEsq = { x = -4 },
+					torso = { x = 65 }, cabeca = { x = -55 } },
+				{ t = 0.083,
+					dir = { x = -10, z = 139.2 }, esq = { x = -10, z = 40.8 },
+					pernaDir = { x = -4, z = 15.6 }, pernaEsq = { x = -4, z = 15.6 },
+					torso = { x = 65, z = 3 }, cabeca = { x = -55, z = -2 } },
+				{ t = 0.167,
+					dir = { x = -10, z = 101.3 }, esq = { x = -10, z = 78.7 },
+					pernaDir = { x = -4, z = 15.6 }, pernaEsq = { x = -4, z = 15.6 },
+					torso = { x = 65, z = 5.2 }, cabeca = { x = -55, z = -3.5 } },
+				{ t = 0.25,
+					dir = { x = -10, z = 68.4 }, esq = { x = -10, z = 111.6 },
+					pernaDir = { x = -4 }, pernaEsq = { x = -4 },
+					torso = { x = 65, z = 6 }, cabeca = { x = -55, z = -4 } },
+				{ t = 0.333,
+					dir = { x = -10, z = 41.3 }, esq = { x = -10, z = 138.7 },
+					pernaDir = { x = -4, z = -15.6 }, pernaEsq = { x = -4, z = -15.6 },
+					torso = { x = 65, z = 5.2 }, cabeca = { x = -55, z = -3.5 } },
+				{ t = 0.417,
+					dir = { x = -10, z = 19.2 }, esq = { x = -10, z = 160.8 },
+					pernaDir = { x = -4, z = -15.6 }, pernaEsq = { x = -4, z = -15.6 },
+					torso = { x = 65, z = 3 }, cabeca = { x = -55, z = -2 } },
+				{ t = 0.5,
+					dir = { x = -10 }, esq = { x = -10, z = 180 },
+					pernaDir = { x = -4 }, pernaEsq = { x = -4 },
+					torso = { x = 65 }, cabeca = { x = -55 } },
+				{ t = 0.583,
+					dir = { x = -10, z = -19.2 }, esq = { x = -10, z = 199.2 },
+					pernaDir = { x = -4, z = 15.6 }, pernaEsq = { x = -4, z = 15.6 },
+					torso = { x = 65, z = -3 }, cabeca = { x = -55, z = 2 } },
+				{ t = 0.667,
+					dir = { x = -10, z = -41.3 }, esq = { x = -10, z = 221.3 },
+					pernaDir = { x = -4, z = 15.6 }, pernaEsq = { x = -4, z = 15.6 },
+					torso = { x = 65, z = -5.2 }, cabeca = { x = -55, z = 3.5 } },
+				{ t = 0.75,
+					dir = { x = -10, z = -68.4 }, esq = { x = -10, z = 248.4 },
+					pernaDir = { x = -4 }, pernaEsq = { x = -4 },
+					torso = { x = 65, z = -6 }, cabeca = { x = -55, z = 4 } },
+				{ t = 0.833,
+					dir = { x = -10, z = -101.3 }, esq = { x = -10, z = 281.3 },
+					pernaDir = { x = -4, z = -15.6 }, pernaEsq = { x = -4, z = -15.6 },
+					torso = { x = 65, z = -5.2 }, cabeca = { x = -55, z = 3.5 } },
+				{ t = 0.917,
+					dir = { x = -10, z = -139.2 }, esq = { x = -10, z = 319.2 },
+					pernaDir = { x = -4, z = -15.6 }, pernaEsq = { x = -4, z = -15.6 },
+					torso = { x = 65, z = -3 }, cabeca = { x = -55, z = 2 } },
+			},
+		},
+		swimIdle = {
+			loop = true, cr = true, duracao = 1.2, modo = "tempo", fade = 0.25,
+			frames = {
+				{ t = 0,
+					dir = { x = -60, z = 24 }, esq = { x = -60, z = -24 },
+					pernaDir = { x = -8 }, pernaEsq = { x = -8 },
+					torso = {}, cabeca = { x = -4 } },
+				{ t = 0.15,
+					dir = { x = -52.9, z = 20.5 }, esq = { x = -52.9, z = -20.5 },
+					pernaDir = { x = -8, z = 15.6 }, pernaEsq = { x = -8, z = 15.6 },
+					torso = { pz = 0.04 }, cabeca = { x = -4 } },
+				{ t = 0.3,
+					dir = { x = -50, z = 12 }, esq = { x = -50, z = -12 },
+					pernaDir = { x = -8, z = 22 }, pernaEsq = { x = -8, z = 22 },
+					torso = { pz = 0.06 }, cabeca = { x = -4 } },
+				{ t = 0.45,
+					dir = { x = -52.9, z = 3.5 }, esq = { x = -52.9, z = -3.5 },
+					pernaDir = { x = -8, z = 15.6 }, pernaEsq = { x = -8, z = 15.6 },
+					torso = { pz = 0.04 }, cabeca = { x = -4 } },
+				{ t = 0.6,
+					dir = { x = -60 }, esq = { x = -60 },
+					pernaDir = { x = -8 }, pernaEsq = { x = -8 },
+					torso = {}, cabeca = { x = -4 } },
+				{ t = 0.75,
+					dir = { x = -67.1, z = 3.5 }, esq = { x = -67.1, z = -3.5 },
+					pernaDir = { x = -8, z = -15.6 }, pernaEsq = { x = -8, z = -15.6 },
+					torso = { pz = -0.04 }, cabeca = { x = -4 } },
+				{ t = 0.9,
+					dir = { x = -70, z = 12 }, esq = { x = -70, z = -12 },
+					pernaDir = { x = -8, z = -22 }, pernaEsq = { x = -8, z = -22 },
+					torso = { pz = -0.06 }, cabeca = { x = -4 } },
+				{ t = 1.05,
+					dir = { x = -67.1, z = 20.5 }, esq = { x = -67.1, z = -20.5 },
+					pernaDir = { x = -8, z = -15.6 }, pernaEsq = { x = -8, z = -15.6 },
+					torso = { pz = -0.04 }, cabeca = { x = -4 } },
+			},
+		},
+	}
+
+	local PARTES = { "dir", "esq", "pernaDir", "pernaEsq", "torso", "cabeca" }
+	local CAMPOS = { "x", "y", "z", "px", "py", "pz" }
+	local NV = #PARTES * #CAMPOS
+
+	for _, A in pairs(LOCO.anims) do
+		table.sort(A.frames, function(a, b) return a.t < b.t end)
+		A.n = #A.frames
+		A.v, A.t = {}, {}
+		for i, f in ipairs(A.frames) do
+			local v = {}
+			for p, nomeP in ipairs(PARTES) do
+				local tb = f[nomeP] or {}
+				for c, campo in ipairs(CAMPOS) do
+					v[(p - 1) * 6 + c] = tb[campo] or 0
+				end
+			end
+			A.v[i], A.t[i] = v, f.t
+		end
+	end
+	for i = 1, NV do
+		LOCO.de[i], LOCO.saida[i], LOCO.buf[i] = 0, 0, 0
+	end
+
+	local function ch(A, idx, c)
+		local n = A.n
+		if A.loop then
+			local k = (idx - 1) % n + 1
+			local val = A.v[k][c]
+			local g = A.giro and A.giro[c]
+			if g then val = val + g * ((idx - k) / n) end
+			return val
+		end
+		if idx < 1 then idx = 1 elseif idx > n then idx = n end
+		return A.v[idx][c]
+	end
+
+	local function amostrar(A, tempo, out)
+		local n, ts = A.n, A.t
+		if n == 1 then
+			for c = 1, NV do out[c] = A.v[1][c] end
+			return
+		end
+		local j, u
+		if A.loop then
+			j = n
+			for i = 1, n - 1 do
+				if tempo < ts[i + 1] then
+					j = i
+					break
+				end
+			end
+			local ini = ts[j]
+			local fim = (j < n) and ts[j + 1] or (A.duracao + ts[1])
+			u = (tempo - ini) / math.max(fim - ini, 1e-4)
+		else
+			if tempo <= ts[1] then
+				j, u = 1, 0
+			elseif tempo >= ts[n] then
+				j, u = n - 1, 1
+			else
+				j = n - 1
+				for i = 1, n - 1 do
+					if tempo < ts[i + 1] then
+						j = i
+						break
+					end
+				end
+				u = (tempo - ts[j]) / math.max(ts[j + 1] - ts[j], 1e-4)
+			end
+		end
+		u = clamp(u, 0, 1)
+		if A.cr then
+			local u2, u3 = u * u, u * u * u
+			for c = 1, NV do
+				local p0, p1, p2, p3 = ch(A, j - 1, c), ch(A, j, c), ch(A, j + 1, c), ch(A, j + 2, c)
+				out[c] = 0.5 * (2 * p1 + (-p0 + p2) * u + (2 * p0 - 5 * p1 + 4 * p2 - p3) * u2 + (-p0 + 3 * p1 - 3 * p2 + p3) * u3)
+			end
+		else
+			local s = u * u * (3 - 2 * u)
+			for c = 1, NV do
+				local a, b = ch(A, j, c), ch(A, j + 1, c)
+				out[c] = a + (b - a) * s
+			end
+		end
+	end
+
+	local function avancar(A, dt, vh, vy)
+		local rate = 1
+		local m = A.modo
+		if m == "dist" then
+			rate = vh * A.duracao / A.passo
+		elseif m == "distY" then
+			rate = (math.abs(vy) > 0.4) and (vy * A.duracao / A.passo) or 0
+		elseif m == "vel" then
+			rate = clamp(vh / A.ref, A.rmin, A.rmax)
+		end
+		local t = LOCO.tempo + dt * rate
+		if A.loop then
+			t = t % A.duracao
+		else
+			t = math.min(t, A.duracao)
+		end
+		LOCO.tempo = t
+	end
+
+	local HS = Enum.HumanoidStateType
+	local ESTADOS_LIVRES = {
+		[HS.Dead] = true, [HS.Seated] = true, [HS.Physics] = true, [HS.Ragdoll] = true,
+		[HS.FallingDown] = true, [HS.GettingUp] = true, [HS.PlatformStanding] = true, [HS.Flying] = true,
+	}
+
+	local function escolher(hum, root)
+		if hum.Health <= 0 or hum.Sit or hum.PlatformStand then return nil end
+		local st = hum:GetState()
+		if ESTADOS_LIVRES[st] then return nil end
+		local vel = root.AssemblyLinearVelocity
+		local vh = math.sqrt(vel.X * vel.X + vel.Z * vel.Z)
+		local vy = vel.Y
+
+		if st == HS.Climbing then
+			LOCO.arDesde = nil
+			return "climb", vh, vy
+		end
+		if st == HS.Swimming then
+			LOCO.arDesde = nil
+			return (vh > 1.5) and "swim" or "swimIdle", vh, vy
+		end
+		if st == HS.Jumping or st == HS.Freefall then
+			local agora = os.clock()
+			if not LOCO.arDesde then LOCO.arDesde = agora end
+			if st == HS.Jumping or vy > 4 then return "jump", vh, vy end
+			if agora - LOCO.arDesde >= LOCO.atrasoQueda then return "fall", vh, vy end
+		else
+			LOCO.arDesde = nil
+		end
+
+		if vh < 0.6 then return "idle", vh, vy end
+		local lim = LOCO.limiteCorrida
+		if LOCO.nome == "run" then
+			return (vh < lim - LOCO.histerese) and "walk" or "run", vh, vy
+		end
+		return (vh > lim + LOCO.histerese) and "run" or "walk", vh, vy
+	end
+
+	local function cf6(v, o)
+		return CFrame.new(v[o + 3], v[o + 4], v[o + 5]) * CFrame.Angles(rad(v[o]), rad(v[o + 1]), rad(v[o + 2]))
+	end
+
+	local function angDif(d)
+		return ((d + 180) % 360) - 180
+	end
+
+	function LOCO.aplicar(P, hum, root, dt, toolD, toolE)
+		local nome, vh, vy = escolher(hum, root)
+		if not nome then
+			LOCO.nome = nil
+			return
+		end
+		local A = LOCO.anims[nome]
+		if not A then return end
+
+		if nome ~= LOCO.nome then
+			local velho = LOCO.nome and LOCO.anims[LOCO.nome] or nil
+			if velho then
+				for i = 1, NV do LOCO.de[i] = LOCO.saida[i] end
+				LOCO.fade = 0
+				if velho.grupo and velho.grupo == A.grupo then
+					LOCO.tempo = LOCO.tempo / velho.duracao * A.duracao
+				else
+					LOCO.tempo = 0
+				end
+			else
+				LOCO.fade = 1
+				LOCO.tempo = 0
+			end
+			LOCO.nome = nome
+		end
+
+		avancar(A, dt, vh, vy)
+		amostrar(A, LOCO.tempo, LOCO.buf)
+
+		local buf, saida = LOCO.buf, LOCO.saida
+		if LOCO.fade < 1 then
+			LOCO.fade = math.min(1, LOCO.fade + dt / math.max(A.fade or 0.15, 0.01))
+			local u = LOCO.fade
+			u = u * u * (3 - 2 * u)
+			local de = LOCO.de
+			for i = 1, NV do
+				local d = buf[i] - de[i]
+				if ((i - 1) % 6) < 3 then d = angDif(d) end
+				saida[i] = de[i] + d * u
+			end
+		else
+			for i = 1, NV do saida[i] = buf[i] end
+		end
+
+		if P.wR == 0 and not toolD then P.wR = 1; P.R = cf6(saida, 1); P.sR = true end
+		if P.wL == 0 and not toolE then P.wL = 1; P.L = cf6(saida, 7); P.sL = true end
+		if P.wP == 0 then P.wP = 1; P.PR = cf6(saida, 13); P.PL = cf6(saida, 19); P.sP = true end
+		if P.wB == 0 then P.wB = 1; P.B = cf6(saida, 25); P.sB = true end
+		if P.wN == 0 then P.wN = 1; P.N = cf6(saida, 31); P.sN = true end
+	end
+
+	_G.__LocoAnim = {
+		cfg = LOCO,
+		ligar = function(b) LOCO.ativo = (b ~= false); LOCO.nome = nil; if KAME.SAVE and KAME.SAVE.salvarConfig then pcall(KAME.SAVE.salvarConfig) end end,
+		estado = function() return LOCO.nome end,
+	}
 end
 
 local function calcularPoseEmote(emote, tempo, usar, frame)
@@ -2086,6 +2816,7 @@ local function carregarEmote(nome)
 	customPose.pernaDir = copiaPerna(d.pernaDir)
 	customPose.pernaEsq = copiaPerna(d.pernaEsq)
 	customPose.itens = ItensEmote.copiar(d.itens)
+	customPose.itensVis = ItensEmote.visNorm(d.itensVisAtual)
 
 	animConfig.direita = not (d.animado and d.usa and d.usa.bracoDir == false)
 	animConfig.esquerda = not (d.animado and d.usa and d.usa.bracoEsq == false)
@@ -2651,7 +3382,7 @@ local function criarPreview(viewport)
 
 		local listaItens = ItensEmote.listaPreview(custom, emote)
 		itensPrev.sincronizar(rig.model, listaItens)
-		itensPrev.atualizar(listaItens)
+		itensPrev.atualizar(listaItens, ItensEmote.visPreview(custom, emote))
 
 		for _, h in ipairs(rig.hands) do
 			if h then
@@ -4383,6 +5114,39 @@ T.Icones = (function()
 			{"c",10.1,11.5,5.4,"wh","T0.8","pinkO"},
 			{"c",13.9,11.5,5.4,"wh","T0.8","pinkO"},
 		},
+		["Lapse Azul"] = {
+			{"r",1.4,1.4,21.2,21.2,6.4,"nightD",0.9,"nightO"},
+			{"r",1.4,1.4,21.2,18.4,6.4,"night",0,false},
+			{"l",4.8,4.6,8.2,4.6,1.3,"blueL",false,false},
+			{"c",10.6,4.6,1.3,"blueL",false,false},
+			{"c",12,13,15.2,"blueD",0,false},
+			{"c",12,13,12.6,"blue",0,false},
+			{"c",12,13,9.4,"cyan",0,false},
+			{"c",12,13,6,"cyanL",0,false},
+			{"c",12,13,2.8,"wh",0,false},
+			{"a",12,13,8.6,205,335,0.9,"wh",false,false},
+			{"a",12,13,8.6,25,155,0.9,"cyanL",false,false},
+			{"q",19.6,5.6,0.9,2.2,0,0.45,"cyanL",false,false},
+			{"q",19.6,5.6,2.2,0.9,0,0.45,"cyanL",false,false},
+		},
+		["Vazio Roxo"] = {
+			{"r",1.4,1.4,21.2,21.2,6.4,"nightD",0.9,"nightO"},
+			{"r",1.4,1.4,21.2,18.4,6.4,"night",0,false},
+			{"l",4.8,4.6,8.2,4.6,1.3,"purL",false,false},
+			{"c",10.6,4.6,1.3,"purL",false,false},
+			{"c",4.6,13,5.2,"blueD",0,false},
+			{"c",4.6,13,3.2,"cyan",0,false},
+			{"c",19.4,13,5.2,"redD",0,false},
+			{"c",19.4,13,3.2,"redL",0,false},
+			{"c",12,13,14,"purD",0,false},
+			{"c",12,13,11.4,"pur",0,false},
+			{"c",12,13,8.2,"purL",0,false},
+			{"c",12,13,4.8,"pinkL",0,false},
+			{"c",12,13,2.4,"wh",0,false},
+			{"a",12,13,8.8,200,340,0.9,"pinkL",false,false},
+			{"q",19.8,5.4,0.9,2.2,0,0.45,"purL",false,false},
+			{"q",19.8,5.4,2.2,0.9,0,0.45,"purL",false,false},
+		},
 		["_menu"] = {
 			{"c",11.6,13,16.6,"yel",1,"yelO"},
 			{"a",11.6,13,7,25,85,1.1,"yelD",false,false},
@@ -4601,6 +5365,8 @@ local EMOTES = {
 	{ nome = "Socar", icone = "🍆", cat = "+18", toggle = true },
 	{ nome = "Kamehameha", icone = "🌀", cat = "Habilidades", toggle = true },
 	{ nome = "Teleporte", icone = "✨", cat = "Habilidades", toggle = true },
+	{ nome = "Lapse Azul", icone = "🔵", cat = "Habilidades", toggle = true },
+	{ nome = "Vazio Roxo", icone = "🟣", cat = "Habilidades", toggle = true },
 }
 local EMOTE_POR_NOME = {}
 for _, e in ipairs(EMOTES) do EMOTE_POR_NOME[e.nome] = e end
@@ -4638,6 +5404,7 @@ local function emoteAtivo(nome)
 	if nome == "Pegar" then return Pegar.ativo == true end
 	if nome == "Kamehameha" then return KAME.habilidade ~= nil and KAME.habilidade.ativo == true end
 	if nome == "Teleporte" then return TELE.habilidade ~= nil and TELE.habilidade.ativo == true end
+	if nome == "Lapse Azul" or nome == "Vazio Roxo" then return KAME.GOJO ~= nil and KAME.GOJO.ativo(nome) end
 	if nome == "Ranoveradeer" then return KAME.RV ~= nil and KAME.RV.ativo == true end
 	if EMOTES_TOGGLE[nome] then return currentEmote == nome and emoteTimer > 0 end
 	return currentEmote == nome and (emoteTimer > 0 or freezeEmote)
@@ -4655,6 +5422,11 @@ local function tocarEmote(nome, direto)
 	if nome == "Teleporte" and not direto then
 		local h = TELE.habilidade
 		if h and h.alternar then h.alternar() end
+		refreshAtivos()
+		return
+	end
+	if (nome == "Lapse Azul" or nome == "Vazio Roxo") and not direto then
+		if KAME.GOJO then KAME.GOJO.alternar(nome) end
 		refreshAtivos()
 		return
 	end
@@ -4739,11 +5511,15 @@ local toggleMenu
 local abrirPainelDev
 local configPreviewDev = false
 if KAME.SAVE.dados.config and KAME.SAVE.dados.config.previewDev == true then configPreviewDev = true end
+if KAME.LOCO and KAME.SAVE.dados.config and KAME.SAVE.dados.config.locomocao == true then KAME.LOCO.ativo = true end
 KAME.SAVE.provedorConfig = function()
 	return {
 		previewDev = configPreviewDev,
+		locomocao = KAME.LOCO ~= nil and KAME.LOCO.ativo == true,
 		kamehameha = KAME.habilidade ~= nil and KAME.habilidade.ativo == true,
 		teleporte = TELE.habilidade ~= nil and TELE.habilidade.ativo == true,
+		lapseAzul = KAME.GOJO ~= nil and KAME.GOJO.ativo("Lapse Azul") == true,
+		vazioRoxo = KAME.GOJO ~= nil and KAME.GOJO.ativo("Vazio Roxo") == true,
 	}
 end
 local aoMudarPreviewDev
@@ -4784,7 +5560,7 @@ local configOverlay = frame({
 	Visible = false, ZIndex = 60, Active = true, Parent = Menu,
 }, { round(18) })
 local configCard = frame({
-	AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(300, 132),
+	AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(300, 196),
 	BackgroundColor3 = T.surface, ZIndex = 61, Parent = configOverlay,
 }, { round(14), outline(T.stroke, 1, 0.2) })
 txt({ Text = "Configurações", Font = F.GothamBold, TextSize = 14, Position = UDim2.fromOffset(16, 12), Size = UDim2.new(1, -60, 0, 18), ZIndex = 62, Parent = configCard })
@@ -4819,9 +5595,33 @@ cfgSwitch.MouseButton1Click:Connect(function()
 	pintarSwitch()
 	if aoMudarPreviewDev then aoMudarPreviewDev(configPreviewDev) end
 end)
-local CARD_H_BASE, CARD_H_18 = 132, 196
+local cfgRowLoco = frame({
+	BackgroundColor3 = T.surface2, Position = UDim2.fromOffset(12, 108), Size = UDim2.new(1, -24, 0, 56), ZIndex = 62, Parent = configCard,
+}, { round(10) })
+txt({ Text = "Animações de movimento", Font = F.GothamMedium, TextSize = 12, Position = UDim2.fromOffset(12, 9), Size = UDim2.new(1, -76, 0, 16), ZIndex = 63, Parent = cfgRowLoco })
+txt({ Text = "idle, andar, correr, pulo, queda, escalar, nadar", TextSize = 10, TextColor3 = T.dim, Position = UDim2.fromOffset(12, 28), Size = UDim2.new(1, -76, 0, 14), ZIndex = 63, Parent = cfgRowLoco })
+local locoSwitch = btn({
+	BackgroundColor3 = T.surface3, AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -12, 0.5, 0), Size = UDim2.fromOffset(40, 22), ZIndex = 63, Parent = cfgRowLoco,
+}, { round(11) })
+local locoKnob = frame({
+	BackgroundColor3 = Color3.new(1, 1, 1), AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 3, 0.5, 0), Size = UDim2.fromOffset(16, 16), ZIndex = 64, Parent = locoSwitch,
+}, { round(8) })
+local function pintarLoco()
+	local on = KAME.LOCO ~= nil and KAME.LOCO.ativo == true
+	tw(locoSwitch, 0.12, { BackgroundColor3 = on and T.ok or T.surface3 })
+	tw(locoKnob, 0.12, { Position = UDim2.new(0, on and 21 or 3, 0.5, 0) })
+end
+pintarLoco()
+locoSwitch.MouseButton1Click:Connect(function()
+	if not KAME.LOCO then return end
+	KAME.LOCO.ativo = not KAME.LOCO.ativo
+	KAME.LOCO.nome = nil
+	KAME.SAVE.salvarConfig()
+	pintarLoco()
+end)
+local CARD_H_BASE, CARD_H_18 = 196, 260
 local cfgRow18 = frame({
-	BackgroundColor3 = T.surface2, Position = UDim2.fromOffset(12, 108), Size = UDim2.new(1, -24, 0, 56),
+	BackgroundColor3 = T.surface2, Position = UDim2.fromOffset(12, 172), Size = UDim2.new(1, -24, 0, 56),
 	Visible = false, ZIndex = 62, Parent = configCard,
 }, { round(10) })
 txt({ Text = "Corpo (Ranoveradeer)", Font = F.GothamMedium, TextSize = 12, Position = UDim2.fromOffset(12, 9), Size = UDim2.new(1, -100, 0, 16), ZIndex = 63, Parent = cfgRow18 })
@@ -9288,6 +10088,7 @@ do
 		if not TELE.vfx then return end
 		fxPiscar(char, TELE.piscaChegada, false, true)
 	end
+	TELE.fxSaida, TELE.fxChegada = fxSaida, fxChegada
 
 	local function teleportar(res)
 		local char = LocalPlayer.Character
@@ -9298,6 +10099,10 @@ do
 		local n = res.Normal
 		local dest = res.Position + Vector3.new(n.X, 0, n.Z) * 1.5 + Vector3.new(0, hum.HipHeight + root.Size.Y / 2 + 2.1, 0)
 		pcall(fxSaida, char, root, hum)
+		pcall(function()
+			local net = _G.__EmotzNet
+			if net and net.evento then net.evento("tp") end
+		end)
 
 		local function mover()
 			if not (root.Parent and hum.Parent) or hum.Health <= 0 then return end
@@ -9370,6 +10175,1803 @@ do
 			if Pegar and Pegar.aviso then Pegar.aviso("Toque onde quer ir") end
 		end
 	end, "teleporte")
+end
+
+KAME.GOJO = (function()
+	local Players = game:GetService("Players")
+	local RunService = game:GetService("RunService")
+	local TweenService = game:GetService("TweenService")
+	local Lighting = game:GetService("Lighting")
+	local ContentProvider = game:GetService("ContentProvider")
+
+	local player = LocalPlayer
+	local playerGui = player:WaitForChild("PlayerGui")
+
+	local G = { habilidades = {}, aoFase = nil }
+
+	local CONFIG = {
+		IMPACT_FRAMES = true,
+		SHAKE = 1,
+		PARTICLES = 1,
+		VOLUME = 0.7,
+		VIRAR_PARA_CAMERA = false,
+		SEGUIR_MAOS = false,
+		AZUL_POSICAO = Vector3.new(0, -0.3, -2.8),
+		AZUL_COOLDOWN = 7,
+		ROXO_COOLDOWN = 18,
+		ROXO_JUNTA = 0.55,
+		ROXO_ORBS_Z = 2,
+		ROXO_FUNDE = 1.0,
+		ROXO_CARGA = 1.2,
+		ROXO_NASCE_Z = -14,
+		ROXO_GLOW_INTENSITY = 1.3,
+		AZUL_CARGA = 1.6,
+		AZUL_DURATION = 8,
+		AZUL_DISTANCE = 24,
+		AZUL_CAMERA_PULL = 1,
+		AZUL_RADIUS = 90,
+		AZUL_MAX_BODIES = 120,
+		AZUL_FORCA = 1.6,
+		AZUL_ANCORA_LOCAL = true,
+		AZUL_FANTASMA = true,
+		AZUL_GROUND_REACH = 24,
+		AZUL_MAX_DEBRIS = 40,
+		AZUL_PART_MAX = 6,
+		AZUL_MAX_REAL = 25,
+		AZUL_CORE_TRANSPARENCY = 0.35,
+		AZUL_SHELL_MATERIAL = Enum.Material.Neon,
+		AZUL_SHELL_OUTLINE = true,
+		WIND_TEXTURE = "rbxassetid://17823202921",
+		WIND_TRANSPARENCY = 0.45,
+	}
+	G.CONFIG = CONFIG
+
+	local SFX = {
+		charge = { id = "rbxasset://sounds/action_falling.mp3", speed = 1.8 },
+		release = { id = "rbxasset://sounds/action_jump.mp3", speed = 0.55 },
+		impact = { id = "rbxasset://sounds/impact_water.mp3", speed = 0.5 },
+		ping = { id = "rbxasset://sounds/electronicpingshort.wav", speed = 0.7 },
+	}
+
+	local BLUE = Color3.fromRGB(40, 130, 255)
+	local CYAN = Color3.fromRGB(130, 225, 255)
+	local LIGHT_BLUE = Color3.fromRGB(95, 180, 255)
+	local RED = Color3.fromRGB(255, 35, 55)
+	local ORANGE = Color3.fromRGB(255, 150, 90)
+	local PURPLE = Color3.fromRGB(165, 55, 255)
+	local PINK = Color3.fromRGB(235, 160, 255)
+	local WHITE = Color3.fromRGB(235, 245, 255)
+	local BLACK = Color3.new(0, 0, 0)
+
+	local SPARK = "rbxasset://textures/particles/sparkles_main.dds"
+	local SMOKE = "rbxasset://textures/particles/smoke_main.dds"
+
+	local alive = true
+	local busy = false
+	local remoteThreads = setmetatable({}, { __mode = "k" })
+	local remoteScopes = {}
+	local function remoteCtx() return remoteThreads[coroutine.running()] end
+	local function isRemote() return remoteThreads[coroutine.running()] ~= nil end
+	local function remoteState()
+		local x = remoteThreads[coroutine.running()]
+		return x and x.c or nil
+	end
+	local function remoteLook()
+		local x = remoteThreads[coroutine.running()]
+		if not x then return nil end
+		return x.look or x.c.root.CFrame.LookVector
+	end
+
+	local connections = {}
+	local activeScopes = {}
+	local random = Random.new()
+
+	do
+		local oldFx = workspace:FindFirstChild("GojoVFX")
+		if oldFx then oldFx:Destroy() end
+		local oldGui = playerGui:FindFirstChild("GojoFXGui")
+		if oldGui then oldGui:Destroy() end
+		for _, nome in ipairs({ "GojoImpact", "GojoBloom" }) do
+			local e = Lighting:FindFirstChild(nome)
+			if e then e:Destroy() end
+		end
+	end
+
+	local function make(className, props)
+		local instance = Instance.new(className)
+		local parent = props.Parent
+		props.Parent = nil
+		for key, value in pairs(props) do
+			instance[key] = value
+		end
+		instance.Parent = parent
+		return instance
+	end
+
+	local fx = make("Folder", { Name = "GojoVFX", Parent = workspace })
+
+	local gui = make("ScreenGui", {
+		Name = "GojoFXGui", ResetOnSpawn = false, IgnoreGuiInset = true, DisplayOrder = 9,
+		ZIndexBehavior = Enum.ZIndexBehavior.Sibling, Parent = playerGui,
+	})
+
+	local grade = make("ColorCorrectionEffect", { Name = "GojoImpact", Enabled = false, Parent = Lighting })
+	local bloom = make("BloomEffect", {
+		Name = "GojoBloom", Intensity = 0.5, Size = 24, Threshold = 1.1, Enabled = false, Parent = Lighting,
+	})
+
+	local function connect(signal, fn)
+		local c = signal:Connect(fn)
+		table.insert(connections, c)
+		return c
+	end
+
+	local function getRoot()
+		local char = player.Character
+		local hum = char and char:FindFirstChildOfClass("Humanoid")
+		local root = char and char:FindFirstChild("HumanoidRootPart")
+		if hum and root and hum.Health > 0 then
+			return root, char, hum
+		end
+		return nil
+	end
+
+	local function part(props)
+		props.Anchored = true
+		props.CanCollide = false
+		props.CanQuery = false
+		props.CanTouch = false
+		props.CastShadow = false
+		props.Material = props.Material or Enum.Material.Neon
+		props.Parent = props.Parent or fx
+		return make("Part", props)
+	end
+
+	local function tween(instance, time, goal, style, direction)
+		local t = TweenService:Create(instance, TweenInfo.new(time, style or Enum.EasingStyle.Quint, direction or Enum.EasingDirection.Out), goal)
+		t:Play()
+		return t
+	end
+
+	local function expire(instance, time)
+		task.delay(time, function() instance:Destroy() end)
+	end
+
+	local function orb(position, diameter, color, transparency)
+		return part({
+			Shape = Enum.PartType.Ball,
+			Size = Vector3.one * diameter,
+			Position = position,
+			Color = color,
+			Transparency = transparency or 0,
+		})
+	end
+
+	local function light(parent, color, range, brightness)
+		return make("PointLight", { Color = color, Range = range, Brightness = brightness, Parent = parent })
+	end
+
+	local function fade(p, time, endDiameter)
+		if not p.Parent then return end
+		tween(p, time, { Size = Vector3.one * endDiameter, Transparency = 1 })
+		expire(p, time)
+	end
+
+	local function emitter(parent, props)
+		local base = {
+			Texture = SPARK,
+			LightEmission = 1,
+			Rate = 0,
+			Lifetime = NumberRange.new(0.25, 0.7),
+			Speed = NumberRange.new(10, 30),
+			SpreadAngle = Vector2.new(180, 180),
+			Rotation = NumberRange.new(0, 360),
+			RotSpeed = NumberRange.new(-200, 200),
+			Size = NumberSequence.new(1.5, 0),
+			Transparency = NumberSequence.new(0, 1),
+			Drag = 3,
+			Parent = parent,
+		}
+		for key, value in pairs(props) do
+			base[key] = value
+		end
+		return make("ParticleEmitter", base)
+	end
+
+	local function burst(position, color, count, speed, size, texture)
+		local holder = part({ Size = Vector3.one * 0.2, Position = position, Transparency = 1 })
+		local e = emitter(holder, {
+			Color = ColorSequence.new(color),
+			Texture = texture or SPARK,
+			Speed = NumberRange.new(speed * 0.4, speed),
+			Size = NumberSequence.new(size, 0),
+			LightEmission = texture == SMOKE and 0.2 or 1,
+		})
+		e:Emit(math.floor(count * CONFIG.PARTICLES))
+		expire(holder, 1.2)
+	end
+
+	local function ring(cframe, radius, endRadius, color, time, thickness)
+		local count = math.max(12, math.floor(28 * CONFIG.PARTICLES))
+		for i = 1, count do
+			local rot = CFrame.Angles(0, i / count * math.pi * 2, 0)
+			local p = part({
+				Size = Vector3.new(radius * 6.4 / count, thickness, thickness),
+				CFrame = cframe * rot * CFrame.new(0, 0, -radius),
+				Color = color,
+			})
+			tween(p, time, {
+				CFrame = cframe * rot * CFrame.new(0, 0, -endRadius),
+				Size = Vector3.new(endRadius * 6.4 / count, 0.05, 0.05),
+				Transparency = 1,
+			})
+			expire(p, time)
+		end
+	end
+
+	local function segment(a, b, color, thickness, time)
+		local length = (b - a).Magnitude
+		if length < 0.05 then return end
+		local p = part({
+			Size = Vector3.new(thickness, thickness, length),
+			CFrame = CFrame.lookAt(a:Lerp(b, 0.5), b),
+			Color = color,
+		})
+		tween(p, time, { Transparency = 1, Size = Vector3.new(0.03, 0.03, length) })
+		expire(p, time)
+	end
+
+	local function lightning(a, b, color, jitter, thickness)
+		local previous = a
+		for i = 1, 6 do
+			local point = a:Lerp(b, i / 6)
+			if i < 6 then point = point + random:NextUnitVector() * jitter end
+			segment(previous, point, color, thickness, 0.12)
+			previous = point
+		end
+	end
+
+	local function arcs(center, radius, color, count)
+		for _ = 1, math.ceil(count * CONFIG.PARTICLES) do
+			lightning(center, center + random:NextUnitVector() * radius, color, radius * 0.18, 0.18)
+		end
+	end
+
+	local function debris(position, color, count)
+		for _ = 1, math.floor(count * CONFIG.PARTICLES) do
+			local dir = random:NextUnitVector()
+			dir = Vector3.new(dir.X, math.abs(dir.Y), dir.Z)
+			local size = random:NextNumber(0.4, 1.8)
+			local p = part({
+				Size = Vector3.one * size,
+				CFrame = CFrame.new(position) * CFrame.Angles(random:NextNumber(0, 6), random:NextNumber(0, 6), 0),
+				Color = color,
+				Material = Enum.Material.Slate,
+			})
+			tween(p, 0.7, {
+				CFrame = CFrame.new(position + dir * random:NextNumber(8, 24)) * CFrame.Angles(random:NextNumber(0, 6), 0, random:NextNumber(0, 6)),
+				Size = Vector3.one * 0.05,
+			})
+			expire(p, 0.7)
+		end
+	end
+
+	local function soundParent()
+		local x = remoteThreads[coroutine.running()]
+		return x and x.c.root or gui
+	end
+
+	local function sound(name, volume, pitch)
+		local info = SFX[name]
+		local s = make("Sound", {
+			SoundId = info.id,
+			Volume = (volume or 1) * CONFIG.VOLUME,
+			PlaybackSpeed = info.speed * (pitch or 1) * random:NextNumber(0.96, 1.04),
+			Parent = soundParent(),
+		})
+		make("ReverbSoundEffect", { DecayTime = 1.6, WetLevel = -4, Parent = s })
+		if remoteCtx() then
+			s.RollOffMode = Enum.RollOffMode.InverseTapered
+			s.RollOffMinDistance = 10
+			s.RollOffMaxDistance = 140
+		end
+		s:Play()
+		expire(s, 3)
+	end
+
+	task.spawn(function()
+		local ids = {}
+		for _, info in pairs(SFX) do table.insert(ids, info.id) end
+		table.insert(ids, CONFIG.WIND_TEXTURE)
+		pcall(function()
+			ContentProvider:PreloadAsync(ids)
+		end)
+	end)
+
+	local function gframe(props)
+		props.BorderSizePixel = 0
+		return make("Frame", props)
+	end
+
+	local function glabel(props)
+		props.BackgroundTransparency = 1
+		props.Font = props.Font or Enum.Font.GothamBlack
+		props.TextStrokeTransparency = props.TextStrokeTransparency or 0.2
+		return make("TextLabel", props)
+	end
+
+	local screenFx = gframe({ Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Parent = gui })
+
+	local function flash(color, strength, time)
+		if isRemote() then return end
+		if not CONFIG.IMPACT_FRAMES then return end
+		local f = gframe({ Size = UDim2.fromScale(1, 1), BackgroundColor3 = color, BackgroundTransparency = 1 - strength, Parent = screenFx })
+		tween(f, time, { BackgroundTransparency = 1 })
+		expire(f, time)
+	end
+
+	local function speedLines(color, count)
+		if isRemote() then return end
+		local size = workspace.CurrentCamera.ViewportSize
+		local reach = size.Magnitude / 2
+		for _ = 1, math.floor(count * CONFIG.PARTICLES) do
+			local angle = random:NextNumber(0, math.pi * 2)
+			local length = random:NextNumber(reach * 0.25, reach * 0.6)
+			local distance = reach - length * 0.4
+			local f = gframe({
+				AnchorPoint = Vector2.new(0.5, 0.5),
+				Position = UDim2.new(0.5, math.cos(angle) * distance, 0.5, math.sin(angle) * distance),
+				Size = UDim2.fromOffset(length, random:NextNumber(1, 5)),
+				Rotation = math.deg(angle),
+				BackgroundColor3 = color,
+				Parent = screenFx,
+			})
+			make("UIGradient", { Transparency = NumberSequence.new(1, 0), Rotation = 0, Parent = f })
+			tween(f, 0.3, { BackgroundTransparency = 1, Size = UDim2.fromOffset(length * 0.3, 1) })
+			expire(f, 0.3)
+		end
+	end
+
+	local shakePower = 0
+	local fovKick = 0
+	local fovZoom = 0
+	local appliedShake = CFrame.identity
+	local appliedFov = 0
+	local camPull = 0
+	local camPullPoint = Vector3.zero
+	local camBound = false
+
+	local function shake(power)
+		if isRemote() then return end
+		shakePower = math.max(shakePower, power * CONFIG.SHAKE)
+	end
+
+	local function kick(amount)
+		if isRemote() then return end
+		fovKick = amount
+	end
+
+	local function bindCamera()
+		if camBound then return end
+		camBound = true
+		RunService:BindToRenderStep("GojoCamPre", Enum.RenderPriority.Camera.Value - 1, function()
+			local camera = workspace.CurrentCamera
+			camera.CFrame = camera.CFrame * appliedShake:Inverse()
+			camera.FieldOfView = camera.FieldOfView - appliedFov
+			appliedShake, appliedFov = CFrame.identity, 0
+		end)
+		RunService:BindToRenderStep("GojoCamPost", Enum.RenderPriority.Camera.Value + 1, function(dt)
+			local camera = workspace.CurrentCamera
+			shakePower = shakePower * math.exp(-6 * dt)
+			fovKick = fovKick * math.exp(-7 * dt)
+			local base = camera.CFrame
+			local result = base
+			local offset = camPullPoint - base.Position
+			if math.abs(camPull) > 0.001 and offset.Magnitude > 1 then
+				local amount = camPull * CONFIG.AZUL_CAMERA_PULL
+				local turned = base.Rotation:Lerp(CFrame.lookAt(base.Position, camPullPoint).Rotation, math.clamp(amount * 0.22, 0, 1))
+				local move = offset.Unit * math.min(4.5, offset.Magnitude * 0.2) * amount
+				result = CFrame.new(base.Position + move) * turned
+			end
+			if shakePower > 0.01 then
+				local a = math.rad(shakePower)
+				result = result * CFrame.Angles(random:NextNumber(-a, a), random:NextNumber(-a, a), random:NextNumber(-a, a) * 2)
+			end
+			if result ~= base then
+				appliedShake = base:ToObjectSpace(result)
+				camera.CFrame = result
+			end
+			local before = camera.FieldOfView
+			camera.FieldOfView = before + fovKick + fovZoom
+			appliedFov = camera.FieldOfView - before
+		end)
+	end
+
+	local function unbindCamera()
+		if not camBound then return end
+		camBound = false
+		pcall(function() RunService:UnbindFromRenderStep("GojoCamPre") end)
+		pcall(function() RunService:UnbindFromRenderStep("GojoCamPost") end)
+		local camera = workspace.CurrentCamera
+		if camera then
+			camera.CFrame = camera.CFrame * appliedShake:Inverse()
+			camera.FieldOfView = camera.FieldOfView - appliedFov
+		end
+		appliedShake, appliedFov = CFrame.identity, 0
+		shakePower, fovKick, fovZoom, camPull = 0, 0, 0, 0
+	end
+
+	local gradeToken = 0
+
+	local function impactFrames(color, targets)
+		if isRemote() then return end
+		if not CONFIG.IMPACT_FRAMES then return end
+		gradeToken = gradeToken + 1
+		local token = gradeToken
+		task.spawn(function()
+			local highlights = {}
+			for _, model in ipairs(targets or {}) do
+				table.insert(highlights, make("Highlight", {
+					Adornee = model, FillTransparency = 0, OutlineTransparency = 0,
+					DepthMode = Enum.HighlightDepthMode.Occluded, Parent = fx,
+				}))
+			end
+			local steps = {
+				{ -1, 3, 0.1, WHITE, BLACK, WHITE },
+				{ -1, -3, 0.2, WHITE, WHITE, BLACK },
+				{ -0.4, 1.2, 0.05, color, BLACK, color },
+			}
+			for _, s in ipairs(steps) do
+				if token ~= gradeToken or not alive then break end
+				grade.Saturation, grade.Contrast, grade.Brightness, grade.TintColor = s[1], s[2], s[3], s[4]
+				grade.Enabled = true
+				for _, h in ipairs(highlights) do
+					h.FillColor, h.OutlineColor = s[5], s[6]
+				end
+				task.wait(0.055)
+			end
+			for _, h in ipairs(highlights) do h:Destroy() end
+			if token == gradeToken and grade.Parent then grade.Enabled = false end
+		end)
+	end
+
+	local function callout(text, color, subtitle)
+		if isRemote() then return end
+		local holder = gframe({ Size = UDim2.fromScale(1, 0.22), Position = UDim2.fromScale(0, 0.62), BackgroundTransparency = 1, Parent = screenFx })
+		local main = glabel({
+			Size = UDim2.fromScale(1, 0.62), Text = text, TextColor3 = WHITE, TextScaled = true,
+			TextStrokeColor3 = color, TextStrokeTransparency = 0, Parent = holder,
+		})
+		local scale = make("UIScale", { Scale = 2.2, Parent = main })
+		tween(scale, 0.25, { Scale = 1 }, Enum.EasingStyle.Back)
+		local sub = glabel({
+			Size = UDim2.fromScale(1, 0.26), Position = UDim2.fromScale(0, 0.66),
+			Text = subtitle or "", TextColor3 = color, TextScaled = true, Parent = holder,
+		})
+		task.delay(1.1, function()
+			if not holder.Parent then return end
+			tween(main, 0.3, { TextTransparency = 1, TextStrokeTransparency = 1 })
+			tween(sub, 0.3, { TextTransparency = 1, TextStrokeTransparency = 1 })
+			expire(holder, 0.3)
+		end)
+	end
+
+	local function letterbox(scope)
+		if isRemote() then return function() end end
+		local top = gframe({ Size = UDim2.fromScale(1, 0), BackgroundColor3 = BLACK, Parent = screenFx })
+		local bottom = gframe({ Size = UDim2.fromScale(1, 0), AnchorPoint = Vector2.new(0, 1), Position = UDim2.fromScale(0, 1), BackgroundColor3 = BLACK, Parent = screenFx })
+		tween(top, 0.35, { Size = UDim2.fromScale(1, 0.1) })
+		tween(bottom, 0.35, { Size = UDim2.fromScale(1, 0.1) })
+		local closed = false
+		local function close()
+			if closed then return end
+			closed = true
+			tween(top, 0.3, { Size = UDim2.fromScale(1, 0) })
+			tween(bottom, 0.3, { Size = UDim2.fromScale(1, 0) })
+			expire(top, 0.3)
+			expire(bottom, 0.3)
+		end
+		table.insert(scope.cleanups, close)
+		return close
+	end
+
+	local function fase(nome, habilidade)
+		if isRemote() then return end
+		local cb = G.aoFase
+		if type(cb) == "function" then
+			task.spawn(function() pcall(cb, nome, habilidade) end)
+		end
+	end
+
+	local function characterModel(p)
+		local model = p:FindFirstAncestorOfClass("Model")
+		while model do
+			if model:FindFirstChildOfClass("Humanoid") then return model end
+			model = model:FindFirstAncestorOfClass("Model")
+		end
+		return nil
+	end
+
+	local function excluidos()
+		local lista = { fx }
+		if player.Character then table.insert(lista, player.Character) end
+		for _, nome in ipairs({ "DynamicFingersFolder", "PegarFolder", "DynamicClonesFolder", "EMOTEZ_ITENS", "TeleporteVFX" }) do
+			local f = workspace:FindFirstChild(nome)
+			if f then table.insert(lista, f) end
+		end
+		return lista
+	end
+
+	local function targetsInRadius(position, radius)
+		if isRemote() then return {}, {} end
+		local params = OverlapParams.new()
+		params.FilterType = Enum.RaycastFilterType.Exclude
+		params.FilterDescendantsInstances = excluidos()
+		local found, models, seen = {}, {}, {}
+		for _, p in ipairs(workspace:GetPartBoundsInRadius(position, radius, params)) do
+			local root = p.AssemblyRootPart
+			if root and not root.Anchored and not seen[root] then
+				seen[root] = true
+				local model = characterModel(root)
+				if not (model and Players:GetPlayerFromCharacter(model)) then
+					table.insert(found, root)
+					if model and #models < 8 then table.insert(models, model) end
+				end
+			end
+		end
+		return found, models
+	end
+
+	local function pushAway(center, radius, speed)
+		if isRemote() then return 0, {} end
+		local parts, models = targetsInRadius(center, radius)
+		for _, p in ipairs(parts) do
+			local offset = p.Position - center
+			local dir = offset.Magnitude > 0.1 and offset.Unit or Vector3.yAxis
+			p.AssemblyLinearVelocity = dir * speed + Vector3.new(0, speed * 0.35, 0)
+		end
+		return #parts, models
+	end
+
+	local function rayParams()
+		local params = RaycastParams.new()
+		params.FilterType = Enum.RaycastFilterType.Exclude
+		params.FilterDescendantsInstances = excluidos()
+		return params
+	end
+
+	local function aimPoint(maxDistance)
+		local camera = workspace.CurrentCamera
+		local origin = camera.CFrame.Position
+		local direction = camera.CFrame.LookVector * maxDistance
+		local hit = workspace:Raycast(origin, direction, rayParams())
+		return hit and hit.Position or origin + direction
+	end
+
+	local function aimDirection(from)
+		local rl = remoteLook()
+		if rl then return rl end
+		local offset = aimPoint(300) - from
+		if offset.Magnitude < 1 then return workspace.CurrentCamera.CFrame.LookVector end
+		return offset.Unit
+	end
+
+	local function face(root)
+		if isRemote() then return end
+		if not CONFIG.VIRAR_PARA_CAMERA then return end
+		local look = workspace.CurrentCamera.CFrame.LookVector * Vector3.new(1, 0, 1)
+		if look.Magnitude > 0.05 then
+			root.CFrame = CFrame.lookAt(root.Position, root.Position + look)
+		end
+	end
+
+	local function during(scope, seconds, step)
+		local elapsed = 0
+		while scope.ok() and elapsed < seconds do
+			local dt = RunService.Heartbeat:Wait()
+			if not scope.ok() then break end
+			elapsed = elapsed + dt
+			if step(dt, elapsed) == false then break end
+		end
+		return scope.ok()
+	end
+
+	local function own(scope, instance)
+		table.insert(scope.cleanups, function() instance:Destroy() end)
+		return instance
+	end
+
+	local function inward(center, color, radius)
+		local from = center + random:NextUnitVector() * radius
+		segment(from, from:Lerp(center, 0.35), color, 0.2, 0.15)
+	end
+
+	local function explosion(position, color, accent, radius, power, silent)
+		local _, models = pushAway(position, radius, power)
+		impactFrames(color, models)
+		if not silent then
+			sound("impact", 1, 1)
+			sound("impact", 0.8, 0.6)
+		end
+		flash(color, 0.55, 0.35)
+		speedLines(WHITE, 40)
+		shake(4)
+		kick(14)
+		local core = orb(position, radius * 0.3, WHITE)
+		light(core, color, 60, 8)
+		fade(core, 0.25, radius * 0.9)
+		fade(orb(position, radius * 0.4, color, 0.2), 0.5, radius * 1.7)
+		fade(orb(position, radius * 0.5, accent, 0.6), 0.7, radius * 2.4)
+		ring(CFrame.new(position), 3, radius * 1.8, accent, 0.55, 1.2)
+		ring(CFrame.new(position) * CFrame.Angles(math.rad(65), 0, math.rad(20)), 2, radius * 1.4, color, 0.45, 0.7)
+		burst(position, color, 90, 90, 3)
+		burst(position, accent, 40, 50, 1.6)
+		burst(position, Color3.fromRGB(80, 80, 90), 25, 30, 8, SMOKE)
+		arcs(position, radius, accent, 10)
+		debris(position, Color3.fromRGB(60, 55, 65), 22)
+	end
+
+	local function handPosition(char, root, side)
+		if CONFIG.SEGUIR_MAOS then
+			local prefix = side > 0 and "Right" or "Left"
+			local hand = char:FindFirstChild(prefix .. "Hand")
+			if hand then return hand.Position end
+			local arm = char:FindFirstChild(prefix .. " Arm")
+			if arm then return arm.CFrame:PointToWorldSpace(Vector3.new(0, -1.1, 0)) end
+		end
+		return root.CFrame:PointToWorldSpace(Vector3.new(side * 1.4, 0.9, -1.8))
+	end
+
+	local function palmPoint(char, root)
+		if CONFIG.SEGUIR_MAOS then
+			return (handPosition(char, root, -1) + handPosition(char, root, 1)) / 2 + root.CFrame.LookVector * 0.9 + root.CFrame.UpVector * 0.5
+		end
+		return root.CFrame:PointToWorldSpace(CONFIG.AZUL_POSICAO)
+	end
+
+	local function windVortex(scope, amount)
+		local streaks = {}
+		for i = 1, math.max(8, math.floor(amount * CONFIG.PARTICLES)) do
+			local holder = own(scope, part({ Size = Vector3.one * 0.05, Transparency = 1 }))
+			local a = make("Attachment", { Parent = holder })
+			local b = make("Attachment", { Parent = holder })
+			local trail = make("Trail", {
+				Attachment0 = a, Attachment1 = b, FaceCamera = true, Enabled = false,
+				Lifetime = random:NextNumber(0.22, 0.45), MinLength = 0.05,
+				Texture = CONFIG.WIND_TEXTURE,
+				TextureMode = Enum.TextureMode.Stretch,
+				TextureLength = 1,
+				LightEmission = 0.25, LightInfluence = 0,
+				Color = ColorSequence.new(Color3.new(1, 1, 1)),
+				Transparency = NumberSequence.new({
+					NumberSequenceKeypoint.new(0, CONFIG.WIND_TRANSPARENCY),
+					NumberSequenceKeypoint.new(0.5, math.min(1, CONFIG.WIND_TRANSPARENCY + 0.2)),
+					NumberSequenceKeypoint.new(1, 1),
+				}),
+				WidthScale = NumberSequence.new(1, 0),
+				Parent = holder,
+			})
+			streaks[i] = { holder = holder, a = a, b = b, trail = trail, x = 1, delay = random:NextNumber(0, 0.6) }
+		end
+
+		return function(dt, center, reach, inner)
+			for _, w in ipairs(streaks) do
+				if w.delay > 0 then
+					w.delay = w.delay - dt
+				else
+					if w.x >= 1 then
+						w.x = 0
+						w.trail.Enabled = false
+						w.trail:Clear()
+						w.axis = (random:NextUnitVector() * 0.8 + Vector3.yAxis).Unit
+						w.u = w.axis:Cross(math.abs(w.axis.X) < 0.9 and Vector3.xAxis or Vector3.zAxis).Unit
+						w.v = w.axis:Cross(w.u)
+						w.angle = random:NextNumber(0, math.pi * 2)
+						w.start = random:NextNumber(0.5, 1)
+						w.height = random:NextNumber(-0.45, 0.45)
+						w.time = random:NextNumber(0.5, 1.1)
+						local width = random:NextNumber(0.6, 2) * math.clamp(reach / 25, 0.15, 1.3)
+						w.a.Position = Vector3.new(0, width / 2, 0)
+						w.b.Position = Vector3.new(0, -width / 2, 0)
+						w.fresh = true
+					end
+					w.x = math.min(1, w.x + dt / w.time)
+					local left = 1 - w.x
+					local radius = inner + (reach * w.start - inner) * left ^ 1.6
+					w.angle = w.angle + dt * (3 + 11 * w.x * w.x)
+					local at = center
+						+ (w.u * math.cos(w.angle) + w.v * math.sin(w.angle)) * radius
+						+ w.axis * (w.height * reach * left * left)
+					w.holder.CFrame = CFrame.new(at)
+					if w.fresh then
+						w.fresh = false
+					else
+						w.trail.Enabled = true
+					end
+				end
+			end
+		end
+	end
+
+	local LAPSE_SHELLS = {
+		{ color = CYAN, scale = 0.7, transparency = 0.72 },
+		{ color = LIGHT_BLUE, scale = 0.86, transparency = 0.7 },
+		{ color = BLUE, scale = 1, transparency = 0.66 },
+	}
+	local LAPSE_CORE_SCALE = 0.5
+	local OUTLINE_SEGMENTS = 28
+
+	local function lapseOrb(scope, position)
+		local core = own(scope, orb(position, 0.1, WHITE, CONFIG.AZUL_CORE_TRANSPARENCY))
+		local shells = {}
+		for i, def in ipairs(LAPSE_SHELLS) do
+			local shell = own(scope, orb(position, 0.1, def.color, def.transparency))
+			shell.Material = CONFIG.AZUL_SHELL_MATERIAL
+			shells[i] = shell
+		end
+		local outlines = {}
+		if CONFIG.AZUL_SHELL_OUTLINE then
+			for i, def in ipairs(LAPSE_SHELLS) do
+				local list = {}
+				for k = 1, OUTLINE_SEGMENTS do
+					list[k] = own(scope, part({ Size = Vector3.one * 0.1, Position = position, Color = def.color, Transparency = 0.05 }))
+				end
+				outlines[i] = list
+			end
+		end
+		local lapse = { core = core, shells = shells }
+
+		function lapse.update(at, diameter)
+			local now = os.clock()
+			core.Position = at
+			core.Size = Vector3.one * diameter * LAPSE_CORE_SCALE
+			for i, shell in ipairs(shells) do
+				local pulse = 1 + math.sin(now * 11 + i * 2.1) * 0.035
+				local d = diameter * LAPSE_SHELLS[i].scale * pulse
+				shell.Position = at
+				shell.Size = Vector3.one * d
+
+				local list = outlines[i]
+				if list then
+					local r = d / 2
+					local thick = math.max(0.06, diameter * 0.02)
+					local spin = CFrame.new(at) * CFrame.Angles(i * 1.1, now * (i % 2 == 0 and -1 or 1) * (1.5 + i), i * 0.7)
+					for k, p in ipairs(list) do
+						p.Size = Vector3.new(thick, thick, 2 * math.pi * r / #list * 1.1)
+						p.CFrame = spin * CFrame.Angles(0, k / #list * math.pi * 2, 0) * CFrame.new(r, 0, 0)
+					end
+				end
+			end
+		end
+
+		function lapse.hide()
+			core.Transparency = 1
+			for _, shell in ipairs(shells) do shell.Transparency = 1 end
+			for _, list in ipairs(outlines) do
+				for _, p in ipairs(list) do p.Transparency = 1 end
+			end
+		end
+
+		return lapse
+	end
+
+	local function claimSimulation()
+		if isRemote() then return function() end, function() end end
+		local previous
+		pcall(function() previous = gethiddenproperty(player, "SimulationRadius") end)
+		local function apply()
+			pcall(function() sethiddenproperty(player, "SimulationRadius", 1e9) end)
+			pcall(function() player.MaximumSimulationRadius = 1e9 end)
+			if setsimulationradius then pcall(setsimulationradius, 1e9, 1e9) end
+		end
+		local function release()
+			if previous then pcall(function() sethiddenproperty(player, "SimulationRadius", previous) end) end
+		end
+		apply()
+		return apply, release
+	end
+
+	local function debrisSource(hit)
+		local instance = hit.Instance
+		if instance:IsA("Terrain") then
+			return workspace.Terrain:GetMaterialColor(hit.Material), hit.Material, nil
+		end
+		return instance.Color, instance.Material, instance
+	end
+
+	local function newDebrisState()
+		return { list = {}, taken = {}, takenCount = 0, spawned = 0 }
+	end
+
+	local function restoreTaken(state)
+		for source, saved in pairs(state.taken) do
+			if source.Parent then
+				source.LocalTransparencyModifier = saved.modifier
+				source.CanCollide = saved.collide
+			end
+		end
+		table.clear(state.taken)
+		state.takenCount = 0
+	end
+
+	local function copyOf(source)
+		local ok, copy = pcall(function() return source:Clone() end)
+		if not ok or not copy then return nil end
+		for _, d in ipairs(copy:GetDescendants()) do
+			if d:IsA("LuaSourceContainer") or d:IsA("JointInstance") or d:IsA("Constraint") or d:IsA("Attachment") then
+				d:Destroy()
+			end
+		end
+		copy.Anchored = true
+		copy.CanCollide = false
+		copy.CanQuery = false
+		copy.CanTouch = false
+		copy.CastShadow = false
+		copy.Parent = fx
+		return copy
+	end
+
+	local function spawnDebris(scope, state, position, reach, clock, orbitSize)
+		if isRemote() then return end
+		local flat = Vector3.new(random:NextNumber(-1, 1), 0, random:NextNumber(-1, 1))
+		if flat.Magnitude < 0.05 then return end
+		local origin = position + flat.Unit * random:NextNumber(0, reach)
+		local hit = workspace:Raycast(origin, Vector3.new(0, -(reach + 10), 0), rayParams())
+		if not hit or position.Y - hit.Position.Y > reach then return end
+		local instance = hit.Instance
+		if not instance.Anchored or instance.Transparency > 0.9 or characterModel(instance) then return end
+
+		local color, material, source = debrisSource(hit)
+		local piece
+		local realSource
+		if source and not state.taken[source] and state.takenCount < CONFIG.AZUL_MAX_REAL
+			and math.max(source.Size.X, source.Size.Y, source.Size.Z) <= CONFIG.AZUL_PART_MAX then
+			piece = copyOf(source)
+			if piece then
+				realSource = source
+				state.taken[source] = { modifier = source.LocalTransparencyModifier, collide = source.CanCollide }
+				state.takenCount = state.takenCount + 1
+				source.LocalTransparencyModifier = 1
+				source.CanCollide = false
+			end
+		end
+		if not piece then
+			piece = part({
+				Size = Vector3.one * random:NextNumber(0.5, 1.8),
+				CFrame = CFrame.new(hit.Position + Vector3.new(0, 0.3, 0)) * CFrame.Angles(random:NextNumber(0, 6), random:NextNumber(0, 6), 0),
+				Color = color,
+				Material = material,
+			})
+		end
+		own(scope, piece)
+
+		local list = state.list
+		if #list >= math.max(8, math.floor(CONFIG.AZUL_MAX_DEBRIS * CONFIG.PARTICLES)) then
+			local oldest = table.remove(list, 1)
+			oldest.part:Destroy()
+		end
+		table.insert(list, {
+			part = piece,
+			axis = (random:NextUnitVector() + Vector3.yAxis * 1.4).Unit,
+			phase = random:NextNumber(0, 6.3),
+			radius = random:NextNumber(orbitSize * 0.8, orbitSize * 2.2),
+			speed = random:NextNumber(3, 7),
+			spin = random:NextUnitVector(),
+			born = clock,
+			real = realSource ~= nil,
+		})
+		state.spawned = state.spawned + 1
+		if state.spawned % 3 == 0 then
+			burst(hit.Position, color, 4, 12, 3, SMOKE)
+		end
+	end
+
+	local function azul(scope, root, char)
+		local ab = scope.ab
+
+		fase("azulCriar", ab.nome)
+		local S = remoteState() or KAME
+		S.azulT0, S.azulAlvo = os.clock(), nil
+		table.insert(scope.cleanups, function() S.azulT0, S.azulAlvo = nil, nil end)
+		face(root)
+		local wind = windVortex(scope, 44)
+		local lapse = lapseOrb(scope, palmPoint(char, root))
+		light(lapse.core, BLUE, 40, 6)
+		sound("charge", 0.9, 0.9)
+		callout("AZUL", BLUE, "術式順転「蒼」")
+		local carga = CONFIG.AZUL_CARGA
+		local amount, nextArc, chargeSize = 0, 0, 0.3
+		if not during(scope, carga, function(dt, t)
+			face(root)
+			amount = math.min(1, t / carga)
+			local grow = math.min(1, t / 0.65)
+			local at = palmPoint(char, root)
+			wind(dt, at, 5 + amount * 11, 0.3)
+
+			if random:NextNumber() < 0.5 then
+				lightning(handPosition(char, root, random:NextNumber() < 0.5 and -1 or 1), at, CYAN, 0.35, 0.1)
+			end
+			chargeSize = 0.3 + grow * 0.9 + amount * 0.9 + math.sin(t * 38) * 0.12
+			lapse.update(at, chargeSize)
+			inward(at, CYAN, 2 + amount * 5)
+			if t > nextArc then
+				nextArc = t + 0.09
+				arcs(at, 1 + amount * 2, CYAN, 2)
+			end
+			if not isRemote() then fovZoom = -9 * amount end
+			shake(amount * 0.4)
+		end) then return end
+		if not isRemote() then fovZoom = 0 end
+
+		fase("azulSoltar", ab.nome)
+		if not during(scope, 0.14, function(dt)
+			face(root)
+			local at = palmPoint(char, root)
+			wind(dt, at, 14, 0.5)
+			lapse.update(at, chargeSize)
+		end) then return end
+		sound("release", 1, 0.7)
+		impactFrames(BLUE)
+		speedLines(CYAN, 35)
+		kick(14)
+		shake(2.5)
+
+		local size = 5 + amount * 4
+
+		local startSize = chargeSize
+
+		local dstate = newDebrisState()
+		local nextDebris = 0
+		local claim, releaseClaim = claimSimulation()
+
+		local function orbit(axis, angle)
+			local u = axis:Cross(math.abs(axis.X) < 0.9 and Vector3.xAxis or Vector3.zAxis).Unit
+			local v = axis:Cross(u)
+			return u * math.cos(angle) + v * math.sin(angle), v * math.cos(angle) - u * math.sin(angle)
+		end
+
+		local position, velocity = lapse.core.Position, aimDirection(lapse.core.Position) * 90
+		local bodies, count = {}, 0
+		local nextScan, clock, nextRing = 0, 0, 0
+		local collapsing = false
+		local radius = CONFIG.AZUL_RADIUS
+
+		table.insert(scope.cleanups, function()
+			ab.controlando, ab.fire = false, false
+			restoreTaken(dstate)
+			releaseClaim()
+			for _, body in pairs(bodies) do
+				if body.humanoid and body.humanoid.Parent and body.humanoid.Health > 0 then
+					body.humanoid:ChangeState(Enum.HumanoidStateType.GettingUp)
+				end
+			end
+		end)
+
+		local ghosted = {}
+		local function ghost(rootPart)
+			if not CONFIG.AZUL_FANTASMA then return end
+			local ok, parts = pcall(rootPart.GetConnectedParts, rootPart, true)
+			if not ok then parts = { rootPart } end
+			for i, q in ipairs(parts) do
+				if i > 48 then break end
+				if ghosted[q] == nil then
+					ghosted[q] = q.CanCollide
+					q.CanCollide = false
+				end
+			end
+		end
+		local function unghost()
+			for q, was in pairs(ghosted) do
+				if q.Parent then q.CanCollide = was end
+			end
+			table.clear(ghosted)
+		end
+		table.insert(scope.cleanups, unghost)
+
+		local function soltarLocal()
+			for p, body in pairs(bodies) do
+				if body.isLocal then
+					body.isLocal = false
+					if p.Parent then
+						p.Anchored = false
+						p.AssemblyLinearVelocity = body.vel
+					end
+				end
+			end
+		end
+		table.insert(scope.cleanups, soltarLocal)
+
+		local function capture()
+			for _, p in ipairs(targetsInRadius(position, radius)) do
+				if count >= CONFIG.AZUL_MAX_BODIES then break end
+				if not bodies[p] then
+					ghost(p)
+					local model = characterModel(p)
+					local humanoid = model and model:FindFirstChildOfClass("Humanoid")
+					if humanoid then humanoid:ChangeState(Enum.HumanoidStateType.Physics) end
+					count = count + 1
+					bodies[p] = {
+						humanoid = humanoid,
+						axis = (random:NextUnitVector() + Vector3.yAxis * 1.4).Unit,
+						phase = random:NextNumber(0, 6.3),
+						radius = size * 0.6 + random:NextNumber(1, 7) + math.min(p.Size.Magnitude * 0.4, 12),
+						speed = random:NextNumber(2.5, 5.5),
+						tumble = random:NextUnitVector() * random:NextNumber(2, 8),
+						age = 0,
+						vel = p.AssemblyLinearVelocity,
+						isLocal = CONFIG.AZUL_ANCORA_LOCAL,
+					}
+					if CONFIG.AZUL_ANCORA_LOCAL then p.Anchored = true end
+				end
+			end
+		end
+
+		local function simulate(dt)
+			clock = clock + dt
+			wind(dt, position, math.min(radius * 0.7, 20 + size * 3), size * 0.45)
+			local grown = startSize + (size - startSize)
+				* TweenService:GetValue(math.min(1, clock / 0.35), Enum.EasingStyle.Back, Enum.EasingDirection.Out)
+			lapse.update(position, grown)
+
+			local lean = CFrame.Angles(math.clamp(velocity.Z / 120, -1, 1), 0, math.clamp(-velocity.X / 120, -1, 1))
+
+			local ground = workspace:Raycast(position, Vector3.new(0, -45, 0), rayParams())
+
+			nextDebris = nextDebris - dt
+			if nextDebris <= 0 and not collapsing then
+				nextDebris = 0.06
+				spawnDebris(scope, dstate, position, CONFIG.AZUL_GROUND_REACH, clock, size)
+			end
+			for _, c in ipairs(dstate.list) do
+				local age = clock - c.born
+				local dir = orbit(c.axis, c.phase + clock * c.speed)
+				local goal = position + dir * c.radius
+				local rate = 1.5 + math.min(age, 1.5) * 3
+				local at = c.part.Position:Lerp(goal, 1 - math.exp(-dt * rate))
+				c.part.CFrame = CFrame.new(at) * CFrame.fromAxisAngle(c.spin, clock * c.speed)
+			end
+
+			claim()
+			nextScan = nextScan - dt
+			if nextScan <= 0 then
+				nextScan = 0.08
+				capture()
+			end
+			for p, body in pairs(bodies) do
+				if not p.Parent or (p.Anchored and not body.isLocal) then
+					bodies[p] = nil
+					count = count - 1
+				elseif body.isLocal then
+					body.age = body.age + dt
+					body.radius = math.max(size * 0.55, body.radius - dt * 0.7)
+					local dir, tangent = orbit(body.axis, body.phase + clock * body.speed)
+					local goal = position + dir * body.radius
+					local forca = CONFIG.AZUL_FORCA
+					local wanted = (goal - p.Position) * 6 * forca + tangent * body.radius * body.speed + velocity * 0.8
+					local teto = 230 * forca
+					if wanted.Magnitude > teto then wanted = wanted.Unit * teto end
+					local grip = 1 - math.exp(-dt * (6 + 18 * math.min(1, body.age * 3)) * forca)
+					body.vel = body.vel:Lerp(wanted, grip)
+					local cf = p.CFrame
+					local spin = body.tumble.Magnitude > 0.01 and CFrame.fromAxisAngle(body.tumble.Unit, body.tumble.Magnitude * dt) or CFrame.identity
+					p.CFrame = CFrame.new(cf.Position + body.vel * dt) * (spin * cf.Rotation)
+				else
+					body.age = body.age + dt
+					body.radius = math.max(size * 0.55, body.radius - dt * 0.7)
+					local dir, tangent = orbit(body.axis, body.phase + clock * body.speed)
+					local goal = position + dir * body.radius
+					local forca = CONFIG.AZUL_FORCA
+					local wanted = (goal - p.Position) * 6 * forca + tangent * body.radius * body.speed + velocity * 0.8
+					local teto = 230 * forca
+					if wanted.Magnitude > teto then wanted = wanted.Unit * teto end
+					local grip = 1 - math.exp(-dt * (6 + 18 * math.min(1, body.age * 3)) * forca)
+					p.AssemblyLinearVelocity = p.AssemblyLinearVelocity:Lerp(wanted, grip) + Vector3.new(0, workspace.Gravity * dt, 0)
+					p.AssemblyAngularVelocity = p.AssemblyAngularVelocity:Lerp(body.tumble, grip)
+				end
+			end
+
+			inward(position, CYAN, size * 3)
+			inward(position, BLUE, size * 2)
+			if clock > nextRing then
+				nextRing = clock + 0.2
+				ring(CFrame.new(position) * lean, size * 2.6, size * 0.5, BLUE, 0.4, 0.3)
+				arcs(position, size * 1.1, CYAN, 3)
+				if ground then
+					burst(ground.Position, (debrisSource(ground)), 4, 14, 4, SMOKE)
+				end
+			end
+			if (root.Position - position).Magnitude < 50 then shake(0.45) end
+		end
+
+		fase("azulControla", ab.nome)
+		ab.controlando, ab.fire = true, false
+
+		if not during(scope, CONFIG.AZUL_DURATION, function(dt)
+			dt = math.min(dt, 1 / 30)
+			face(root)
+			local look = remoteLook() or workspace.CurrentCamera.CFrame.LookVector
+			local from = root.Position + Vector3.new(0, 3, 0)
+			local goal = from + look * CONFIG.AZUL_DISTANCE
+			local wall = workspace:Raycast(from, goal - from, rayParams())
+			if wall and wall.Instance.Anchored then
+				goal = wall.Position + wall.Normal * size * 0.6
+			end
+			velocity = velocity + (goal - position) * 30 * dt
+			velocity = velocity * math.exp(-4.2 * dt)
+			position = position + velocity * dt
+			S.azulAlvo = position
+			simulate(dt)
+			return not ab.fire
+		end) then return end
+
+		ab.controlando = false
+		fase("azulFinal", ab.nome)
+		collapsing = true
+		sound("charge", 1, 1.5)
+		if not isRemote() then camPullPoint = position end
+		table.insert(scope.cleanups, function()
+			if not isRemote() then camPull, fovZoom = 0, 0 end
+		end)
+
+		local fullSize = size
+		local nextImplode = 0
+		if not during(scope, 0.75, function(dt, t)
+			local a = math.min(1, t / 0.75)
+			velocity = velocity * math.exp(-10 * dt)
+			position = position + velocity * dt
+			if not isRemote() then camPullPoint = position end
+
+			size = fullSize * (1 + 0.18 * math.sin(math.min(1, a * 2.5) * math.pi)) * (1 - a ^ 3 * 0.94)
+			for _, body in pairs(bodies) do
+				body.radius = body.radius * math.exp(-3.5 * a * dt)
+			end
+			for _, c in ipairs(dstate.list) do
+				c.radius = c.radius * math.exp(-4 * a * dt)
+			end
+			simulate(dt)
+			wind(dt * 1.5, position, 24, 0.2)
+			if not isRemote() then camPull = a * a end
+			if not isRemote() then fovZoom = -7 * a * a * CONFIG.AZUL_CAMERA_PULL end
+			if t > nextImplode then
+				nextImplode = t + 0.12
+				ring(CFrame.lookAt(position, workspace.CurrentCamera.CFrame.Position) * CFrame.Angles(math.pi / 2, 0, 0), 16, 0.5, CYAN, 0.2, 0.2)
+			end
+			shake(a * 0.7)
+		end) then return end
+
+		lapse.hide()
+		for _, c in ipairs(dstate.list) do
+			tween(c.part, 0.5, { Position = c.part.Position - Vector3.new(0, 8, 0), Transparency = 1, Size = Vector3.one * 0.05 }, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
+		end
+		soltarLocal()
+		local _, models = pushAway(position, fullSize + 8, 28)
+		impactFrames(BLUE, models)
+		flash(CYAN, 0.3, 0.25)
+		sound("impact", 0.9, 1.3)
+		sound("ping", 0.7, 0.5)
+		local spark = orb(position, 0.5, WHITE)
+		light(spark, CYAN, 50, 8)
+		fade(spark, 0.18, 5)
+		fade(orb(position, 1, CYAN, 0.55), 0.35, fullSize * 2.2)
+		ring(CFrame.new(position), 0.5, fullSize * 2.8, WHITE, 0.4, 0.35)
+		ring(CFrame.lookAt(position, workspace.CurrentCamera.CFrame.Position) * CFrame.Angles(math.pi / 2, 0, 0), 0.5, fullSize * 2, CYAN, 0.35, 0.3)
+		burst(position, CYAN, 45, 45, 1.2)
+		shake(2.2)
+
+		during(scope, 0.45, function(_, t)
+			local a = math.min(1, t / 0.45)
+			local left = (1 - a) ^ 2
+			if not isRemote() then camPull = left * math.cos(a * math.pi * 1.5) end
+			if not isRemote() then fovZoom = (-7 * left * math.cos(a * math.pi * 2)) * CONFIG.AZUL_CAMERA_PULL end
+		end)
+		if not isRemote() then camPull, fovZoom = 0, 0 end
+	end
+
+	local AZUL_NUCLEO = Color3.fromRGB(2, 10, 36)
+	local VERMELHO = Color3.fromRGB(255, 60, 50)
+	local VERMELHO_NUCLEO = Color3.fromRGB(36, 4, 4)
+
+	local GLOW_LAYERS = {
+		{ 1.12, 0.86 }, { 1.25, 0.90 }, { 1.4, 0.93 }, { 1.6, 0.95 },
+		{ 1.85, 0.965 }, { 2.2, 0.975 }, { 2.7, 0.985 },
+	}
+	local GLOW_ORB = { { 1.12, 0.88 }, { 1.3, 0.93 }, { 1.6, 0.965 }, { 2.1, 0.982 } }
+
+	local function glowCreate(scope, position, diameter, color, defs)
+		defs = defs or GLOW_LAYERS
+		local layers = { defs = defs }
+		if CONFIG.ROXO_GLOW_INTENSITY <= 0 then return layers end
+		for i, def in ipairs(defs) do
+			local l = own(scope, orb(position, diameter * def[1], color, def[2]))
+			layers[i] = l
+		end
+		return layers
+	end
+
+	local function glowSet(layers, position, diameter)
+		for i, l in ipairs(layers) do
+			l.Position = position
+			if diameter then l.Size = Vector3.one * diameter * layers.defs[i][1] end
+		end
+	end
+
+	local function glowSize(layers, diameter, time, style)
+		for i, l in ipairs(layers) do
+			tween(l, time, { Size = Vector3.one * diameter * layers.defs[i][1] }, style)
+		end
+	end
+
+	local function glowDestroy(layers)
+		for _, l in ipairs(layers) do l:Destroy() end
+	end
+
+	local function glowBloom(scope)
+		if CONFIG.ROXO_GLOW_INTENSITY <= 0 then return nil end
+		local b = own(scope, make("BloomEffect", { Intensity = 0, Size = 42, Threshold = 0.65, Parent = (isRemote() and fx or Lighting) }))
+		tween(b, 0.6, { Intensity = CONFIG.ROXO_GLOW_INTENSITY })
+		return b
+	end
+
+	local function roxoOrb(scope, position, diameter, core, rim, glow)
+		local body = own(scope, orb(position, diameter, core))
+		body.Material = Enum.Material.SmoothPlastic
+		local shell = own(scope, orb(position, diameter * 1.1, rim))
+		shell.Material = Enum.Material.ForceField
+		shell.Transparency = 0.5
+		local halo = own(scope, orb(position, diameter * 2.2, glow, 0.96))
+		light(body, glow, 30, 6)
+		local layers = glowCreate(scope, position, diameter, glow, GLOW_ORB)
+		return { body = body, shell = shell, halo = halo, glow = layers, diameter = diameter }
+	end
+
+	local function roxoMove(o, position)
+		o.body.Position = position
+		o.shell.Position = position
+		o.halo.Position = position
+		glowSet(o.glow, position)
+	end
+
+	local function roxoSize(o, diameter, time, style)
+		tween(o.body, time, { Size = Vector3.one * diameter }, style)
+		tween(o.shell, time, { Size = Vector3.one * diameter * 1.1 }, style)
+		tween(o.halo, time, { Size = Vector3.one * diameter * 2.2 }, style)
+		glowSize(o.glow, diameter, time, style)
+	end
+
+	local function roxoDestroy(o)
+		o.body:Destroy()
+		o.shell:Destroy()
+		o.halo:Destroy()
+		glowDestroy(o.glow)
+	end
+
+	local function tocarId(id, volume, speed)
+		local s = make("Sound", {
+			SoundId = "rbxassetid://" .. id,
+			Volume = (volume or 1) * CONFIG.VOLUME,
+			PlaybackSpeed = speed or 1,
+			Parent = soundParent(),
+		})
+		if remoteCtx() then
+			s.RollOffMode = Enum.RollOffMode.InverseTapered
+			s.RollOffMinDistance = 10
+			s.RollOffMaxDistance = 140
+		end
+		s:Play()
+		s.Ended:Connect(function() s:Destroy() end)
+		expire(s, 20)
+	end
+
+	local function raioVivo(a, b, color, amplitude, espessura, ramificar)
+		local dist = (b - a).Magnitude
+		if dist < 0.5 then return end
+		local dir = (b - a).Unit
+		local ref = math.abs(dir.Y) > 0.9 and Vector3.xAxis or Vector3.yAxis
+		local u = dir:Cross(ref).Unit
+		local v = dir:Cross(u).Unit
+		local n = math.max(8, math.floor(dist / 1.2))
+		local pts = { a }
+		for i = 1, n - 1 do
+			local f = i / n
+			local env = math.sin(f * math.pi)
+			local off = (u * random:NextNumber(-1, 1) + v * random:NextNumber(-1, 1)) * amplitude * env
+			table.insert(pts, a:Lerp(b, f + random:NextNumber(-0.25, 0.25) / n) + off)
+		end
+		table.insert(pts, b)
+		local function seg(p0, p1, grossura)
+			local len = (p1 - p0).Magnitude
+			if len < 0.05 then return end
+			local cf = CFrame.lookAt(p0:Lerp(p1, 0.5), p1)
+			local glow = part({ Size = Vector3.new(grossura * 2.6, grossura * 2.6, len * 1.15), CFrame = cf, Color = color, Transparency = 0.55 })
+			local core = part({ Size = Vector3.new(grossura, grossura, len * 1.15), CFrame = cf, Color = Color3.new(1, 1, 1) })
+			tween(glow, 0.14, { Transparency = 1 })
+			tween(core, 0.12, { Transparency = 1 })
+			expire(glow, 0.16)
+			expire(core, 0.16)
+		end
+		for i = 1, #pts - 1 do
+			seg(pts[i], pts[i + 1], espessura)
+			if ramificar and i > 1 and i < #pts - 1 and random:NextNumber() < 0.3 then
+				local from = pts[i]
+				local dirR = (dir + (u * random:NextNumber(-1, 1) + v * random:NextNumber(-1, 1)) * 1.2).Unit
+				local mid = from + dirR * dist * 0.12 + (u * random:NextNumber(-1, 1)) * amplitude * 0.3
+				local tip = mid + dirR * dist * 0.1 + (v * random:NextNumber(-1, 1)) * amplitude * 0.3
+				seg(from, mid, espessura * 0.6)
+				seg(mid, tip, espessura * 0.4)
+			end
+		end
+	end
+
+	local function raiosMundo(center, radius, color, count)
+		local desenhados = 0
+		for _ = 1, math.ceil(count * CONFIG.PARTICLES) * 3 do
+			if desenhados >= math.ceil(count * CONFIG.PARTICLES) then break end
+			local dir = random:NextUnitVector()
+			local hit = workspace:Raycast(center, dir * radius * 1.6, rayParams())
+			if hit then
+				desenhados = desenhados + 1
+				raioVivo(center, hit.Position, color, radius * 0.12, 0.12, true)
+				local tang = hit.Normal:Cross(random:NextUnitVector())
+				if tang.Magnitude > 0.05 then
+					raioVivo(hit.Position, hit.Position + tang.Unit * radius * 0.5, color, radius * 0.05, 0.08, false)
+				end
+				if random:NextNumber() < 0.4 then
+					pushAway(hit.Position, 5, 22)
+				end
+			end
+		end
+	end
+
+	local function roxoImpact(color, targets, caster)
+		if isRemote() then return end
+		if not CONFIG.IMPACT_FRAMES then return end
+		gradeToken = gradeToken + 1
+		local token = gradeToken
+		task.spawn(function()
+			local highlights = {}
+			local lista = {}
+			for _, model in ipairs(targets or {}) do table.insert(lista, model) end
+			if caster then table.insert(lista, caster) end
+			for _, model in ipairs(lista) do
+				table.insert(highlights, make("Highlight", {
+					Adornee = model, FillTransparency = 0, OutlineTransparency = 0,
+					DepthMode = Enum.HighlightDepthMode.Occluded, Parent = fx,
+				}))
+			end
+			local steps = {
+				{ -1, 3, 0.15, WHITE, BLACK, WHITE },
+				{ -1, -3, 0.25, WHITE, WHITE, BLACK },
+				{ -1, 3, 0.15, WHITE, BLACK, WHITE },
+				{ -1, -3, 0.25, WHITE, WHITE, BLACK },
+				{ -0.4, 1.5, 0.1, color, BLACK, color },
+			}
+			for _, st in ipairs(steps) do
+				if token ~= gradeToken or not alive then break end
+				grade.Saturation, grade.Contrast, grade.Brightness, grade.TintColor = st[1], st[2], st[3], st[4]
+				grade.Enabled = true
+				for _, h in ipairs(highlights) do
+					h.FillColor, h.OutlineColor = st[5], st[6]
+				end
+				task.wait(0.07)
+			end
+			for _, h in ipairs(highlights) do h:Destroy() end
+			if token == gradeToken and grade.Parent then grade.Enabled = false end
+		end)
+	end
+
+	local function roxo(scope, root)
+		local closeBars = letterbox(scope)
+		local tint = own(scope, make("ColorCorrectionEffect", { Parent = (isRemote() and fx or Lighting) }))
+		tween(tint, 0.5, { Brightness = -0.25, Contrast = 0.25, Saturation = -0.3 })
+		face(root)
+		local vento = windVortex(scope, 14)
+		glowBloom(scope)
+
+		local function hand(x, y, z)
+			return root.CFrame:PointToWorldSpace(Vector3.new(x, y, z))
+		end
+		local blue = roxoOrb(scope, hand(-5, 1, CONFIG.ROXO_ORBS_Z), 0.2, AZUL_NUCLEO, CYAN, BLUE)
+		local red = roxoOrb(scope, hand(5, 1, CONFIG.ROXO_ORBS_Z), 0.2, VERMELHO_NUCLEO, ORANGE, VERMELHO)
+		roxoSize(blue, 4, 0.5, Enum.EasingStyle.Back)
+		roxoSize(red, 4, 0.5, Enum.EasingStyle.Back)
+
+		fase("roxoJunta", scope.ab.nome)
+		sound("charge", 1, 0.8)
+		callout("AZUL  +  VERMELHO", PURPLE, "虚式")
+		during(scope, CONFIG.ROXO_JUNTA, function(dt, t)
+			face(root)
+			if not isRemote() then root.AssemblyLinearVelocity = Vector3.zero end
+			local bp = hand(-5, 1 + math.sin(t * 6) * 0.4, CONFIG.ROXO_ORBS_Z)
+			local rp = hand(5, 1 - math.sin(t * 6) * 0.4, CONFIG.ROXO_ORBS_Z)
+			roxoMove(blue, bp)
+			roxoMove(red, rp)
+			vento(dt, hand(0, 1, CONFIG.ROXO_ORBS_Z), 6, 1.5)
+			inward(bp, CYAN, 4)
+			inward(rp, ORANGE, 4)
+			if not isRemote() then fovZoom = -14 * math.min(1, t / CONFIG.ROXO_JUNTA) end
+			shake(0.4)
+		end)
+
+		fase("roxoFunde", scope.ab.nome)
+		sound("charge", 1, 1.3)
+		local nextArc = 0
+		during(scope, CONFIG.ROXO_FUNDE, function(dt, t)
+			face(root)
+			if not isRemote() then root.AssemblyLinearVelocity = Vector3.zero end
+			local a = math.min(1, t / CONFIG.ROXO_FUNDE)
+			local spread = 5 * (1 - a * a)
+			local angle = a * a * math.pi * 6
+			local offset = Vector3.new(math.cos(angle) * spread, math.sin(angle) * spread * 0.5, 0)
+			local depth = CONFIG.ROXO_ORBS_Z + 2 * a
+			roxoMove(blue, hand(-offset.X, 1 - offset.Y, depth))
+			roxoMove(red, hand(offset.X, 1 + offset.Y, depth))
+			vento(dt, hand(0, 1, depth), 6 + a * 4, 1.5)
+			if t > nextArc then
+				nextArc = t + 0.07
+				raioVivo(blue.body.Position, red.body.Position, PINK, 1.6, 0.2, true)
+				raiosMundo(hand(0, 1, depth), 4 + a * 8, PINK, 3)
+			end
+			shake(0.5 + a * 1.5)
+		end)
+		if not scope.ok() then return end
+		roxoDestroy(blue)
+		roxoDestroy(red)
+
+		local position = hand(0, 1.5, CONFIG.ROXO_NASCE_Z)
+		impactFrames(PURPLE)
+		flash(WHITE, 0.9, 0.5)
+		sound("impact", 1, 1.4)
+		local core = own(scope, orb(position, 1, WHITE))
+		local inner = own(scope, orb(position, 2, PURPLE, 0.2))
+		local outer = own(scope, orb(position, 3, PINK, 0.93))
+		local aura = glowCreate(scope, position, 3, PURPLE)
+		light(inner, PURPLE, 60, 8)
+		tween(core, 0.45, { Size = Vector3.one * 7 }, Enum.EasingStyle.Back)
+		tween(inner, 0.45, { Size = Vector3.one * 12 }, Enum.EasingStyle.Back)
+		tween(outer, 0.45, { Size = Vector3.one * 18 }, Enum.EasingStyle.Back)
+		glowSize(aura, 12, 0.45, Enum.EasingStyle.Back)
+		ring(CFrame.new(position), 2, 24, PINK, 0.5, 0.8)
+		if not during(scope, CONFIG.ROXO_CARGA, function(dt)
+			inward(position, PINK, 20)
+			vento(dt, position, 18, 7)
+			raiosMundo(position, 10, PURPLE, 2)
+			shake(1.5)
+		end) then return end
+
+		fase("roxoSolta", scope.ab.nome)
+		callout("ROXO", PURPLE, "虚式「茈」")
+		local direction = root.CFrame.LookVector
+		local _, models = targetsInRadius(position + direction * 25, 30)
+		roxoImpact(PURPLE, models, root.Parent)
+		flash(PURPLE, 0.7, 0.4)
+		tocarId("99096916544234", 1.2, 1)
+		speedLines(PINK, 70)
+		if not isRemote() then fovZoom = 0 end
+		kick(30)
+		shake(5)
+		closeBars()
+		tween(tint, 1.8, { Brightness = 0, Contrast = 0, Saturation = 0 })
+
+		local travelled, nextRing, nextCrater = 0, 0, 0
+		during(scope, 2.4, function(dt)
+			local step = 140 * dt
+			local previous = position
+			position = position + direction * step
+			travelled = travelled + step
+			core.Position, inner.Position, outer.Position = position, position, position
+			outer.Size = Vector3.one * (18 + math.sin(travelled) * 2)
+			glowSet(aura, position, 12 + math.sin(travelled * 0.8) * 1.2)
+			pushAway(position, 18, 190)
+			vento(dt, position, 24, 9)
+			fade(orb(previous, 13, PURPLE, 0.88), 0.5, 1)
+			raiosMundo(position, 16, PINK, 3)
+			if travelled > nextRing then
+				nextRing = nextRing + 22
+				ring(CFrame.lookAt(position, position + direction) * CFrame.Angles(math.pi / 2, 0, 0), 8, 26, PURPLE, 0.45, 0.8)
+			end
+			if travelled > nextCrater then
+				nextCrater = nextCrater + 12
+				local ground = workspace:Raycast(position, Vector3.new(0, -14, 0), rayParams())
+				if ground then
+					debris(ground.Position, ground.Instance.Color, 8)
+					burst(ground.Position, ground.Instance.Color, 8, 25, 5, SMOKE)
+				end
+			end
+			shake(1.5)
+			return travelled < 300
+		end)
+		if not scope.ok() then return end
+		explosion(position, PURPLE, PINK, 34, 200, true)
+	end
+
+	local function ligarEfeitos()
+		bloom.Enabled = true
+		bindCamera()
+	end
+
+	local function desligarEfeitos()
+		bloom.Enabled = false
+		unbindCamera()
+	end
+
+	local function iniciar(ab)
+		if ab.controlando then
+			ab.fire = true
+			return
+		end
+		local root, char = getRoot()
+		if not alive or not root or busy then return end
+		if os.clock() < ab.readyAt then return end
+		busy = true
+		ab.emUso = true
+		G.seq = (G.seq or 0) + 1
+		G.ativoAgora = ab
+		ab.fire = false
+		ab.readyAt = os.clock() + CONFIG[ab.cooldownKey]
+		ligarEfeitos()
+
+		local scope = { cleanups = {}, ab = ab }
+		function scope.ok()
+			return alive and not scope.stop and player.Character == char and getRoot() == root
+		end
+		activeScopes[scope] = true
+
+		task.spawn(function()
+			local ok, err = pcall(ab.run, scope, root, char)
+			for _, cleanup in ipairs(scope.cleanups) do pcall(cleanup) end
+			activeScopes[scope] = nil
+			if ab.recargaNoFim then ab.readyAt = os.clock() + CONFIG[ab.cooldownKey] end
+			ab.emUso = false
+			ab.controlando = false
+			busy = false
+			G.ativoAgora = nil
+			fovZoom = 0
+			fase("fim", ab.nome)
+			task.delay(1.2, function()
+				if alive and not busy then desligarEfeitos() end
+			end)
+			if not ok then warn("[Gojo] " .. ab.nome .. ": " .. tostring(err)) end
+		end)
+	end
+
+	local TAM = 56
+
+	local function criarBotao(ab, cfg)
+		local botao = btn({
+			Text = "", BackgroundColor3 = cfg.fundo, ClipsDescendants = true, Visible = false,
+			AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -84, 0, cfg.y), Size = UDim2.fromOffset(TAM, TAM),
+			ZIndex = 5, Parent = MainGui,
+		}, {
+			round(14),
+			new("UIGradient", { Rotation = 90, Color = ColorSequence.new(cfg.corA, cfg.corB) }),
+			outline(cfg.borda, 2, 0.15),
+		})
+		local esc = new("UIScale", { Parent = botao })
+		T.Icones.criar(ab.nome, botao, 44, { Position = UDim2.fromOffset(6, 6), ZIndex = 6 })
+
+		local sombra = frame({
+			BackgroundColor3 = Color3.new(0, 0, 0), BackgroundTransparency = 0.45, Size = UDim2.fromScale(1, 1),
+			Visible = false, ZIndex = 7, Parent = botao,
+		}, { round(14) })
+		local tempoLbl = txt({
+			Font = F.GothamBold, TextSize = 16, TextXAlignment = CENTER, TextColor3 = Color3.new(1, 1, 1),
+			TextStrokeTransparency = 0.3, Size = UDim2.fromScale(1, 1), Visible = false, ZIndex = 8, Parent = botao,
+		})
+		ab.botao, ab.esc, ab.sombra, ab.tempoLbl = botao, esc, sombra, tempoLbl
+
+		function ab.alternar(ligar)
+			if ligar == nil then ligar = not ab.ativo end
+			ab.ativo = ligar
+			if ligar then
+				esc.Scale = 0
+				botao.Visible = true
+				tw(esc, 0.22, { Scale = 1 }, Enum.EasingStyle.Back)
+			else
+				botao.Visible = false
+				sombra.Visible = false
+				tempoLbl.Visible = false
+			end
+			if Pegar and Pegar.aviso then Pegar.aviso(ab.nome .. (ligar and " ativado" or " desativado")) end
+			KAME.SAVE.salvarConfig()
+			refreshAtivos()
+		end
+
+		T.arrastavel(botao, TAM, function()
+			if not ab.ativo then return end
+			if ab.controlando then
+				ab.fire = true
+				return
+			end
+			if busy or os.clock() < ab.readyAt then return end
+			if Ragdoll.isOn() then
+				if Pegar and Pegar.aviso then Pegar.aviso("Em ragdoll") end
+				return
+			end
+			iniciar(ab)
+		end, cfg.chave)
+	end
+
+	local AB_AZUL = { nome = "Lapse Azul", cooldownKey = "AZUL_COOLDOWN", run = azul, readyAt = 0, ativo = false, recargaNoFim = true }
+	local AB_ROXO = { nome = "Vazio Roxo", cooldownKey = "ROXO_COOLDOWN", run = roxo, readyAt = 0, ativo = false, recargaNoFim = false }
+	G.habilidades["Lapse Azul"] = AB_AZUL
+	G.habilidades["Vazio Roxo"] = AB_ROXO
+
+	criarBotao(AB_AZUL, {
+		y = 124, chave = "lapse_azul", fundo = Color3.fromRGB(16, 36, 96),
+		corA = Color3.fromRGB(44, 110, 230), corB = Color3.fromRGB(12, 26, 80), borda = Color3.fromRGB(130, 225, 255),
+	})
+	criarBotao(AB_ROXO, {
+		y = 188, chave = "vazio_roxo", fundo = Color3.fromRGB(46, 20, 96),
+		corA = Color3.fromRGB(140, 70, 235), corB = Color3.fromRGB(34, 14, 80), borda = Color3.fromRGB(235, 160, 255),
+	})
+
+	function G.estado()
+		return G.ativoAgora, G.seq or 0
+	end
+
+	function G.remoto(nome, c)
+		local ab0 = G.habilidades[nome]
+		if not (alive and ab0 and ab0.run and c and c.root and c.model) then return nil end
+		local ab = { nome = nome, controlando = false, fire = false }
+		local scope = { cleanups = {}, ab = ab }
+		local ctx = { c = c, ab = ab, scope = scope, ini = os.clock() }
+		function scope.ok()
+			return alive and not scope.stop and c.root.Parent ~= nil and c.model.Parent ~= nil
+		end
+		remoteScopes[scope] = true
+		task.spawn(function()
+			remoteThreads[coroutine.running()] = ctx
+			local ok, err = pcall(ab0.run, scope, c.root, c.model)
+			for _, cleanup in ipairs(scope.cleanups) do pcall(cleanup) end
+			remoteScopes[scope] = nil
+			ctx.terminou = true
+			if not ok then warn("[Gojo remoto] " .. nome .. ": " .. tostring(err)) end
+		end)
+		return ctx
+	end
+
+	function G.pararRemoto(ctx)
+		if ctx and ctx.scope then ctx.scope.stop = true end
+	end
+
+	function G.ocupado() return busy end
+
+	function G.soltar(nome)
+		local ab = G.habilidades[nome]
+		if ab and ab.controlando then ab.fire = true end
+	end
+
+	function G.parar()
+		for scope in pairs(activeScopes) do scope.stop = true end
+		for _, ab in pairs(G.habilidades) do ab.readyAt = 0 end
+	end
+
+	local previaId = 0
+	function G.previa(nome)
+		local ab = G.habilidades[nome]
+		if not ab then return end
+		previaId = previaId + 1
+		local id = previaId
+		G.parar()
+		task.spawn(function()
+			for _ = 1, 60 do
+				if not busy then break end
+				task.wait()
+			end
+			if id ~= previaId or busy or not alive then return end
+			ab.readyAt = 0
+			iniciar(ab)
+		end)
+	end
+
+	function G.ativo(nome)
+		local h = G.habilidades[nome]
+		return h ~= nil and h.ativo == true
+	end
+
+	function G.alternar(nome, ligar)
+		local h = G.habilidades[nome]
+		if h and h.alternar then h.alternar(ligar) end
+	end
+
+	function G.usar(nome)
+		local h = G.habilidades[nome]
+		if h then iniciar(h) end
+	end
+
+	connect(RunService.RenderStepped, function()
+		for _, ab in pairs(G.habilidades) do
+			if ab.ativo and ab.sombra then
+				local resto = ab.readyAt - os.clock()
+				if ab.controlando then
+					ab.sombra.Visible = false
+					ab.tempoLbl.Visible = true
+					ab.tempoLbl.TextSize = 11
+					ab.tempoLbl.Text = "SOLTAR"
+				elseif busy then
+					ab.sombra.Visible = true
+					ab.tempoLbl.Visible = false
+				elseif resto > 0 then
+					ab.sombra.Visible = true
+					ab.tempoLbl.Visible = true
+					ab.tempoLbl.TextSize = 16
+					ab.tempoLbl.Text = string.format("%.1f", resto)
+				else
+					ab.sombra.Visible = false
+					ab.tempoLbl.Visible = false
+				end
+			end
+		end
+	end)
+
+	MainGui.Destroying:Connect(function()
+		alive = false
+		for _, c in ipairs(connections) do c:Disconnect() end
+		unbindCamera()
+		for scope in pairs(activeScopes) do
+			for _, cleanup in ipairs(scope.cleanups) do pcall(cleanup) end
+		end
+		grade:Destroy()
+		bloom:Destroy()
+		gui:Destroy()
+		fx:Destroy()
+	end)
+
+	return G
+end)()
+
+do
+	local FASE_INICIO = { azulCriar = true, roxoJunta = true }
+	local TETO_SEGUNDOS = 40
+	local AZUL_MAX_GIRO = math.rad(128)
+	KAME.azulBracos = function(tempo, rootPart, estado)
+		local d = defaultEmotes["Lapse Azul"]
+		local S = estado or KAME
+		local t0 = S.azulT0
+		if not (d and d.frames and t0) then return nil end
+		local ultimo = d.frames[#d.frames]
+		if os.clock() - t0 < ultimo.t then return nil end
+		local alvo = S.azulAlvo
+		local P = calcularPoseEmote("Lapse Azul", tempo, true, ultimo)
+		if alvo then
+			local cf = rootPart.CFrame
+			local lado = cf:PointToObjectSpace(alvo).X >= 0 and 1 or -1
+			local ombro = cf:PointToWorldSpace(Vector3.new(1.25 * lado, 0.5, 0))
+			local v = cf:VectorToObjectSpace(alvo - ombro)
+			if v.Magnitude > 0.1 then
+				v = v.Unit
+				local frente, direita, cima = -v.Z, v.X, v.Y
+				local yaw = math.clamp(math.atan2(direita, frente), -AZUL_MAX_GIRO, AZUL_MAX_GIRO)
+				local pitch = math.clamp(math.atan2(cima, math.sqrt(direita * direita + frente * frente)), -math.pi / 2, math.pi / 2)
+				if lado > 0 then
+					P.wR = 1
+					P.R = CFrame.Angles(0, -yaw, math.rad(90) + pitch)
+				else
+					P.wL = 1
+					P.L = CFrame.Angles(0, -yaw, -(math.rad(90) + pitch))
+				end
+			end
+		end
+		return P
+	end
+
+	KAME.GOJO.aoFase = function(fase, nome)
+		if FASE_INICIO[fase] then
+			if freezeEmote then return end
+			tocarEmote(nome, true)
+			local d = defaultEmotes[nome]
+			if d and d.loop ~= true and type(d.duracao) == "number" then
+				emoteTimer = d.duracao
+			else
+				emoteTimer = TETO_SEGUNDOS
+			end
+		elseif fase == "fim" then
+			if currentEmote == nome and not freezeEmote then
+				currentEmote = nil
+				emoteTimer = 0
+			end
+		end
+	end
 end
 
 
@@ -10558,6 +13160,27 @@ ITU.CFG = {
 }
 ITU.COR_TIPO = { acessorio = T.warn, roupa = T.ok, mesh = T.accent }
 
+function ITU.reindexar(modo, idx)
+	local function ajustar(v)
+		v = ItensEmote.visNorm(v)
+		if not v then return nil end
+		local r = {}
+		if modo == "remover" then
+			for j = 1, ItensEmote.MAX - 1 do r[j] = (v[j >= idx and j + 1 or j] ~= false) end
+			r[ItensEmote.MAX] = true
+		else
+			for j = 1, ItensEmote.MAX do
+				if j < idx then r[j] = v[j] ~= false
+				elseif j == idx then r[j] = v[idx - 1] ~= false
+				else r[j] = v[j - 1] ~= false end
+			end
+		end
+		return ItensEmote.visNorm(r)
+	end
+	customPose.itensVis = ajustar(customPose.itensVis)
+	if ItensEmote.aoReindexarKeys then ItensEmote.aoReindexarKeys(ajustar) end
+end
+
 function ITU.estado(it)
 	local e = ITU.est[it]
 	if not e then
@@ -10573,7 +13196,7 @@ function ITU.card(B, it, i, refazer)
 
 	ITU.refs[it] = txt({
 		Text = it.status or "", TextSize = 10, TextColor3 = T.dim, TextWrapped = true,
-		Size = UDim2.new(1, 0, 0, 14), AutomaticSize = Enum.AutomaticSize.Y, LayoutOrder = 1, Parent = B,
+		Size = UDim2.new(1, 0, 0, 14), AutomaticSize = Enum.AutomaticSize.Y, LayoutOrder = 0, Parent = B,
 	})
 
 	local function rodape(ordem)
@@ -10591,10 +13214,40 @@ function ITU.card(B, it, i, refazer)
 		remover.MouseButton1Click:Connect(function()
 			salvarSnapshotPose()
 			table.remove(customPose.itens, i)
+			ITU.reindexar("remover", i)
 			ITU.refs[it] = nil
 			refazer()
 		end)
 		return
+	end
+
+	do
+		local function visivel()
+			local v = customPose.itensVis
+			return not (v and v[i] == false)
+		end
+		local visBtn = btn({
+			Font = F.GothamBold, TextSize = 10, BackgroundColor3 = T.surface2,
+			Size = UDim2.new(1, 0, 0, 28), LayoutOrder = 1, Parent = B,
+		}, { round(9), outline(T.stroke, 1, 0.3) })
+		hoverFX(visBtn, T.surface2, T.surface3)
+		local function pintar()
+			local on = visivel()
+			visBtn.Text = on and "Neste keyframe: VISÍVEL" or "Neste keyframe: OCULTO"
+			visBtn.TextColor3 = on and T.ok or T.danger
+		end
+		pintar()
+		visBtn.MouseButton1Click:Connect(function()
+			local novo = {}
+			for j = 1, #customPose.itens do
+				local v = customPose.itensVis
+				novo[j] = not (v and v[j] == false)
+			end
+			novo[i] = not visivel()
+			customPose.itensVis = ItensEmote.visNorm(novo)
+			pintar()
+			if ItensEmote.aoMudarVis then ItensEmote.aoMudarVis() end
+		end)
 	end
 
 	seletorParte(B, it.parte, function(id)
@@ -10749,6 +13402,7 @@ function ITU.card(B, it, i, refazer)
 		local copia = ItensEmote.copiar({ it })[1]
 		if not copia then return end
 		table.insert(customPose.itens, i + 1, copia)
+		ITU.reindexar("inserir", i + 1)
 		ITU.aberto = i + 1
 		refazer(i + 1)
 	end)
@@ -10762,6 +13416,7 @@ function ITU.card(B, it, i, refazer)
 	botaoRodape("Remover", T.danger, 3).MouseButton1Click:Connect(function()
 		salvarSnapshotPose()
 		table.remove(customPose.itens, i)
+		ITU.reindexar("remover", i)
 		ITU.refs[it] = nil
 		refazer()
 	end)
@@ -11053,12 +13708,13 @@ janelaControles({
 })
 
 local SEL_W, SEL_H = 230, 374
+local LOCO_PAINEL_W = 210
 local DevSelector = frame({
-	AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(SEL_W, SEL_H),
+	AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, -(LOCO_PAINEL_W + 10) / 2, 0.5, 0), Size = UDim2.fromOffset(SEL_W, SEL_H),
 	BackgroundColor3 = T.bg, Visible = false, ZIndex = 30, Parent = MainGui,
 }, { round(14), outline(T.stroke, 1, 0.1), padding(10) })
 local selScale = new("UIScale", { Parent = DevSelector })
-ajustarEscala(selScale, SEL_W + 24, SEL_H + 24)
+ajustarEscala(selScale, SEL_W + 24 + LOCO_PAINEL_W + 10, SEL_H + 24)
 local selHead = frame({ BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 30), Position = UDim2.fromOffset(0, 0), ZIndex = 30, Parent = DevSelector })
 local selList = new("ScrollingFrame", {
 	BackgroundTransparency = 1, BorderSizePixel = 0, Position = UDim2.fromOffset(0, 108), Size = UDim2.new(1, 0, 1, -108),
@@ -11274,6 +13930,7 @@ do
 			cabeca = b6(s.cabeca), torso = b6(s.torso), pernaDir = b6(s.pernaDir), pernaEsq = b6(s.pernaEsq),
 			usa = USA.norm(s.usa),
 			vel = (type(s.vel) == "number") and clamp(s.vel, 0, 500) or nil,
+			itensVis = ItensEmote.visNorm(s.itensVis),
 		}
 	end
 
@@ -11686,6 +14343,8 @@ do
 			if type(b) == "number" then return a + (b - a) * t end
 			return a
 		end
+		if type(a) ~= "table" then return a end
+		if type(b) ~= "table" then return copiaProfunda(a) end
 		local r = {}
 		for k, v in pairs(a) do
 			if b[k] ~= nil then r[k] = lerpTab(v, b[k], t) else r[k] = copiaProfunda(v) end
@@ -11896,6 +14555,16 @@ do
 					Size = UDim2.fromOffset(30, 11), ZIndex = 5, Parent = marcas,
 				})
 			end
+			do
+				local oc = ItensEmote.visOcultos(k.itensVis)
+				if oc ~= "" then
+					txt({
+						Text = "oculta " .. oc, Font = F.GothamBold, TextSize = 9, TextColor3 = T.danger, TextXAlignment = CENTER,
+						AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(clamp(k.t / anim.duracao, 0, 1), 0, 0.5, -9),
+						Size = UDim2.fromOffset(50, 11), ZIndex = 5, Parent = marcas,
+					})
+				end
+			end
 			m.MouseButton1Click:Connect(function()
 				anim.tocando = false
 				atualizarPlay()
@@ -11911,6 +14580,19 @@ do
 
 	VEL.redesenhar = desenhar
 
+	ItensEmote.aoMudarVis = function()
+		if anim.tocando then return end
+		local k = keyExata(anim.tempo)
+		if k then
+			k.itensVis = ItensEmote.visNorm(customPose.itensVis)
+			desenhar()
+		end
+	end
+	ItensEmote.aoReindexarKeys = function(ajustar)
+		for _, k in ipairs(anim.keys) do k.itensVis = ajustar(k.itensVis) end
+		desenhar()
+	end
+
 	function irPara(tempo, reconstruir)
 		sincronizarUsa()
 		anim.tempo = clamp(tempo, 0, anim.duracao)
@@ -11922,6 +14604,10 @@ do
 		elseif anim.tocando then
 			local kb = keyBase(anim.tempo)
 			if kb then aplicarUsaNosChips(kb.usa) VEL.aplicar(kb.vel) end
+		end
+		do
+			local kv = ke or keyBase(anim.tempo)
+			customPose.itensVis = kv and ItensEmote.visNorm(kv.itensVis) or nil
 		end
 		cursor.Position = UDim2.fromScale(clamp(anim.tempo / anim.duracao, 0, 1), 0.5)
 		timeBox.Text = string.format("%.2f", anim.tempo)
@@ -12030,9 +14716,10 @@ do
 			existente.pose = copiaProfunda(customPose)
 			existente.usa = usaDosChips()
 			existente.vel = VEL.v
+			existente.itensVis = ItensEmote.visNorm(customPose.itensVis)
 			anim.sel = existente
 		else
-			local k = { t = t, pose = copiaProfunda(customPose), usa = usaDosChips(), vel = VEL.v }
+			local k = { t = t, pose = copiaProfunda(customPose), usa = usaDosChips(), vel = VEL.v, itensVis = ItensEmote.visNorm(customPose.itensVis) }
 			table.insert(anim.keys, k)
 			ordenar()
 			anim.sel = k
@@ -12101,8 +14788,9 @@ do
 			k.pose = copiaProfunda(clipPose)
 			k.usa = usaDosChips()
 			k.vel = VEL.v
+			k.itensVis = ItensEmote.visNorm(customPose.itensVis)
 		else
-			k = { t = t, pose = copiaProfunda(clipPose), usa = usaDosChips(), vel = VEL.v }
+			k = { t = t, pose = copiaProfunda(clipPose), usa = usaDosChips(), vel = VEL.v, itensVis = ItensEmote.visNorm(customPose.itensVis) }
 			table.insert(anim.keys, k)
 			ordenar()
 		end
@@ -12111,8 +14799,81 @@ do
 		irPara(t, true)
 	end)
 
+	function anim.locoLua()
+		if #anim.keys == 0 then return "-- adicione pelo menos 1 keyframe (Key)" end
+		local P0 = anim.locoProps or {}
+
+		local function v3(t) t = t or {} return string.format("{ x = %s, y = %s, z = %s }", fmt(t.x or 0), fmt(t.y or 0), fmt(t.z or 0)) end
+		local function br(t) t = t or {} return string.format("{ x = %s, y = %s, z = %s, px = %s, py = %s, pz = %s }", fmt(t.x or 0), fmt(t.y or 0), fmt(t.z or 0), fmt(t.px or 0), fmt(t.py or 0), fmt(t.pz or 0)) end
+		local function dedos(h)
+			local o = {}
+			for i = 1, 5 do
+				local d = h.dedos[i]
+				if dedoTemExtra(d) then
+					o[i] = string.format("{%s,%s,%s,%s,%s,%s,%s,%s}", fmt(d[1]), fmt(d[2]), fmt(d[3] or 0), fmt(d[4] or 0), fmt(d[5] or 0), fmt(d[6] or 0), fmt(d[7] or 0), fmt(d[8] or 0))
+				else
+					o[i] = string.format("{%s,%s}", fmt(d[1]), fmt(d[2]))
+				end
+			end
+			return "{ " .. table.concat(o, ", ") .. " }"
+		end
+
+		local cr = P0.cr
+		if cr == nil or anim.suave ~= (anim.locoSuave == true) then cr = anim.suave end
+
+		local cab = {
+			"loop = " .. tostring(anim.loop == true),
+			"cr = " .. tostring(cr == true),
+			"duracao = " .. fmt(anim.duracao),
+		}
+		if P0.modo then cab[#cab + 1] = string.format('modo = "%s"', P0.modo) end
+		for _, k in ipairs({ "passo", "ref", "rmin", "rmax" }) do
+			if type(P0[k]) == "number" then cab[#cab + 1] = k .. " = " .. fmt(P0[k]) end
+		end
+		if P0.grupo then cab[#cab + 1] = string.format('grupo = "%s"', P0.grupo) end
+		if type(P0.fade) == "number" then cab[#cab + 1] = "fade = " .. fmt(P0.fade) end
+
+		local l = {}
+		l[#l + 1] = "\t\t" .. anim.loco .. " = {"
+		l[#l + 1] = "\t\t\t" .. table.concat(cab, ", ") .. ","
+		if type(P0.giro) == "table" then
+			local ks = {}
+			for idx in pairs(P0.giro) do ks[#ks + 1] = idx end
+			table.sort(ks)
+			local g = {}
+			for _, idx in ipairs(ks) do g[#g + 1] = string.format("[%d] = %s", idx, fmt(P0.giro[idx])) end
+			l[#l + 1] = "\t\t\tgiro = { " .. table.concat(g, ", ") .. " },"
+		end
+		sincronizarUsa()
+		l[#l + 1] = "\t\t\t" .. USA.texto(USA.uniao(anim.keys, usaDosChips())) .. ","
+		local itensTxt = ItensEmote.texto(customPose.itens, "\t\t\t")
+		if itensTxt then l[#l + 1] = itensTxt .. "," end
+		l[#l + 1] = "\t\t\tframes = {"
+		for _, k in ipairs(anim.keys) do
+			local P = k.pose
+			local D, E = P.direita, P.esquerda
+			l[#l + 1] = string.format("\t\t\t\t{ t = %s,", fmt(k.t))
+			l[#l + 1] = "\t\t\t\t\t" .. USA.texto(k.usa or usaDosChips()) .. ","
+			if k.vel ~= nil then l[#l + 1] = "\t\t\t\t\tvel = " .. fmt(k.vel) .. "," end
+			do
+				local vt = ItensEmote.visTexto(k.itensVis, #customPose.itens)
+				if vt then l[#l + 1] = "\t\t\t\t\t" .. vt .. "," end
+			end
+			l[#l + 1] = string.format("\t\t\t\t\tdir = %s, palmaDir = %s,", br(D.braco), v3(D.palma))
+			l[#l + 1] = string.format("\t\t\t\t\tdedosDir = %s, afastDir = %s,", dedos(D), fmt(D.afastamento))
+			l[#l + 1] = string.format("\t\t\t\t\tesq = %s, palmaEsq = %s,", br(E.braco), v3(E.palma))
+			l[#l + 1] = string.format("\t\t\t\t\tdedosEsq = %s, afastEsq = %s,", dedos(E), fmt(E.afastamento))
+			l[#l + 1] = string.format("\t\t\t\t\tcabeca = %s, torso = %s,", br(P.cabeca), br(P.torso))
+			l[#l + 1] = string.format("\t\t\t\t\tpernaDir = %s, pernaEsq = %s },", br(P.pernaDir), br(P.pernaEsq))
+		end
+		l[#l + 1] = "\t\t\t},"
+		l[#l + 1] = "\t\t},"
+		return table.concat(l, "\n")
+	end
+
 	local function gerarAnimLua()
 		if #anim.keys == 0 then return "-- adicione pelo menos 1 keyframe (Key)" end
+		if anim.loco then return anim.locoLua() end
 
 		local function v3(t) return string.format("{ x = %s, y = %s, z = %s }", fmt(t.x), fmt(t.y), fmt(t.z)) end
 		local function br(t) return string.format("{ x = %s, y = %s, z = %s, px = %s, py = %s, pz = %s }", fmt(t.x), fmt(t.y), fmt(t.z), fmt(t.px or 0), fmt(t.py or 0), fmt(t.pz or 0)) end
@@ -12143,6 +14904,10 @@ do
 			linhas[#linhas + 1] = string.format("\t\t{ t = %s,", fmt(k.t))
 			linhas[#linhas + 1] = "\t\t\t" .. USA.texto(k.usa or usaDosChips()) .. ","
 			if k.vel ~= nil then linhas[#linhas + 1] = "\t\t\tvel = " .. fmt(k.vel) .. "," end
+			do
+				local vt = ItensEmote.visTexto(k.itensVis, #customPose.itens)
+				if vt then linhas[#linhas + 1] = "\t\t\t" .. vt .. "," end
+			end
 			linhas[#linhas + 1] = string.format("\t\t\tdir = %s, palmaDir = %s,", br(D.braco), v3(D.palma))
 			linhas[#linhas + 1] = string.format("\t\t\tdedosDir = %s, afastDir = %s,", dedos(D), fmt(D.afastamento))
 			linhas[#linhas + 1] = string.format("\t\t\tesq = %s, palmaEsq = %s,", br(E.braco), v3(E.palma))
@@ -12192,9 +14957,32 @@ do
 		irPara(t, false)
 	end)
 
+	do
+		local eraTocando, ultimoT = false, 0
+		RunService.RenderStepped:Connect(function()
+			local G = KAME.GOJO
+			local nome = anim.nome
+			KAME.previa = { nome = nome, tempo = anim.tempo, ativo = TLWin.Visible }
+			local toc = G ~= nil and (nome == "Vazio Roxo" or nome == "Lapse Azul") and anim.tocando == true
+			local voltou = anim.tempo < ultimoT - 0.05
+			if toc then
+				if not eraTocando then
+					G.previa(nome)
+				elseif voltou then
+					if G.ocupado() then G.soltar(nome) else G.previa(nome) end
+				end
+			elseif eraTocando and G then
+				if anim.tempo >= anim.duracao - 0.001 then G.soltar(nome) else G.parar() end
+			end
+			eraTocando = toc
+			ultimoT = anim.tempo
+		end)
+	end
+
 	function animNovo(nome)
 		anim.tocando = false
 		atualizarPlay()
+		anim.loco, anim.locoProps, anim.locoSuave = nil, nil, nil
 		anim.nome = nome
 		nomeBox.Text = nome
 		anim.keys = {}
@@ -12217,6 +15005,7 @@ do
 		anim.nome = nome
 		nomeBox.Text = nome
 		anim.duracao = d.duracao or 1
+		anim.loco, anim.locoProps, anim.locoSuave = d.loco, d.locoProps, d.suave == true
 		anim.loop = d.loop == true
 		anim.suave = d.suave == true
 		atualizarToggles()
@@ -12241,6 +15030,7 @@ do
 				},
 				usa = USA.norm(f.usa) or USA.norm(d.usa) or USA.norm({}),
 				vel = (type(f.vel) == "number") and f.vel or nil,
+				itensVis = ItensEmote.visNorm(f.itensVis),
 			})
 		end
 		ordenar()
@@ -12259,6 +15049,23 @@ do
 		anim.sel = anim.keys[1]
 		desenhar()
 		irPara(0, false)
+
+		if nome == "Lapse Azul" or nome == "Vazio Roxo" then
+			if #anim.keys <= 1 then
+				anim.loop = true
+				atualizarToggles()
+			end
+			task.spawn(function()
+				for _ = 1, 30 do
+					if TLWin.Visible then break end
+					task.wait()
+				end
+				if anim.nome == nome and TLWin.Visible and #anim.keys > 0 then
+					anim.tocando = true
+					atualizarPlay()
+				end
+			end)
+		end
 	end
 
 	TLWin.Visible = DevPanel.Visible
@@ -12285,6 +15092,7 @@ local emotesDev = {
 	"Cala a Boca", "Victoryy", "Braços Cruzados", "Deitado de Frente", "Sentar", "Ajoelhar",
 	"Dormir", "Dormir2", "Siririca",
 	"Chupada de Dedo", "De Quatro", "Socar", "Kamehameha",
+	"Lapse Azul", "Vazio Roxo",
 }
 local ordemLinhaDev = 0
 function adicionarLinhaDev(nome, icone)
@@ -12303,12 +15111,132 @@ end
 do
 	local extras = {}
 	for nome, d in pairs(defaultEmotes) do
-		if not jaNaListaDev[nome] and type(d) == "table" and (d.dir or d.frames) then extras[#extras + 1] = nome end
+		if not jaNaListaDev[nome] and type(d) == "table" and (d.dir or d.frames) and not d.loco then extras[#extras + 1] = nome end
 	end
 	table.sort(extras)
 	for _, nome in ipairs(extras) do
 		jaNaListaDev[nome] = true
 		adicionarLinhaDev(nome, EMOTE_POR_NOME[nome] and EMOTE_POR_NOME[nome].icone or "✨")
+	end
+end
+
+do
+	local LOCO = KAME.LOCO
+	if LOCO and LOCO.anims then
+		local PREFIXO = "Jogador: "
+		local LISTA = {
+			{ "idle", "Idle", "parado" },
+			{ "walk", "Walk", "andando" },
+			{ "run", "Run", "correndo" },
+			{ "jump", "Jump", "pulo" },
+			{ "fall", "Fall", "caindo" },
+			{ "climb", "Climb", "escalando" },
+			{ "swim", "Swim", "nadando" },
+			{ "swimIdle", "SwimIdle", "boiando na água" },
+		}
+
+		local function b6(t)
+			t = t or {}
+			return { x = t.x or 0, y = t.y or 0, z = t.z or 0, px = t.px or 0, py = t.py or 0, pz = t.pz or 0 }
+		end
+		local function v3() return { x = 0, y = 0, z = 0 } end
+		local function mao() return { {10,10}, {10,10}, {10,10}, {10,10}, {10,10} } end
+
+		local function registrar(id)
+			local A = LOCO.anims[id]
+			if not A then return nil end
+			local chave = PREFIXO .. id
+			local usa = { bracoDir = true, bracoEsq = true, cabeca = true, torso = true, pernas = true }
+			local frames = {}
+			for _, f in ipairs(A.frames) do
+				frames[#frames + 1] = {
+					t = f.t,
+					dir = b6(f.dir), palmaDir = v3(), dedosDir = mao(), afastDir = 0,
+					esq = b6(f.esq), palmaEsq = v3(), dedosEsq = mao(), afastEsq = 0,
+					cabeca = b6(f.cabeca), torso = b6(f.torso),
+					pernaDir = b6(f.pernaDir), pernaEsq = b6(f.pernaEsq),
+					usa = USA.norm(usa),
+				}
+			end
+			local props = {}
+			for _, k in ipairs({ "modo", "passo", "ref", "rmin", "rmax", "grupo", "fade", "cr" }) do props[k] = A[k] end
+			if A.giro then props.giro = copiaProfunda(A.giro) end
+
+			local d = {
+				animado = true, loco = id, locoProps = props,
+				duracao = A.duracao, loop = A.loop == true, suave = A.cr == true,
+				usa = USA.norm(usa), frames = frames, itens = ItensEmote.copiar(nil),
+			}
+			local f1 = frames[1]
+			d.dir, d.esq = f1.dir, f1.esq
+			d.palmaDir, d.palmaEsq = f1.palmaDir, f1.palmaEsq
+			d.dedosDir, d.dedosEsq = f1.dedosDir, f1.dedosEsq
+			d.afastDir, d.afastEsq = f1.afastDir, f1.afastEsq
+			d.cabeca, d.torso = f1.cabeca, f1.torso
+			d.pernaDir, d.pernaEsq = f1.pernaDir, f1.pernaEsq
+			defaultEmotes[chave] = d
+			return chave
+		end
+
+		local painel = frame({
+			Name = "LocoSelector", AnchorPoint = Vector2.new(0, 0), Position = UDim2.new(1, 20, 0, -10),
+			Size = UDim2.new(0, LOCO_PAINEL_W, 1, 20), BackgroundColor3 = T.bg, ZIndex = 30, Parent = DevSelector,
+		}, { round(14), outline(T.stroke, 1, 0.1), padding(10) })
+
+		local cabLoco = frame({ BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 30), ZIndex = 31, Parent = painel })
+		local bdLoco = frame({ BackgroundColor3 = Color3.fromRGB(14, 56, 40), Size = UDim2.fromOffset(40, 20), Position = UDim2.fromOffset(0, 5), ZIndex = 31, Parent = cabLoco }, { round(7) })
+		txt({ Text = "LOCO", Font = F.GothamBold, TextSize = 11, TextColor3 = T.ok, TextXAlignment = CENTER, Size = UDim2.fromScale(1, 1), ZIndex = 32, Parent = bdLoco })
+		txt({
+			Text = "Animações do jogador", Font = F.GothamBold, TextSize = 11, TextTruncate = Enum.TextTruncate.AtEnd,
+			Position = UDim2.fromOffset(48, 0), Size = UDim2.new(1, -48, 1, 0), ZIndex = 31, Parent = cabLoco,
+		})
+		txt({
+			Text = "Edite no animador e toque em Exportar pra me mandar. Liga/desliga na engrenagem do menu de emotes.",
+			TextSize = 10, TextColor3 = T.dim, TextWrapped = true, TextYAlignment = Enum.TextYAlignment.Top,
+			Position = UDim2.fromOffset(0, 36), Size = UDim2.new(1, 0, 0, 40), ZIndex = 31, Parent = painel,
+		})
+
+		local listaLoco = new("ScrollingFrame", {
+			BackgroundTransparency = 1, BorderSizePixel = 0, Position = UDim2.fromOffset(0, 82), Size = UDim2.new(1, 0, 1, -82),
+			CanvasSize = UDim2.new(), AutomaticCanvasSize = Enum.AutomaticSize.Y, ScrollBarThickness = 3,
+			ScrollBarImageColor3 = T.stroke, ScrollingDirection = Enum.ScrollingDirection.Y, ZIndex = 31, Parent = painel,
+		}, { lista(4), padding(0, 0, 6, 2) })
+
+		local function linhaLoco(id, nome, desc, ordem)
+			local A = LOCO.anims[id]
+			if not A then return end
+			local dur = math.floor(A.duracao * 100 + 0.5) / 100
+			local row = btn({ BackgroundColor3 = T.surface, Size = UDim2.new(1, 0, 0, 40), LayoutOrder = ordem, ZIndex = 31, Parent = listaLoco }, { round(8) })
+			frame({ BackgroundColor3 = T.ok, Size = UDim2.fromOffset(3, 18), Position = UDim2.fromOffset(8, 11), ZIndex = 32, Parent = row }, { round(2) })
+			txt({ Text = nome, Font = F.GothamMedium, TextSize = 12, Position = UDim2.fromOffset(20, 4), Size = UDim2.new(1, -28, 0, 16), ZIndex = 32, Parent = row })
+			txt({
+				Text = string.format("%s • %d keys • %ss", desc, #A.frames, tostring(dur)),
+				TextSize = 10, TextColor3 = T.dim, TextTruncate = Enum.TextTruncate.AtEnd,
+				Position = UDim2.fromOffset(20, 21), Size = UDim2.new(1, -28, 0, 14), ZIndex = 32, Parent = row,
+			})
+			hoverFX(row, T.surface, T.surface3)
+			row.MouseButton1Click:Connect(function()
+				local chave = registrar(id)
+				if chave then abrirDev(chave) end
+			end)
+		end
+
+		local jaLoco = {}
+		local ordemLoco = 0
+		for _, it in ipairs(LISTA) do
+			jaLoco[it[1]] = true
+			ordemLoco = ordemLoco + 1
+			linhaLoco(it[1], it[2], it[3], ordemLoco)
+		end
+		local outras = {}
+		for id in pairs(LOCO.anims) do
+			if not jaLoco[id] then outras[#outras + 1] = id end
+		end
+		table.sort(outras)
+		for _, id in ipairs(outras) do
+			ordemLoco = ordemLoco + 1
+			linhaLoco(id, id, "movimento", ordemLoco)
+		end
 	end
 end
 
@@ -13310,7 +16238,7 @@ _G.__ClonesHands = (function()
 	local DIST_PARAR = 7.3
 	local DIST_ANDAR = 8.6
 	local DIST_TELEPORTE = 110
-	local EMOTES_OCULTOS = { Ragdoll = true, Apontar = true, Pegar = true, Teleporte = true, Ranoveradeer = true }
+	local EMOTES_OCULTOS = { Ragdoll = true, Apontar = true, Pegar = true, Teleporte = true, Ranoveradeer = true, ["Lapse Azul"] = true, ["Vazio Roxo"] = true }
 
 	local NOMES_CLONE = { "HumanoidRootPart", "Torso", "Head", "Left Leg", "Right Leg" }
 	local NOMES_MEUS = { "HumanoidRootPart", "Torso", "Head", "Left Leg", "Right Leg", "Left Arm", "Right Arm" }
@@ -13432,7 +16360,9 @@ _G.__ClonesHands = (function()
 	end
 
 	function api.criar(nomeSkin)
-		if #clones >= MAX_CLONES then return false, "Limite de " .. MAX_CLONES .. " clones" end
+		local nLocais = 0
+		for _, x in ipairs(clones) do if not x.remoto then nLocais += 1 end end
+		if nLocais >= MAX_CLONES then return false, "Limite de " .. MAX_CLONES .. " clones" end
 		nomeSkin = (nomeSkin or ""):match("^%s*(.-)%s*$")
 
 		local PROIBIDOS = { baiquinha90 = true }
@@ -13532,11 +16462,71 @@ _G.__ClonesHands = (function()
 		end
 	end
 
+	local function limparReal(c)
+		limparKame(c)
+		for _, art in ipairs(c.dedos or {}) do
+			for _, pc in ipairs({ art.palma, art.pBase, art.pPonta }) do
+				if pc then pcall(function() pc:Destroy() end) end
+			end
+			if art.juntaWeld then
+				for _, jw in ipairs(art.juntaWeld) do
+					pcall(function() jw.Part1:Destroy() end)
+				end
+			end
+		end
+		local j = c.joints
+		if j then
+			for _, k in ipairs({ "rs", "ls", "neck", "root", "rh", "lh" }) do
+				if j[k] then pcall(function() j[k].Transform = CFrame.new() end) end
+			end
+		end
+		pcall(limparAgachamentoBow, c.model)
+	end
+
+	function api.adotar(char)
+		local hum = char:FindFirstChildOfClass("Humanoid")
+		local root = char:FindFirstChild("HumanoidRootPart")
+		local torso = char:FindFirstChild("Torso")
+		local bracoD, bracoE = char:FindFirstChild("Right Arm"), char:FindFirstChild("Left Arm")
+		if not (hum and root and torso and bracoD and bracoE) then return nil end
+		if not char:GetAttribute("OriginalHipHeight") then
+			char:SetAttribute("OriginalHipHeight", hum.HipHeight)
+		end
+		local dedos = {}
+		montarMao(char, bracoD, true, dedos)
+		montarMao(char, bracoE, false, dedos)
+		proxId += 1
+		local c = {
+			id = proxId, nome = "Remoto " .. proxId, skin = "real",
+			model = char, hum = hum, root = root, torso = torso, dedos = dedos,
+			bracoD = bracoD, bracoE = bracoE,
+			emote = nil, seguir = false, movendo = false,
+			fase = 0, amp = 0, corpoAplicado = false, travado = false,
+			cur = { R = CFrame.new(), L = CFrame.new(), N = CFrame.new(), B = CFrame.new(), PR = CFrame.new(), PL = CFrame.new() },
+			joints = {
+				rs = torso:FindFirstChild("Right Shoulder"), ls = torso:FindFirstChild("Left Shoulder"),
+				neck = torso:FindFirstChild("Neck"), rh = torso:FindFirstChild("Right Hip"),
+				lh = torso:FindFirstChild("Left Hip"), root = root:FindFirstChild("RootJoint"),
+			},
+			ultimaPos = root.Position, tStuck = 0, stuck = 0,
+			waypoints = nil, wpIdx = 1, pathGoal = nil, proxPath = 0, pathBusy = false, forcaPath = false,
+			tLos = 0, bloqueado = false,
+			remoto = true, real = true,
+		}
+		table.insert(clones, c)
+		avisar()
+		return c
+	end
+
+	function api.todos() return clones end
+
 	function api.remover(id)
 		for i, c in ipairs(clones) do
 			if c.id == id then
-				limparKame(c)
-				if c.model then c.model:Destroy() end
+				if c.real then limparReal(c) else
+					limparKame(c)
+					if c.model then c.model:Destroy() end
+				end
 				table.remove(clones, i)
 				break
 			end
@@ -13545,11 +16535,14 @@ _G.__ClonesHands = (function()
 	end
 
 	function api.removerTodos()
-		for _, c in ipairs(clones) do
-			limparKame(c)
-			if c.model then c.model:Destroy() end
+		for i = #clones, 1, -1 do
+			local c = clones[i]
+			if not c.remoto then
+				limparKame(c)
+				if c.model then c.model:Destroy() end
+				table.remove(clones, i)
+			end
 		end
-		table.clear(clones)
 		avisar()
 	end
 
@@ -13579,7 +16572,13 @@ _G.__ClonesHands = (function()
 		avisar()
 	end
 
-	function api.lista() return clones end
+	function api.lista()
+		local out = {}
+		for _, c in ipairs(clones) do
+			if not c.remoto then out[#out + 1] = c end
+		end
+		return out
+	end
 
 	function api.emotesDisponiveis()
 		local r = {}
@@ -13791,6 +16790,31 @@ _G.__ClonesHands = (function()
 		end
 	end
 
+	local function locoNovo(L)
+		local s = { tempo = 0, nome = nil, fade = 1, arDesde = nil, de = {}, saida = {}, buf = {} }
+		for i = 1, #L.buf do s.de[i], s.saida[i], s.buf[i] = 0, 0, 0 end
+		return s
+	end
+
+	local function locoRemoto(c, P, hum, root, dt)
+		local L = KAME.LOCO
+		if not (L and L.aplicar) then return end
+		local s = c.locoEstado
+		if not s then
+			s = locoNovo(L)
+			c.locoEstado = s
+		end
+		local b1, b2, b3, b4, b5, b6, b7 = L.tempo, L.nome, L.fade, L.arDesde, L.de, L.saida, L.buf
+		L.tempo, L.nome, L.fade, L.arDesde, L.de, L.saida, L.buf = s.tempo, s.nome, s.fade, s.arDesde, s.de, s.saida, s.buf
+		local ok, err = pcall(L.aplicar, P, hum, root, dt, false, false)
+		s.tempo, s.nome, s.fade, s.arDesde = L.tempo, L.nome, L.fade, L.arDesde
+		L.tempo, L.nome, L.fade, L.arDesde, L.de, L.saida, L.buf = b1, b2, b3, b4, b5, b6, b7
+		if not ok and not c.locoAvisou then
+			c.locoAvisou = true
+			warn("[EMOTZ NET] locomocao remota: " .. tostring(err))
+		end
+	end
+
 	local function animar(c, dt, t)
 		local hum, root = c.hum, c.root
 		local emote = c.emote
@@ -13812,7 +16836,61 @@ _G.__ClonesHands = (function()
 		local s = sin(c.fase) * c.amp
 
 		local kf = (emote == "Kamehameha") and c.kameFrame or nil
-		local P = emote and calcularPoseEmote(emote, t, false, kf) or poseVazia()
+		if c.remoto and emote ~= nil then
+			if c._emoteAnim ~= emote then
+				c._emoteAnim = emote
+				c._emoteAnimInicio = os.clock()
+			end
+		else
+			c._emoteAnim = nil
+			c._emoteAnimInicio = nil
+		end
+		local kfRemoto = nil
+		if c.remoto and emote ~= nil and kf == nil then
+			local d = defaultEmotes[emote]
+			if d and d.animado and d.frames and #d.frames > 0 then
+				local agora = os.clock()
+				local tempoAnim = agora - (c._emoteAnimInicio or agora)
+				if d.loop and d.duracao > 0 then
+					tempoAnim = tempoAnim % d.duracao
+				else
+					tempoAnim = clamp(tempoAnim, 0, d.duracao)
+				end
+				kfRemoto = KAME.amostrar(d, tempoAnim)
+			end
+		end
+		local P = emote and calcularPoseEmote(emote, t, false, kf or kfRemoto) or poseVazia()
+		if c.remoto and (emote == nil or emote == "Apontar") then
+			if c.pegar then
+				local pg = c.pegar
+				local function ang(alvo, lado)
+					local d = alvo - Vector3.new(lado * 1.5, 0.5, 0)
+					return math.atan2(d.X, -d.Z), math.atan2(d.Y, math.sqrt(d.X * d.X + d.Z * d.Z))
+				end
+				P = poseVazia()
+				if pg.d then
+					local yaw, pitch = ang(pg.ad, 1)
+					P.wR = 1
+					P.R = CFrame.Angles(0, -yaw, rad(90) + pitch)
+				end
+				if pg.e then
+					local yaw, pitch = ang(pg.ae, -1)
+					P.wL = 1
+					P.L = CFrame.Angles(0, -yaw, -(rad(90) + pitch))
+				end
+			elseif c.aim then
+				P = poseVazia()
+				P.wR = 1
+				P.R = CFrame.Angles(0, -c.aim.yaw, rad(90) + c.aim.pitch)
+			end
+		elseif c.remoto and emote == "Lapse Azul" and KAME.azulBracos then
+			P = KAME.azulBracos(t, c.root, c) or P
+		end
+		if c.remoto and c.real and c.locoOn and not corpo and KAME.LOCO and (emote == nil or KAME.LOCO.mesclarComEmote) then
+			locoRemoto(c, P, hum, root, dt)
+		elseif c.locoEstado then
+			c.locoEstado.nome = nil
+		end
 		local ident = CFrame.new()
 
 		local andarBraco = CFrame.Angles(0, 0, -rad(40) * s)
@@ -13834,12 +16912,17 @@ _G.__ClonesHands = (function()
 		if j.root then j.root.Transform = cur.B end
 		if j.rh then j.rh.Transform = cur.PR end
 		if j.lh then j.lh.Transform = cur.PL end
+		c.wAtivo = {
+			rs = P.wR > 0.01, ls = P.wL > 0.01, neck = P.wN > 0.01,
+			root = P.wB > 0.01, rh = P.wP > 0.01, lh = P.wP > 0.01,
+		}
 
 		local kd = clamp(dt * 15, 0, 1)
-		local defE = kf or (emote and defaultEmotes[emote])
+		local defE = kf or kfRemoto or (emote and defaultEmotes[emote])
 		for _, art in ipairs(c.dedos) do
 			local alvoB, alvoP, ext = 0, 0, nil
-			local livre = emote and bracoLivre(emote, art.ehDireito, kf)
+			local frameAtual = kf or kfRemoto
+			local livre = emote and bracoLivre(emote, art.ehDireito, frameAtual)
 			local pp = (not livre) and defE and (art.ehDireito and defE.palmaDir or defE.palmaEsq)
 			if pp then
 				art.palmaWeld.C0 = CFrame.new(0, -1.0, 0) * CFrame.Angles(rad(pp.x), rad(pp.y), rad(pp.z))
@@ -13847,10 +16930,28 @@ _G.__ClonesHands = (function()
 				art.palmaWeld.C0 = CFrame.new(0, -1.0, 0)
 			end
 
-			if emote and not livre then
-				local b, p = alvoDedosEmote(emote, art.id, art.ehDireito, kf)
+			local livrePose = c.remoto and (emote == nil or emote == "Apontar")
+			local modoPegar = livrePose and c.pegar and ((art.ehDireito and c.pegar.d) or (not art.ehDireito and c.pegar.e))
+			local modoAponta = livrePose and (not c.pegar) and c.aim
+			if art.trail then art.trail.Enabled = (modoAponta and true or false) end
+			if modoPegar then
+				if art.id == 1 then
+					alvoB, alvoP = 12, 18
+				elseif c.pegar.p then
+					alvoB, alvoP = 18, 24
+				else
+					alvoB, alvoP = 28, 38
+				end
+			elseif modoAponta then
+				if art.id == 2 and art.ehDireito then
+					alvoB, alvoP = 0, 0
+				else
+					alvoB, alvoP = 90, 90
+				end
+			elseif emote and not livre then
+				local b, p = alvoDedosEmote(emote, art.id, art.ehDireito, frameAtual)
 				alvoB, alvoP = b or 0, p or 0
-				ext = extraDedoEmote(emote, art.id, art.ehDireito, kf)
+				ext = extraDedoEmote(emote, art.id, art.ehDireito, frameAtual)
 			elseif noAr then
 				alvoB, alvoP = -15, -10
 			elseif vel > 18 then
@@ -13882,6 +16983,58 @@ _G.__ClonesHands = (function()
 		end
 	end
 
+	function api.trocarDefRemota(c)
+		local nome = c.emote
+		if not (c.remoto and nome and c.defRemota and c.defRemotaNome == nome) then return nil end
+		local orig = defaultEmotes[nome]
+		defaultEmotes[nome] = c.defRemota
+		return function() defaultEmotes[nome] = orig end
+	end
+
+	function api.garantirKame(c)
+		if c.kame then return c.kame end
+		local pf = Instance.new("Folder")
+		pf.Name = "KameFX" .. c.id
+		pf.Parent = pasta
+		c.kameFolder = pf
+		c.kame = KAME.criar({
+			character = c.model, rootPart = c.root, rightArm = c.bracoD, leftArm = c.bracoE,
+			folder = pf, partesMao = c.dedos, ehLocal = false,
+			filtro = function() return { c.model, pf, pasta, LocalPlayer.Character } end,
+		})
+		return c.kame
+	end
+
+	function api.victoryClone(c, agora)
+		local VC = KAME.victory
+		if c.emote == "Victoryy" then
+			if c.victoryUltimo ~= "Victoryy" then
+				c.victoryInicio = agora
+				c.victoryDisparou = false
+			end
+			local dV = defaultEmotes["Victoryy"]
+			local kfV = dV and dV.frames and dV.frames[VC.keyframe]
+			if not c.victoryDisparou and (agora - c.victoryInicio) >= ((kfV and kfV.t) or 0.5) then
+				c.victoryDisparou = true
+				local k = api.garantirKame(c)
+				local snd = Instance.new("Sound")
+				snd.Name = "SomVictoryy"
+				snd.SoundId = VC.somId
+				snd.Volume = VC.volume
+				snd.RollOffMode = Enum.RollOffMode.InverseTapered
+				snd.MaxDistance = 120
+				snd.Parent = c.root
+				snd:Play()
+				game:GetService("Debris"):AddItem(snd, 10)
+				k.fala.dizer(VC.texto, VC.emocao, VC.intensidade, VC.leitura)
+			end
+		else
+			if c.victoryUltimo == "Victoryy" and c.kame then c.kame.fala.parar() end
+			c.victoryDisparou = false
+		end
+		c.victoryUltimo = c.emote
+	end
+
 	conexoes[#conexoes + 1] = RunService.RenderStepped:Connect(function(dt)
 		local t = tick()
 		local agora = os.clock()
@@ -13892,12 +17045,35 @@ _G.__ClonesHands = (function()
 				table.remove(clones, i)
 				avisar()
 			else
+				local restaurarDef = api.trocarDefRemota(c)
 				local ok, err = pcall(kameClone, c, dt)
 				if not ok then warn("[Clone] Kamehameha:", err) end
-				ok, err = pcall(ia, c, dt, agora)
-				if not ok then warn("[Clone] IA:", err) end
+				if c.remoto then
+					ok, err = pcall(api.victoryClone, c, agora)
+					if not ok then warn("[Clone] Victoryy:", err) end
+				else
+					ok, err = pcall(ia, c, dt, agora)
+					if not ok then warn("[Clone] IA:", err) end
+				end
 				ok, err = pcall(animar, c, dt, t)
 				if not ok then warn("[Clone] animação:", err) end
+				if restaurarDef then restaurarDef() end
+			end
+		end
+	end)
+
+	conexoes[#conexoes + 1] = RunService.Stepped:Connect(function()
+		for _, c in ipairs(clones) do
+			if c.real and c.remoto and c.wAtivo and c.emote ~= nil and c.cur and c.joints then
+				local j, w, cur = c.joints, c.wAtivo, c.cur
+				pcall(function()
+					if w.rs and j.rs then j.rs.Transform = cur.R end
+					if w.ls and j.ls then j.ls.Transform = cur.L end
+					if w.neck and j.neck then j.neck.Transform = cur.N end
+					if w.root and j.root then j.root.Transform = cur.B end
+					if w.rh and j.rh then j.rh.Transform = cur.PR end
+					if w.lh and j.lh then j.lh.Transform = cur.PL end
+				end)
 			end
 		end
 	end)
@@ -13905,14 +17081,16 @@ _G.__ClonesHands = (function()
 	conexoes[#conexoes + 1] = LocalPlayer.CharacterAdded:Connect(function()
 		task.wait(1.2)
 		for _, c in ipairs(clones) do
-			if c.model.Parent then semColisao(c) end
+			if c.model.Parent and not c.real then semColisao(c) end
 		end
 	end)
 
 	function api.destruir()
 		for _, cn in ipairs(conexoes) do cn:Disconnect() end
 		table.clear(conexoes)
-		for _, c in ipairs(clones) do limparKame(c) end
+		for _, c in ipairs(clones) do
+			if c.real then limparReal(c) else limparKame(c) end
+		end
 		table.clear(clones)
 		if pasta then pasta:Destroy() end
 	end
@@ -14691,6 +17869,14 @@ local function criarMaoDinamica(character)
 		end
 		kameUltimoEmote = currentEmote
 		kameSomAtualizar()
+		do
+			local pv = KAME.previa
+			if pv and pv.ativo and pv.nome == "Kamehameha" then
+				local t = pv.tempo % KAME.ciclo
+				kameFxFase = (t < KAME.tFase2) and 1 or ((t < KAME.tFase3) and 2 or 3)
+				kameFxT = t
+			end
+		end
 		kameVfxAtualizar(kameFxFase, kameFxT, dt)
 
 		local devBaixo = freezeEmote and currentEmote ~= nil and EMOTES_BAIXOS[currentEmote] ~= nil
@@ -14718,8 +17904,17 @@ local function criarMaoDinamica(character)
 					listaItens = dEmote and dEmote.itens
 				end
 			end
+			local visItens = nil
+			if currentEmote ~= nil then
+				if freezeEmote then
+					visItens = customPose.itensVis
+				elseif emoteTimer > 0 then
+					local dVis = defaultEmotes[currentEmote]
+					visItens = dVis and dVis.itensVisAtual
+				end
+			end
 			ItensEmote.real.sincronizar(character, listaItens)
-			ItensEmote.real.atualizar(listaItens)
+			ItensEmote.real.atualizar(listaItens, visItens)
 		end
 
 		if currentEmote ~= nil and DORMIR.emotes[currentEmote] then
@@ -14793,6 +17988,9 @@ local function criarMaoDinamica(character)
 			end
 		elseif currentEmote then
 			P = calcularPoseEmote(currentEmote, tempo, true)
+			if currentEmote == "Lapse Azul" and KAME.azulBracos then
+				P = KAME.azulBracos(tempo, rootPart) or P
+			end
 			if corpoAtivo then
 				aplicarCorpoBow(character, humanoid, rootPart, true, currentEmote)
 				corpoAplicado = true
@@ -14822,18 +18020,27 @@ local function criarMaoDinamica(character)
 			P = poseVazia()
 		end
 
+		do
+			local L = KAME.LOCO
+			if L and L.ativo and not freezeEmote and not corpoAtivo and (currentEmote == nil or L.mesclarComEmote) then
+				L.aplicar(P, humanoid, rootPart, dt, segurandoToolRight, segurandoToolLeft)
+			elseif L then
+				L.nome = nil
+			end
+		end
+
 		molaBracoDireito.t = P.wR
 		molaBracoEsquerdo.t = P.wL
 		molaCabeca.t = P.wN
 		molaCorpo.t = P.wB
 		molaPernas.t = P.wP
 
-		atualTargetRight = atualTargetRight:Lerp(P.R, 0.18)
-		atualTargetLeft = atualTargetLeft:Lerp(P.L, 0.18)
-		atualTargetNeck = atualTargetNeck:Lerp(P.N, 0.18)
-		atualTargetRoot = atualTargetRoot:Lerp(P.B, 0.18)
-		atualTargetHipR = atualTargetHipR:Lerp(P.PR, 0.18)
-		atualTargetHipL = atualTargetHipL:Lerp(P.PL, 0.18)
+		atualTargetRight = P.sR and P.R or atualTargetRight:Lerp(P.R, 0.18)
+		atualTargetLeft = P.sL and P.L or atualTargetLeft:Lerp(P.L, 0.18)
+		atualTargetNeck = P.sN and P.N or atualTargetNeck:Lerp(P.N, 0.18)
+		atualTargetRoot = P.sB and P.B or atualTargetRoot:Lerp(P.B, 0.18)
+		atualTargetHipR = P.sP and P.PR or atualTargetHipR:Lerp(P.PR, 0.18)
+		atualTargetHipL = P.sP and P.PL or atualTargetHipL:Lerp(P.PL, 0.18)
 
 		local velY = rootPart.Velocity.Y
 		local noAr = (velY > 5 or velY < -15)
@@ -14980,7 +18187,7 @@ do
 	local function cloneDoModelo(char)
 		local cs = _G.__ClonesHands
 		if not (cs and cs.lista) then return nil end
-		for _, c in ipairs(cs.lista()) do
+		for _, c in ipairs((cs.todos or cs.lista)()) do
 			if c.model == char then return c end
 		end
 		return nil
@@ -15113,6 +18320,12 @@ task.defer(function()
 	if c.teleporte == true and TELE.habilidade and TELE.habilidade.alternar and not TELE.habilidade.ativo then
 		pcall(TELE.habilidade.alternar, true)
 	end
+	if c.lapseAzul == true and KAME.GOJO and not KAME.GOJO.ativo("Lapse Azul") then
+		pcall(KAME.GOJO.alternar, "Lapse Azul", true)
+	end
+	if c.vazioRoxo == true and KAME.GOJO and not KAME.GOJO.ativo("Vazio Roxo") then
+		pcall(KAME.GOJO.alternar, "Vazio Roxo", true)
+	end
 	KAME.SAVE.restaurando = false
 end)
 
@@ -15122,3 +18335,900 @@ task.defer(function()
 	KAME.SAVE.salvar("ranoveradeer", function() return KAME.RV.cfg end)
 	KAME.SAVE.salvar("posicoes", function() return KAME.SAVE.dados.posicoes end)
 end)
+
+;(function()
+	if not (WebSocket and WebSocket.connect) then
+		warn("[EMOTZ NET] Seu executor não tem WebSocket.connect")
+		return
+	end
+	local HttpService = game:GetService("HttpService")
+	local NET_URL = "wss://emotz-relay.onrender.com"
+	local ROOM = "emotz_" .. game.PlaceId .. "_" .. game.JobId
+	local SEND_DT, TIMEOUT = 0.1, 6
+	local remotos, criando = {}, {}
+	local ws
+
+	local DEBUG = true
+	local ultimoLog = {}
+	local function dlog(chave, ...)
+		if not DEBUG then return end
+		local agora = os.clock()
+		if ultimoLog[chave] and agora - ultimoLog[chave] < 5 then return end
+		ultimoLog[chave] = agora
+		print("[EMOTZ NET]", ...)
+	end
+	dlog("sala", "sala:", ROOM)
+
+	local function CS() return _G.__ClonesHands end
+
+	local clamp, sin, rad = math.clamp, math.sin, math.rad
+	local CFG = { aceitarItens = true }
+	local X_PERIODO = 2
+
+	local pastaFx
+	local function pastaFxRemoto()
+		if not (pastaFx and pastaFx.Parent) then
+			pastaFx = Instance.new("Folder")
+			pastaFx.Name = "EmotzFxRemoto"
+			pastaFx.Parent = workspace
+		end
+		return pastaFx
+	end
+
+	local CHAVES_RUNTIME = {
+		somInst = true, inicioReal = true, disparou = true, timerAnt = true,
+		itens = true, itensVisAtual = true,
+	}
+
+	local function sanear(v, prof, cont)
+		local tv = type(v)
+		if tv == "number" then
+			if v ~= v or v == math.huge or v == -math.huge then return nil end
+			return v
+		elseif tv == "boolean" then
+			return v
+		elseif tv == "string" then
+			if #v > 200 then return nil end
+			return v
+		elseif tv ~= "table" or prof > 8 then
+			return nil
+		end
+		cont.n += 1
+		if cont.n > 6000 then return nil end
+
+		local temTexto, maxI = false, 0
+		for k in pairs(v) do
+			cont.n += 1
+			if type(k) == "string" then
+				temTexto = true
+			elseif type(k) == "number" and k >= 1 and k % 1 == 0 and k > maxI then
+				maxI = k
+			end
+		end
+		if cont.n > 6000 then return nil end
+
+		local out = {}
+		if temTexto then
+			for k, val in pairs(v) do
+				if type(k) == "string" and not CHAVES_RUNTIME[k] then
+					local s = sanear(val, prof + 1, cont)
+					if s ~= nil then out[k] = s end
+				end
+			end
+		else
+			if maxI > 64 then return nil end
+			for i = 1, maxI do
+				local s = sanear(v[i], prof + 1, cont)
+				if s == nil then s = 0 end
+				out[i] = s
+			end
+		end
+		return out
+	end
+
+	local ultimoX, ultimoEmoteX, ultimoSig = 0, nil, ""
+	local evPendente, evSeq, evTicks = nil, 0, 0
+
+	local function montarX(emote, agora)
+		local x
+		local lista, vis
+		if emote ~= nil and emote == currentEmote then
+			if freezeEmote then
+				lista, vis = customPose.itens, customPose.itensVis
+			elseif emoteTimer > 0 then
+				local d = defaultEmotes[emote]
+				if d then lista, vis = d.itens, d.itensVisAtual end
+			end
+		end
+		local itens = lista and ItensEmote.copiar(lista) or {}
+		local visN = ItensEmote.visNorm(vis)
+		local partes = {}
+		for i, it in ipairs(itens) do
+			partes[i] = it.tipo .. "|" .. it.id .. "|" .. it.parte .. "|" .. it.tex .. "|"
+				.. ((visN and visN[i] == false) and "0" or "1")
+		end
+		local sig = table.concat(partes, ";")
+
+		if emote ~= nil and (emote ~= ultimoEmoteX or sig ~= ultimoSig or agora - ultimoX >= X_PERIODO) then
+			ultimoX = agora
+			x = { itens = itens, itensVis = visN, sirT = siriricaTempo }
+			local d = defaultEmotes[emote]
+			if d then
+				local s = sanear(d, 0, { n = 0 })
+				if s then x.def, x.defNome = s, emote end
+			end
+		end
+		ultimoEmoteX, ultimoSig = emote, sig
+
+		if evTicks > 0 then
+			evTicks -= 1
+			x = x or {}
+			x.ev, x.evSeq = evPendente, evSeq
+		end
+		return x
+	end
+
+	local gSeqVisto, gFimTicks = nil, 99
+	local function r3(v) return math.floor(v * 1000 + 0.5) / 1000 end
+	local function montarG()
+		local G = KAME.GOJO
+		if not (G and G.estado) then return nil end
+		local ab, seq = G.estado()
+		if ab then
+			gSeqVisto, gFimTicks = seq, 0
+			local look = workspace.CurrentCamera.CFrame.LookVector
+			return { s = seq, n = ab.nome, c = ab.controlando == true, l = { r3(look.X), r3(look.Y), r3(look.Z) } }
+		end
+		if gSeqVisto and gFimTicks < 8 then
+			gFimTicks += 1
+			return { s = gSeqVisto, n = false, c = false }
+		end
+		return nil
+	end
+
+	_G.__EmotzNet = {
+		evento = function(nome)
+			if nome == "tp" then
+				evSeq += 1
+				evPendente = "tp"
+				evTicks = 3
+			end
+		end,
+	}
+
+	local function dormirDesligar(r)
+		if r.dormir then
+			pcall(function() r.dormir.pasta:Destroy() end)
+			r.dormir = nil
+		end
+	end
+
+	local function dormirLigar(r)
+		local fx = r.dormir
+		if fx and fx.pasta.Parent then return fx end
+
+		local pasta = Instance.new("Folder")
+		pasta.Name = "DormirFX"
+		pasta.Parent = pastaFxRemoto()
+
+		local ancora = Instance.new("Part")
+		ancora.Name = "ZzzAncora"
+		ancora.Anchored = true
+		ancora.CanCollide = false
+		ancora.CanQuery = false
+		ancora.CanTouch = false
+		ancora.CastShadow = false
+		ancora.Massless = true
+		ancora.Size = Vector3.new(0.2, 0.2, 0.2)
+		ancora.Transparency = 1
+		ancora.Parent = pasta
+
+		local zs = {}
+		for i = 1, DORMIR.zzzQtd do
+			local bb = Instance.new("BillboardGui")
+			bb.Name = "Z" .. i
+			bb.Adornee = ancora
+			bb.Size = UDim2.fromScale(0.5, 0.5)
+			bb.LightInfluence = 0
+			bb.AlwaysOnTop = false
+			bb.MaxDistance = 120
+			bb.Parent = ancora
+
+			local lbl = Instance.new("TextLabel")
+			lbl.BackgroundTransparency = 1
+			lbl.Size = UDim2.fromScale(1, 1)
+			lbl.AnchorPoint = Vector2.new(0.5, 0.5)
+			lbl.Position = UDim2.fromScale(0.5, 0.5)
+			lbl.Text = "Z"
+			lbl.Font = Enum.Font.FredokaOne
+			lbl.TextScaled = true
+			lbl.TextColor3 = DORMIR.zzzCor
+			lbl.TextStrokeColor3 = DORMIR.zzzContorno
+			lbl.TextStrokeTransparency = 0.2
+			lbl.TextTransparency = 1
+			lbl.Parent = bb
+
+			zs[i] = { bb = bb, lbl = lbl }
+		end
+
+		r.dormir = { pasta = pasta, ancora = ancora, zs = zs }
+		return r.dormir
+	end
+
+	local function dormirAtualizar(fx, c, tempo)
+		local head = c.model:FindFirstChild("Head")
+		local torso = c.torso or c.model:FindFirstChild("Torso")
+		if not (fx and head and torso and c.root) then return end
+
+		local up = torso.CFrame.UpVector
+		local dir = Vector3.new(up.X, 0, up.Z)
+		if dir.Magnitude < 0.3 then
+			local l = c.root.CFrame.LookVector
+			dir = Vector3.new(l.X, 0, l.Z)
+		end
+		if dir.Magnitude < 0.001 then dir = Vector3.new(0, 0, -1) end
+		dir = dir.Unit
+		local right = dir:Cross(Vector3.yAxis)
+
+		fx.ancora.CFrame = CFrame.new(head.Position + Vector3.yAxis * 0.9 + dir * 0.2)
+		local n = #fx.zs
+		for i, z in ipairs(fx.zs) do
+			local fase = (tempo / DORMIR.zzzTempo + (i - 1) / n) % 1
+			local sobe = fase * DORMIR.zzzAltura
+			local lado = sin(fase * 6.28 * 1.5 + i * 1.7) * 0.35 + fase * 0.9
+			z.bb.StudsOffsetWorldSpace = Vector3.yAxis * sobe + right * lado + dir * (fase * 0.4)
+			local tam = 0.5 + (DORMIR.zzzTamanho - 0.5) * fase
+			z.bb.Size = UDim2.fromScale(tam, tam)
+			z.lbl.Rotation = sin(fase * 6.28 * 2 + i) * 12
+			local a = clamp(fase / 0.15, 0, 1) * clamp((1 - fase) / 0.35, 0, 1)
+			z.lbl.TextTransparency = 1 - a
+			z.lbl.TextStrokeTransparency = 1 - a * 0.8
+		end
+	end
+
+	local function gozarDesligar(r)
+		if r.gozar then
+			pcall(function() r.gozar.pasta:Destroy() end)
+			r.gozar = nil
+		end
+	end
+
+	local function gozarLigar(r, c)
+		local fx = r.gozar
+		if fx and fx.pasta.Parent then return fx end
+
+		local pasta = Instance.new("Folder")
+		pasta.Name = "GozarFX"
+		pasta.Parent = pastaFxRemoto()
+
+		local ancora = Instance.new("Part")
+		ancora.Name = "GozarAncora"
+		ancora.Anchored = true
+		ancora.CanCollide = false
+		ancora.CanQuery = false
+		ancora.CanTouch = false
+		ancora.CastShadow = false
+		ancora.Massless = true
+		ancora.Size = Vector3.new(0.25, 0.25, 0.25)
+		ancora.Transparency = 1
+		ancora.Parent = pasta
+
+		local att = Instance.new("Attachment")
+		att.Name = "GozarAtt"
+		att.CFrame = CFrame.Angles(rad(90), 0, 0)
+		att.Parent = ancora
+
+		local tr0 = GOZAR.transparencia
+		local function criarEmitter(nome, sizeSeq, speedRange, spread)
+			local pe = Instance.new("ParticleEmitter")
+			pe.Name = nome
+			pe.Texture = GOZAR.texturaParticula
+			pe.Color = ColorSequence.new(GOZAR.cor)
+			pe.Size = sizeSeq
+			pe.Transparency = NumberSequence.new({
+				NumberSequenceKeypoint.new(0, tr0),
+				NumberSequenceKeypoint.new(0.45, tr0 + 0.15),
+				NumberSequenceKeypoint.new(1, 1),
+			})
+			pe.Lifetime = GOZAR.lifetime
+			pe.Speed = speedRange
+			pe.SpreadAngle = Vector2.new(spread, spread)
+			pe.Acceleration = Vector3.new(0, -22, 0)
+			pe.Drag = 0.8
+			pe.Rate = 0
+			pe.Rotation = NumberRange.new(0, 360)
+			pe.RotSpeed = NumberRange.new(-60, 60)
+			pe.LightEmission = 0.2
+			pe.LightInfluence = 0.12
+			pe.EmissionDirection = Enum.NormalId.Front
+			pe.Enabled = true
+			pe.Parent = att
+			return pe
+		end
+
+		local pe = criarEmitter("Gozar", GOZAR.partSize, GOZAR.speed, GOZAR.spread)
+		local pe2 = criarEmitter("Gozar2", NumberSequence.new({
+			NumberSequenceKeypoint.new(0, 0.1),
+			NumberSequenceKeypoint.new(0.5, 0.16),
+			NumberSequenceKeypoint.new(1, 0.04),
+		}), NumberRange.new(0.5, 1.6), 8)
+
+		local pocasPasta = Instance.new("Folder")
+		pocasPasta.Name = "Pocas"
+		pocasPasta.Parent = pasta
+
+		local rp = RaycastParams.new()
+		rp.FilterType = Enum.RaycastFilterType.Exclude
+		rp.FilterDescendantsInstances = { c.model, pastaFxRemoto() }
+
+		r.gozar = {
+			pasta = pasta, ancora = ancora, pe = pe, pe2 = pe2, pocas = pocasPasta,
+			pocasAtivas = {}, acumPoca = 0, rayParams = rp,
+		}
+		return r.gozar
+	end
+
+	local function spawnPoca(fx, hitPos, hitNormal, inten)
+		while #fx.pocasAtivas >= GOZAR.pocasMax do
+			local antiga = table.remove(fx.pocasAtivas, 1)
+			if antiga and antiga.Parent then antiga:Destroy() end
+		end
+
+		local tam = GOZAR.pocaTamanhoMin + (GOZAR.pocaTamanhoMax - GOZAR.pocaTamanhoMin) * (0.35 + 0.65 * inten)
+		tam = tam * (0.85 + math.random() * 0.3)
+
+		local poca = Instance.new("Part")
+		poca.Name = "Poca"
+		poca.Anchored = true
+		poca.CanCollide = false
+		poca.CanQuery = false
+		poca.CanTouch = false
+		poca.CastShadow = false
+		poca.Massless = true
+		poca.Material = Enum.Material.SmoothPlastic
+		poca.Color = Color3.fromRGB(255, 252, 248)
+		poca.Transparency = 1
+		poca.Size = Vector3.new(tam, 0.04, tam)
+
+		local up = hitNormal.Magnitude > 0.01 and hitNormal.Unit or Vector3.yAxis
+		local cf = CFrame.lookAt(hitPos + up * 0.025, hitPos + up * 0.025 + up)
+		poca.CFrame = cf * CFrame.Angles(rad(-90), rad(math.random() * 360), 0)
+		poca.Parent = fx.pocas
+
+		local trBase = GOZAR.transparencia
+		local decal = Instance.new("Decal")
+		decal.Name = "Textura"
+		decal.Face = Enum.NormalId.Top
+		decal.Texture = GOZAR.texturaChao
+		decal.Transparency = trBase
+		decal.Parent = poca
+
+		table.insert(fx.pocasAtivas, poca)
+
+		local dur = GOZAR.pocaDuracao * (0.85 + math.random() * 0.3)
+		task.spawn(function()
+			local t0 = tick()
+			while poca.Parent do
+				local t = tick() - t0
+				if t >= dur then break end
+				local fade = clamp((t - dur * 0.55) / (dur * 0.45), 0, 1)
+				decal.Transparency = trBase + (1 - trBase) * fade
+				local s = 1 - 0.25 * fade
+				poca.Size = Vector3.new(tam * s, 0.04, tam * s)
+				task.wait(0.08)
+			end
+			if poca.Parent then poca:Destroy() end
+			local i = table.find(fx.pocasAtivas, poca)
+			if i then table.remove(fx.pocasAtivas, i) end
+		end)
+	end
+
+	local function gozarAtualizar(fx, c, inten, dt)
+		local torsoPart = c.model:FindFirstChild("Torso")
+		if not torsoPart then return end
+
+		local origem = torsoPart.CFrame * CFrame.new(0, -0.85, -0.55)
+		fx.ancora.CFrame = origem
+
+		local rate = GOZAR.minRate + (GOZAR.maxRate - GOZAR.minRate) * inten
+		fx.pe.Rate = rate
+		fx.pe2.Rate = rate * 0.55
+
+		local velExtra = 0.6 * inten
+		fx.pe.Acceleration = Vector3.new(0, -22 - 6 * inten, 0)
+		fx.pe.Speed = NumberRange.new(0.8 + velExtra * 0.3, 2.2 + velExtra)
+		fx.pe2.Speed = NumberRange.new(0.5 + velExtra * 0.2, 1.6 + velExtra * 0.7)
+		fx.pe.SpreadAngle = Vector2.new(GOZAR.spread, GOZAR.spread)
+		fx.pe2.SpreadAngle = Vector2.new(8, 8)
+
+		fx.acumPoca += dt or 0.03
+		local intervalo = GOZAR.pocaSpawnInterval / (0.4 + 0.6 * inten)
+		if fx.acumPoca >= intervalo then
+			fx.acumPoca = 0
+			local look = torsoPart.CFrame.LookVector
+			local right = torsoPart.CFrame.RightVector
+			for _ = 1, (inten > 0.6 and 2 or 1) do
+				local ox = (math.random() - 0.5) * 0.55
+				local oz = -0.15 - math.random() * 0.45
+				local origemRay = origem.Position + right * ox + look * oz + Vector3.yAxis * 0.15
+				local hit = workspace:Raycast(origemRay, Vector3.new(0, -8, 0), fx.rayParams)
+				if hit then spawnPoca(fx, hit.Position, hit.Normal, inten) end
+			end
+		end
+	end
+
+	local function fxAtualizar(r, c, dt)
+		local emote = r.emote
+
+		if emote ~= nil and DORMIR.emotes[emote] then
+			dormirAtualizar(dormirLigar(r), c, tick())
+		elseif r.dormir then
+			dormirDesligar(r)
+		end
+
+		if emote == "Siririca" then
+			r.sirTempo = (r.sirTempo or 0) + dt
+			if r.sirTempo > GOZAR.delay then
+				local inten = clamp((r.sirTempo - GOZAR.delay) / GOZAR.buildup, 0, 1)
+				gozarAtualizar(gozarLigar(r, c), c, inten, dt)
+				if inten >= 1 and not r.sirSom then
+					r.sirSom = true
+					local s = Instance.new("Sound")
+					s.Name = "SiriricaNivel3"
+					s.SoundId = GOZAR.soundId
+					s.Volume = GOZAR.soundVolume or 0.5
+					s.RollOffMode = Enum.RollOffMode.InverseTapered
+					s.MaxDistance = 80
+					s.Parent = c.root
+					s:Play()
+					game:GetService("Debris"):AddItem(s, 12)
+				end
+			end
+		else
+			r.sirTempo, r.sirSom = 0, false
+			if r.gozar then gozarDesligar(r) end
+		end
+	end
+
+	local function itensAtualizar(r, c)
+		if not CFG.aceitarItens then return end
+		local lista = (r.emote ~= nil) and r.itensLista or nil
+		if not r.itensMgr then
+			if not lista or #lista == 0 then return end
+			r.itensMgr = ItensEmote.novo("weld", ItensEmote.parteDoChar)
+		end
+		r.itensMgr.sincronizar(c.model, lista)
+		r.itensMgr.atualizar(lista, r.itensVis)
+	end
+
+	local function numFinito(v)
+		v = tonumber(v)
+		if v == nil or v ~= v or v == math.huge or v == -math.huge then return nil end
+		return v
+	end
+
+	local function gojoLimpar(r)
+		local G = KAME.GOJO
+		if r.gojoCtx and G and G.pararRemoto then pcall(G.pararRemoto, r.gojoCtx) end
+		r.gojoCtx, r.gojoSeq = nil, nil
+	end
+
+	local function gojoReceber(r, c, g)
+		local G = KAME.GOJO
+		if not (G and G.remoto) then return end
+		if type(g.s) ~= "number" or g.s ~= g.s then return end
+		if g.s ~= r.gojoSeq then
+			if r.gojoCtx then pcall(G.pararRemoto, r.gojoCtx) end
+			r.gojoCtx = nil
+			r.gojoSeq = g.s
+			if g.n == "Lapse Azul" or g.n == "Vazio Roxo" then
+				r.gojoCtx = G.remoto(g.n, c)
+			end
+		end
+		local ctx = r.gojoCtx
+		if not ctx then return end
+		if type(g.l) == "table" then
+			local lx, ly, lz = numFinito(g.l[1]), numFinito(g.l[2]), numFinito(g.l[3])
+			if lx and ly and lz then
+				local v = Vector3.new(lx, ly, lz)
+				if v.Magnitude > 0.01 then ctx.look = v.Unit end
+			end
+		end
+		if g.n == false then
+			ctx.fimEm = ctx.fimEm or (os.clock() + 1)
+		elseif g.c == true then
+			ctx.viuControle = true
+		elseif g.c == false and ctx.viuControle then
+			ctx.ab.fire = true
+		end
+	end
+
+	local function gojoTick(r)
+		local ctx = r.gojoCtx
+		if not ctx then return end
+		if ctx.terminou then
+			r.gojoCtx = nil
+			return
+		end
+		local agora = os.clock()
+		if (ctx.fimEm and agora > ctx.fimEm) or agora - ctx.ini > 30 then
+			local G = KAME.GOJO
+			if G and G.pararRemoto then pcall(G.pararRemoto, ctx) end
+		end
+	end
+
+	local function fxLimpar(r)
+		pcall(gojoLimpar, r)
+		dormirDesligar(r)
+		gozarDesligar(r)
+		if r.itensMgr then
+			pcall(r.itensMgr.limpar)
+			r.itensMgr = nil
+		end
+	end
+
+	local function evTeleporte(c)
+		if not (TELE.fxSaida and TELE.fxChegada) then return end
+		local ch, root, hum = c.model, c.root, c.hum
+		if not (ch and root and hum) then return end
+		pcall(TELE.fxSaida, ch, root, hum)
+		task.delay(math.max(TELE.preparo or 0, 0), function()
+			if ch.Parent and root.Parent then
+				pcall(TELE.fxChegada, ch, root, hum, root.Position)
+			end
+		end)
+	end
+
+	local avisouX = false
+	local function aplicarExtra(r, c, x, nome)
+		if type(x) ~= "table" then return end
+		if not avisouX then
+			avisouX = true
+			print("[EMOTZ NET] dados extras recebidos de " .. tostring(nome))
+		end
+		if type(x.def) == "table" and type(x.defNome) == "string" then
+			local d = sanear(x.def, 0, { n = 0 })
+			if d then c.defRemota, c.defRemotaNome = d, x.defNome end
+		end
+		if type(x.itens) == "table" then
+			r.itensLista = ItensEmote.copiar(x.itens)
+			r.itensVis = ItensEmote.visNorm(x.itensVis)
+		end
+		if type(x.sirT) == "number" and math.abs((r.sirTempo or 0) - x.sirT) > 1 then
+			r.sirTempo = x.sirT
+		end
+		if x.ev == "tp" and type(x.evSeq) == "number" and x.evSeq ~= r.evSeq then
+			r.evSeq = x.evSeq
+			evTeleporte(c)
+		end
+	end
+
+	local origDecal = setmetatable({}, { __mode = "k" })
+	local function esconderReal(id, esconder)
+		local plr = Players:GetPlayerByUserId(id)
+		local ch = plr and plr.Character
+		if not ch then return end
+		for _, d in ipairs(ch:GetDescendants()) do
+			if d:IsA("BasePart") then
+				d.LocalTransparencyModifier = esconder and 1 or 0
+			elseif d:IsA("Decal") or d:IsA("Texture") then
+				if esconder then
+					if origDecal[d] == nil then origDecal[d] = d.Transparency end
+					d.Transparency = 1
+				elseif origDecal[d] ~= nil then
+					d.Transparency = origDecal[d]
+					origDecal[d] = nil
+				end
+			end
+		end
+	end
+
+	local LIM_RAG = { Neck = 50, ["Right Shoulder"] = 100, ["Left Shoulder"] = 100, ["Right Hip"] = 80, ["Left Hip"] = 80 }
+	local NOMES_R6 = { Head = true, Torso = true, ["Left Arm"] = true, ["Right Arm"] = true, ["Left Leg"] = true, ["Right Leg"] = true }
+	local pastaRag
+
+	local function iniciarRag(id, r)
+		if r.ragModel then return end
+		local plr = Players:GetPlayerByUserId(id)
+		local ch = plr and plr.Character
+		if not ch then return end
+		local raiz = ch:FindFirstChild("HumanoidRootPart")
+		local vel = raiz and raiz.AssemblyLinearVelocity or Vector3.new()
+
+		local arq = ch.Archivable
+		ch.Archivable = true
+		local okc, m = pcall(function() return ch:Clone() end)
+		ch.Archivable = arq
+		if not okc or not m then return end
+
+		for _, d in ipairs(m:GetDescendants()) do
+			if d:IsA("LuaSourceContainer") then pcall(function() d:Destroy() end) end
+		end
+		local humC = m:FindFirstChildOfClass("Humanoid")
+		if humC then
+			humC.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None
+			humC.HealthDisplayType = Enum.HumanoidHealthDisplayType.AlwaysOff
+			humC.BreakJointsOnDeath = false
+			humC.RequiresNeck = false
+			humC.MaxHealth = 1e9
+			humC.Health = 1e9
+			humC.AutoRotate = false
+			humC.PlatformStand = true
+			pcall(function() humC.EvaluateStateMachine = false end)
+			pcall(function() humC:ChangeState(Enum.HumanoidStateType.Physics) end)
+			r.ragHum = humC
+		end
+
+		for _, pc in ipairs(m:GetChildren()) do
+			if pc:IsA("BasePart") then
+				pc.Anchored = false
+				pc.AssemblyLinearVelocity = vel
+				if pc.Name == "HumanoidRootPart" then
+					pc.CanCollide = false
+				elseif NOMES_R6[pc.Name] then
+					pc.CanCollide = true
+				end
+			end
+		end
+
+		local juntas = {}
+		for _, d in ipairs(m:GetDescendants()) do
+			if d:IsA("Motor6D") and d.Part0 and d.Part1
+				and d.Part0.Name ~= "HumanoidRootPart" and d.Part1.Name ~= "HumanoidRootPart"
+				and d.Part0.Parent == m and d.Part1.Parent == m then
+				local a0 = Instance.new("Attachment")
+				a0.CFrame = d.C0
+				a0.Parent = d.Part0
+				local a1 = Instance.new("Attachment")
+				a1.CFrame = d.C1
+				a1.Parent = d.Part1
+				local bs = Instance.new("BallSocketConstraint")
+				bs.Attachment0, bs.Attachment1 = a0, a1
+				bs.LimitsEnabled = true
+				bs.UpperAngle = LIM_RAG[d.Name] or 70
+				bs.TwistLimitsEnabled = true
+				bs.TwistLowerAngle, bs.TwistUpperAngle = -40, 40
+				bs.Restitution = 0
+				bs.Parent = d.Part0
+				d.Enabled = false
+				juntas[d.Part0] = true
+				juntas[d.Part1] = true
+			end
+		end
+
+		local lista = {}
+		for pc in pairs(juntas) do lista[#lista + 1] = pc end
+		for i = 1, #lista do
+			for j = i + 1, #lista do
+				local nc = Instance.new("NoCollisionConstraint")
+				nc.Part0, nc.Part1 = lista[i], lista[j]
+				nc.Parent = lista[i]
+			end
+		end
+
+		if not (pastaRag and pastaRag.Parent) then
+			pastaRag = Instance.new("Folder")
+			pastaRag.Name = "EmotzRagRemoto"
+			pastaRag.Parent = workspace
+		end
+		m.Name = "RagRemoto" .. id
+		m.Parent = pastaRag
+		r.ragModel = m
+		r.ragInicio = os.clock()
+		pcall(esconderReal, id, true)
+	end
+
+	local function pararRag(id, r)
+		if r.ragModel then
+			pcall(function() r.ragModel:Destroy() end)
+			r.ragModel = nil
+		end
+		pcall(esconderReal, id, false)
+	end
+
+	local function removerRemoto(id)
+		local r = remotos[id]
+		if not r then return end
+		remotos[id] = nil
+		pcall(fxLimpar, r)
+		if r.ragModel then pararRag(id, r) end
+		if not r.c.real then pcall(esconderReal, id, false) end
+		local cs = CS()
+		if cs and r.c then pcall(cs.remover, r.c.id) end
+	end
+
+	local function receber(raw)
+		local ok, m = pcall(HttpService.JSONDecode, HttpService, raw)
+		if not ok or type(m) ~= "table" or m.id == LocalPlayer.UserId then return end
+		if m.type == "bye" then removerRemoto(m.id) return end
+		if type(m.cf) ~= "table" or #m.cf ~= 12 then dlog("badcf", "pacote com cf inválido ignorado") return end
+
+		local r = remotos[m.id]
+		if not r then
+			if criando[m.id] then return end
+			local cs = CS()
+			if not cs then dlog("nocs", "recebi dados mas _G.__ClonesHands é nil") return end
+			local plr = Players:GetPlayerByUserId(m.id)
+			local ch = plr and plr.Character
+			local hum = ch and ch:FindFirstChildOfClass("Humanoid")
+			if not hum then dlog("nohum" .. tostring(m.id), "player/personagem de", tostring(m.name), "não encontrado neste servidor (servidor diferente?)") return end
+
+			criando[m.id] = true
+			local c
+			if hum.RigType == Enum.HumanoidRigType.R6 then
+				c = cs.adotar(ch)
+			else
+				local okc = cs.criar(tostring(m.id))
+				if okc then
+					local todos = cs.todos()
+					c = todos[#todos]
+					if c then
+						c.remoto, c.seguir = true, false
+						c.root.Anchored = true
+					end
+				end
+			end
+			criando[m.id] = nil
+			if not c then dlog("noclone" .. tostring(m.id), "falha ao criar/adotar clone de", tostring(m.name)) return end
+			print("[EMOTZ NET] jogador conectado:", tostring(m.name))
+			c.nome = m.name or ("Player " .. m.id)
+			r = { c = c }
+			remotos[m.id] = r
+		end
+		r.cf = CFrame.new(table.unpack(m.cf))
+		r.emote = m.emote
+		r.rag = m.rag == true
+		r.t = os.clock()
+		do
+			local c2 = r.c
+			local ap, pg = m.ap, m.pg
+			if type(ap) == "table" and type(ap.yaw) == "number" and type(ap.pitch) == "number" then
+				c2.aim = { yaw = ap.yaw, pitch = ap.pitch }
+			else
+				c2.aim = nil
+			end
+			if type(pg) == "table" and type(pg.ad) == "table" and type(pg.ae) == "table" then
+				local function v3(t) return Vector3.new(tonumber(t[1]) or 0, tonumber(t[2]) or 0, tonumber(t[3]) or 0) end
+				c2.pegar = { d = pg.d == true, e = pg.e == true, p = pg.p == true, ad = v3(pg.ad), ae = v3(pg.ae) }
+			else
+				c2.pegar = nil
+			end
+		end
+		if m.x ~= nil then pcall(aplicarExtra, r, r.c, m.x, m.name) end
+		r.c.locoOn = (m.lo == true)
+		if type(m.g) == "table" then pcall(gojoReceber, r, r.c, m.g) end
+	end
+
+	local function conectar()
+		dlog("tentando", "conectando em", NET_URL, "(relay no Render pode demorar até 60s pra acordar)")
+		local ok, sock = pcall(function() return WebSocket.connect(NET_URL) end)
+		if not ok or not sock then
+			dlog("falhou", "falha ao conectar:", tostring(sock))
+			return nil
+		end
+		print("[EMOTZ NET] conectado ✔ | sala:", ROOM)
+		sock.OnMessage:Connect(receber)
+		sock.OnClose:Connect(function() print("[EMOTZ NET] conexão caiu, reconectando..."); ws = nil end)
+		return sock
+	end
+
+	task.spawn(function()
+		while true do
+			if not ws then ws = conectar() end
+			task.wait(3)
+		end
+	end)
+
+	local acum = 0
+	RunService.Heartbeat:Connect(function(dt)
+		acum += dt
+		if acum < SEND_DT or not ws then return end
+		acum = 0
+		local char = LocalPlayer.Character
+		local raiz = char and char:FindFirstChild("HumanoidRootPart")
+		if not raiz then return end
+		local emote = currentEmote
+		if not emote and apontarCamera then emote = "Apontar" end
+		local rag = false
+		pcall(function() rag = Ragdoll.isOn() == true end)
+		local ap, pg
+		pcall(function()
+			if currentEmote ~= nil then return end
+			if Pegar.ativo then
+				pg = {
+					d = Pegar.usaDireita == true, e = Pegar.usaEsquerda == true, p = Pegar.pesado == true,
+					ad = { Pegar.alvoDir.X, Pegar.alvoDir.Y, Pegar.alvoDir.Z },
+					ae = { Pegar.alvoEsq.X, Pegar.alvoEsq.Y, Pegar.alvoEsq.Z },
+				}
+			elseif apontarCamera then
+				local look = workspace.CurrentCamera.CFrame.LookVector
+				local cf = raiz.CFrame
+				local rc, uc, fc = look:Dot(cf.RightVector), look:Dot(cf.UpVector), look:Dot(cf.LookVector)
+				local pitch = math.atan2(uc, math.sqrt(rc ^ 2 + fc ^ 2))
+				local yaw = math.atan2(rc, fc)
+				ap = {
+					yaw = math.clamp(yaw, -math.rad(APONTAR_MAX_YAW), math.rad(APONTAR_MAX_YAW)),
+					pitch = math.clamp(pitch, -math.rad(APONTAR_MAX_PITCH), math.rad(APONTAR_MAX_PITCH)),
+				}
+			end
+		end)
+		local x
+		local okx, resx = pcall(montarX, emote, os.clock())
+		if okx then x = resx end
+		local g
+		local okg, resg = pcall(montarG)
+		if okg then g = resg end
+		local lo = false
+		pcall(function() lo = KAME.LOCO ~= nil and KAME.LOCO.ativo == true end)
+		local payload = {
+			room = ROOM, id = LocalPlayer.UserId, name = LocalPlayer.Name,
+			cf = { raiz.CFrame:GetComponents() }, emote = emote, rag = rag, x = x, ap = ap, pg = pg,
+			lo = lo, g = g,
+		}
+		local okE, js = pcall(HttpService.JSONEncode, HttpService, payload)
+		if not okE then
+			payload.x = nil
+			okE, js = pcall(HttpService.JSONEncode, HttpService, payload)
+		end
+		if okE then pcall(function() ws:Send(js) end) end
+	end)
+
+	local tEsconder = 0
+	RunService.RenderStepped:Connect(function(dtR)
+		local cs = CS()
+		if not cs then return end
+		local refrescar = os.clock() - tEsconder > 0.5
+		if refrescar then tEsconder = os.clock() end
+		for id, r in pairs(remotos) do
+			local c = r.c
+			local plr = Players:GetPlayerByUserId(id)
+			if os.clock() - (r.t or 0) > TIMEOUT
+				or not (c.model and c.model.Parent)
+				or (c.real and (not plr or plr.Character ~= c.model)) then
+				removerRemoto(id)
+			else
+				if not c.real and r.cf then
+					if refrescar then pcall(esconderReal, id, true) end
+					local antes = c.root.Position
+					if (r.cf.Position - antes).Magnitude > 12 then
+						c.root.CFrame = r.cf
+					else
+						c.root.CFrame = c.root.CFrame:Lerp(r.cf, 0.35)
+					end
+					local d = (c.root.Position - antes).Magnitude
+					c.movendo = d > 0.05 and d < 12
+				end
+				if c.emote ~= r.emote then cs.setEmote(c.id, r.emote) end
+				if r.emote == nil then c.defRemota, c.defRemotaNome = nil, nil end
+				pcall(fxAtualizar, r, c, dtR)
+				pcall(gojoTick, r)
+				pcall(itensAtualizar, r, c)
+				if c.real then
+					if r.ragModel then
+						pcall(function()
+							local ch = plr and plr.Character
+							local rt = ch and ch:FindFirstChild("Torso")
+							local ct = r.ragModel:FindFirstChild("Torso")
+							if rt and ct then
+								local delta = rt.Position - ct.Position
+								if delta.Magnitude > 6 then
+									r.ragModel:PivotTo(r.ragModel:GetPivot() + delta)
+								else
+									ct.AssemblyLinearVelocity = rt.AssemblyLinearVelocity + delta * 10
+								end
+							end
+							if r.ragHum and r.ragHum.PlatformStand == false then r.ragHum.PlatformStand = true end
+							for _, pc in ipairs(r.ragModel:GetChildren()) do
+								if pc:IsA("BasePart") and NOMES_R6[pc.Name] and not pc.CanCollide then
+									pc.CanCollide = true
+								end
+							end
+						end)
+					end
+					if r.rag and not r.ragModel then pcall(iniciarRag, id, r) end
+					if r.ragModel and (not r.rag or os.clock() - (r.ragInicio or 0) > 60) then pararRag(id, r) end
+				end
+			end
+		end
+	end)
+end)()

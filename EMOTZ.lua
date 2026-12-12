@@ -35,24 +35,24 @@ local animConfig = {
 
 local EMOTES_TOGGLE = {
 	["Braços Cruzados"] = true, ["Deitado de Frente"] = true,
-	Sentar = true, Ajoelhar = true, Dormir = true, Dormir2 = true, Siririca = true,
-	["Chupada de Dedo"] = true, ["De Quatro"] = true, Socar = true, Teleporte = true,
+	Sentar = true, Ajoelhar = true, Dormir = true, Dormir2 = true, Relaxar = true,
+	["Pirulito"] = true, ["Gatinho"] = true, Treino = true, Teleporte = true,
 }
 
 local EMOTES_IMOVEIS = {
 	Sentido = true, ["Braços Cruzados"] = true, ["Deitado de Frente"] = true,
-	Sentar = true, Ajoelhar = true, Dormir = true, Dormir2 = true, Siririca = true,
-	["Chupada de Dedo"] = true, ["De Quatro"] = true, Socar = true, Kamehameha = true,
+	Sentar = true, Ajoelhar = true, Dormir = true, Dormir2 = true, Relaxar = true,
+	["Pirulito"] = true, ["Gatinho"] = true, Treino = true, Kamehameha = true,
 }
 
 local EMOTES_CORPO = {
 	Bow = true, ["Deitado de Frente"] = true, Sentar = true, Ajoelhar = true, Dormir = true, Dormir2 = true,
-	["De Quatro"] = true,
+	["Gatinho"] = true,
 }
 
 local EMOTES_BAIXOS = {
 	Sentar = -1.5, Ajoelhar = -1.2, Dormir = -2.5, Dormir2 = -2.5,
-	["De Quatro"] = -0.9,
+	["Gatinho"] = -0.9,
 }
 
 local DORMIR = {
@@ -65,8 +65,8 @@ local DORMIR = {
 	zzzContorno = Color3.fromRGB(45, 75, 150),
 }
 
-local GOZAR = {
-	emotes = { Siririca = true },
+local RELAX = {
+	emotes = { Relaxar = true },
 	delay = 10,
 	buildup = 12,
 	maxRate = 45,
@@ -101,8 +101,8 @@ local GOZAR = {
 	soundVolume = 0.5,
 }
 
-local siriricaTempo = 0
-local siriricaSoundPlayed = false
+local relaxTempo = 0
+local relaxSoundPlayed = false
 
 local KAME = {
 	ciclo = 5,           
@@ -357,7 +357,7 @@ local defaultEmotes = {
 		cabeca = { x = -6, y = 8, z = 0 }, torso = { x = 0, y = 0, z = 0 },
 		pernaDir = { x = -3, y = -12, z = 0, px = 0, py = 0, pz = 0 }, pernaEsq = { x = -2, y = 14, z = 0, px = 0, py = 0, pz = 0 }
 	},
-	["Siririca"] = {
+	["Relaxar"] = {
 		dir = { x = -84, y = 103, z = 98, px = 0.14, py = 0.14, pz = -0.19 }, palmaDir = { x = 10, y = 4, z = 0 },
 		dedosDir = { {70,55}, {26,46,17,0,0,0,0,0}, {16,50}, {50,60}, {40,50} }, afastDir = 0,
 		esq = { x = 171, y = 180, z = -143, px = 0.61, py = -0.6, pz = -0.36 }, palmaEsq = { x = 0, y = -20, z = -5 },
@@ -366,7 +366,7 @@ local defaultEmotes = {
 		pernaDir = { x = -19, y = -60, z = -6, px = 0.09, py = 0.86, pz = 0 }, pernaEsq = { x = -19, y = 60, z = 6, px = -0.09, py = 0.91, pz = 0 }
 	},
 
-	["Chupada de Dedo"] = {
+	["Pirulito"] = {
 		dir = { x = 69, y = 96, z = 81, px = 0.05, py = -1.16, pz = -0.39 }, palmaDir = { x = 0, y = 0, z = 0 },
 		dedosDir = { {50,55}, {18,63}, {70,80}, {75,85}, {80,90} }, afastDir = 0,
 		esq = { x = 19, y = -23, z = -12, px = 0.31, py = -0.02, pz = -0.15 }, palmaEsq = { x = 0, y = 0, z = 0 },
@@ -375,7 +375,7 @@ local defaultEmotes = {
 		pernaDir = { x = 0, y = 0, z = 0, px = 0, py = 0, pz = 0 }, pernaEsq = { x = 0, y = 0, z = 0, px = 0, py = 0, pz = 0 }
 	},
 
-	["De Quatro"] = {
+	["Gatinho"] = {
 		animado = true, duracao = 1, loop = true, suave = true,
 		usa = { cabeca = true, torso = true, pernas = true },
 		frames = {
@@ -396,7 +396,7 @@ local defaultEmotes = {
 		},
 	},
 
-	["Socar"] = {
+	["Treino"] = {
 		animado = true, duracao = 1, loop = true, suave = true,
 		usa = { cabeca = true, torso = true, pernas = true },
 		frames = {
@@ -1315,7 +1315,7 @@ function USA.atual(d0, frame)
 	return (frame and frame.usa) or d0.usaAtual or d0.usa
 end
 
-local deQuatroSync = { inicio = nil, pendente = false, fase = 0, ultimo = 0, emote = "Socar" }
+local gatoSync = { inicio = nil, pendente = false, fase = 0, ultimo = 0, emote = "Treino" }
 local SYNC_ACELERA_APOS = 10  
 local SYNC_VELOCIDADE = 1.25  
 
@@ -1409,27 +1409,27 @@ local function atualizarEmotesAnimados()
 		emoteAnimUltimo = currentEmote
 		emoteAnimInicio = agora
 	end
-	if deQuatroSync.pendente and currentEmote == deQuatroSync.emote then
-		deQuatroSync.inicio = emoteAnimInicio
-		deQuatroSync.fase = 0
-		deQuatroSync.ultimo = agora
-		deQuatroSync.pendente = false
+	if gatoSync.pendente and currentEmote == gatoSync.emote then
+		gatoSync.inicio = emoteAnimInicio
+		gatoSync.fase = 0
+		gatoSync.ultimo = agora
+		gatoSync.pendente = false
 	end
-	if deQuatroSync.inicio then
-		local dtSync = agora - deQuatroSync.ultimo
-		deQuatroSync.ultimo = agora
-		local vel = (agora - deQuatroSync.inicio >= SYNC_ACELERA_APOS) and SYNC_VELOCIDADE or 1
-		deQuatroSync.fase = deQuatroSync.fase + dtSync * vel
+	if gatoSync.inicio then
+		local dtSync = agora - gatoSync.ultimo
+		gatoSync.ultimo = agora
+		local vel = (agora - gatoSync.inicio >= SYNC_ACELERA_APOS) and SYNC_VELOCIDADE or 1
+		gatoSync.fase = gatoSync.fase + dtSync * vel
 	end
 	for nome, d in pairs(defaultEmotes) do
 		if d.animado and d.frames and #d.frames > 0 then
 			local tempo = agora - ((nome == currentEmote) and emoteAnimInicio or 0)
-			if nome == "De Quatro" then
-				tempo = deQuatroSync.inicio and deQuatroSync.fase or 0
-			elseif nome == "Socar" then
-				if deQuatroSync.inicio then
-					tempo = deQuatroSync.fase
-				elseif currentEmote ~= "Socar" then
+			if nome == "Gatinho" then
+				tempo = gatoSync.inicio and gatoSync.fase or 0
+			elseif nome == "Treino" then
+				if gatoSync.inicio then
+					tempo = gatoSync.fase
+				elseif currentEmote ~= "Treino" then
 					tempo = 0
 				end
 			end
@@ -1660,14 +1660,14 @@ local function alvoDedosEmote(emote, id, ehDireito, frame)
 		local f = (ehDireito and d.dedosDir or d.dedosEsq)[id]
 		return f[1], f[2]
 	elseif emote == "Maçaneta" or emote == "Deitado de Frente" or emote == "Sentar" or emote == "Ajoelhar" or emote == "Dormir" or emote == "Dormir2"
-		or emote == "De Quatro" or emote == "Socar" then
+		or emote == "Gatinho" or emote == "Treino" then
 
 		local d = defaultEmotes[emote]
 		local f = (ehDireito and d.dedosDir or d.dedosEsq)[id]
 		return f[1], f[2]
-	elseif emote == "Chupada de Dedo" then
+	elseif emote == "Pirulito" then
 
-		local d = defaultEmotes["Chupada de Dedo"]
+		local d = defaultEmotes["Pirulito"]
 		local f = (ehDireito and d.dedosDir or d.dedosEsq)[id]
 		if ehDireito and id == 2 then
 			local k = 0.5 + 0.5 * sin(tick() * 7)
@@ -1700,16 +1700,16 @@ local function alvoDedosEmote(emote, id, ehDireito, frame)
 			return 60, 60
 		end
 		return 90, 90
-	elseif emote == "Siririca" then
-		local d = defaultEmotes["Siririca"]
+	elseif emote == "Relaxar" then
+		local d = defaultEmotes["Relaxar"]
 		local f = (ehDireito and d.dedosDir or d.dedosEsq)[id]
 		if not ehDireito then return f[1], f[2] end
 
 		local inten = 0
-		if siriricaTempo > GOZAR.delay then
-			inten = clamp((siriricaTempo - GOZAR.delay) / GOZAR.buildup, 0, 1)
+		if relaxTempo > RELAX.delay then
+			inten = clamp((relaxTempo - RELAX.delay) / RELAX.buildup, 0, 1)
 		end
-		local vel = 9 + GOZAR.rubVelExtra * inten
+		local vel = 9 + RELAX.rubVelExtra * inten
 		local k = 0.5 + 0.5 * sin(tick() * vel)
 		local ampBase = 12 + 10 * inten
 		local ampPonta = 10 + 8 * inten
@@ -2503,17 +2503,17 @@ local function calcularPoseEmote(emote, tempo, usar, frame)
 		P.B = cfPerna(d.torso) * CFrame.Angles(0, 0, rad(8 * cos(tempo * 2.5)))
 		P.PR = cfPerna(d.pernaDir)
 		P.PL = cfPerna(d.pernaEsq)
-	elseif emote == "Siririca" then
+	elseif emote == "Relaxar" then
 
-		local d = defaultEmotes["Siririca"]
+		local d = defaultEmotes["Relaxar"]
 		local inten = 0
-		if siriricaTempo > GOZAR.delay then
-			inten = clamp((siriricaTempo - GOZAR.delay) / GOZAR.buildup, 0, 1)
+		if relaxTempo > RELAX.delay then
+			inten = clamp((relaxTempo - RELAX.delay) / RELAX.buildup, 0, 1)
 		end
 		if dirOn then
 			P.wR = 1
-			local amp = 0.06 + GOZAR.rubExtra * inten
-			local vel = 9 + GOZAR.rubVelExtra * inten
+			local amp = 0.06 + RELAX.rubExtra * inten
+			local vel = 9 + RELAX.rubVelExtra * inten
 			local rub = amp * sin(tempo * vel)
 			P.R = CFrame.new(d.dir.px, d.dir.py + rub, d.dir.pz) * CFrame.Angles(rad(d.dir.x), rad(d.dir.y), rad(d.dir.z))
 		end
@@ -2525,15 +2525,15 @@ local function calcularPoseEmote(emote, tempo, usar, frame)
 		P.wB = 1
 		P.wP = 1
 
-		local tr = GOZAR.tremor * inten
+		local tr = RELAX.tremor * inten
 		local shakeX = tr * sin(tempo * 22)
 		local shakeZ = tr * cos(tempo * 18)
 		P.N = cfRot(d.cabeca) * CFrame.Angles(shakeX * 1.4, 0, shakeZ)
 		P.B = cfPerna(d.torso) * CFrame.Angles(shakeX * 0.6, 0, shakeZ * 0.8)
 		P.PR = cfPerna(d.pernaDir)
 		P.PL = cfPerna(d.pernaEsq)
-	elseif emote == "Chupada de Dedo" then
-		local d = defaultEmotes["Chupada de Dedo"]
+	elseif emote == "Pirulito" then
+		local d = defaultEmotes["Pirulito"]
 		if dirOn then
 			P.wR = 1
 			P.R = cfBraco(d.dir)
@@ -2545,8 +2545,8 @@ local function calcularPoseEmote(emote, tempo, usar, frame)
 		P.wN = 1
 
 		P.N = cfRot(d.cabeca) * CFrame.Angles(rad(3 * sin(tempo * 7)), rad(2 * cos(tempo * 5)), 0)
-	elseif emote == "De Quatro" then
-		local d = defaultEmotes["De Quatro"]
+	elseif emote == "Gatinho" then
+		local d = defaultEmotes["Gatinho"]
 
 		local SWAY_YAW, SWAY_ROLL = 0, 0
 		local D = CFrame.Angles(0, rad(SWAY_YAW * sin(tempo * 4.2)), rad(SWAY_ROLL * cos(tempo * 3)))
@@ -2565,9 +2565,9 @@ local function calcularPoseEmote(emote, tempo, usar, frame)
 		P.B = cfPerna(d.torso) * D
 		P.PR = fixaNoMundo(C0_R6.rh, cfPerna(d.pernaDir), D)
 		P.PL = fixaNoMundo(C0_R6.lh, cfPerna(d.pernaEsq), D)
-	elseif emote == "Socar" then
+	elseif emote == "Treino" then
 
-		local d = defaultEmotes["Socar"]
+		local d = defaultEmotes["Treino"]
 		local t = tempo * 8.2
 		local s = sin(t)
 		local c = cos(t)
@@ -2650,25 +2650,25 @@ local function calcularPoseCustomAnimada(emote, tempo)
 		local bob = sin(tempo * 7.2) * 26
 		P.N = cfRot(cp.cabeca) * CFrame.Angles(rad(-bob), rad(8 * sin(tempo * 4)), 0)
 		P.B = cfPerna(cp.torso) * CFrame.Angles(0, 0, rad(8 * cos(tempo * 2.5)))
-	elseif emote == "Siririca" then
+	elseif emote == "Relaxar" then
 		local inten = 0
-		if siriricaTempo > GOZAR.delay then
-			inten = clamp((siriricaTempo - GOZAR.delay) / GOZAR.buildup, 0, 1)
+		if relaxTempo > RELAX.delay then
+			inten = clamp((relaxTempo - RELAX.delay) / RELAX.buildup, 0, 1)
 		end
 		ligarCorpoDev(P, true, true, true)
 		if dirOn then
-			local amp = 0.06 + GOZAR.rubExtra * inten
-			local vel = 9 + GOZAR.rubVelExtra * inten
+			local amp = 0.06 + RELAX.rubExtra * inten
+			local vel = 9 + RELAX.rubVelExtra * inten
 			P.R = CFrame.new(0, amp * sin(tempo * vel), 0) * cfBraco(cp.direita.braco)
 		end
-		local tr = GOZAR.tremor * inten
+		local tr = RELAX.tremor * inten
 		local shakeX, shakeZ = tr * sin(tempo * 22), tr * cos(tempo * 18)
 		P.N = cfRot(cp.cabeca) * CFrame.Angles(shakeX * 1.4, 0, shakeZ)
 		P.B = cfPerna(cp.torso) * CFrame.Angles(shakeX * 0.6, 0, shakeZ * 0.8)
-	elseif emote == "Chupada de Dedo" then
+	elseif emote == "Pirulito" then
 		ligarCorpoDev(P, true, false, false)
 		P.N = cfRot(cp.cabeca) * CFrame.Angles(rad(3 * sin(tempo * 7)), rad(2 * cos(tempo * 5)), 0)
-	elseif emote == "De Quatro" then
+	elseif emote == "Gatinho" then
 
 		local D = CFrame.Angles(0, 0, 0)
 		ligarCorpoDev(P, true, true, true)
@@ -2677,7 +2677,7 @@ local function calcularPoseCustomAnimada(emote, tempo)
 		P.B = cfPerna(cp.torso) * D
 		P.PR = fixaNoMundo(C0_R6.rh, cfPerna(cp.pernaDir), D)
 		P.PL = fixaNoMundo(C0_R6.lh, cfPerna(cp.pernaEsq), D)
-	elseif emote == "Socar" then
+	elseif emote == "Treino" then
 
 		local t = tempo * 8.2
 		local s = sin(t)
@@ -2724,18 +2724,18 @@ local function dedoAnimadoDev(emote, id, ehDireito, b, p, tempo)
 			local c = 40 * sin(tempo * 8)
 			return b + c, p + c
 		end
-	elseif emote == "Chupada de Dedo" then
+	elseif emote == "Pirulito" then
 		if ehDireito and id == 2 then
 			local k = 0.5 + 0.5 * sin(tempo * 7)
 			return b + 6 * k, p + 4 * k
 		end
-	elseif emote == "Siririca" then
+	elseif emote == "Relaxar" then
 		if ehDireito and (id == 2 or id == 3) then
 			local inten = 0
-			if siriricaTempo > GOZAR.delay then
-				inten = clamp((siriricaTempo - GOZAR.delay) / GOZAR.buildup, 0, 1)
+			if relaxTempo > RELAX.delay then
+				inten = clamp((relaxTempo - RELAX.delay) / RELAX.buildup, 0, 1)
 			end
-			local k = 0.5 + 0.5 * sin(tempo * (9 + GOZAR.rubVelExtra * inten))
+			local k = 0.5 + 0.5 * sin(tempo * (9 + RELAX.rubVelExtra * inten))
 			return b + (12 + 10 * inten) * k, p + (10 + 8 * inten) * k
 		end
 	end
@@ -3001,7 +3001,6 @@ KAME.SAVE = (function()
 
 	S.dados.favoritos = nil
 	S.dados.config = nil
-	S.dados.ranoveradeer = nil
 	S.dados.posicoes = {}
 
 	function S.salvarConfig()
@@ -4765,7 +4764,7 @@ T.Icones = (function()
 			{"q",19.8,15.8,0.67,1.6,0,0.32,"yelL",false,false},
 			{"q",19.8,15.8,1.6,0.67,0,0.32,"yelL",false,false},
 		},
-		["Siririca"] = {
+		["Relaxar"] = {
 			{"c",12,12,22.6,"blue",0.9,"blueO"},
 			{"a",12,12,9.6,20,95,1.7,"blueD",false,false},
 			{"a",12,12,9.6,205,250,1.2,"blueL",false,false},
@@ -4778,7 +4777,7 @@ T.Icones = (function()
 			{"a",8.8,14.4,3.4,20,80,0.9,"cyanD","D",false},
 			{"c",7.2,12.8,1.6,"wh","D",false},
 		},
-		["De Quatro"] = {
+		["Gatinho"] = {
 			{"c",12,12,22.6,"org",0.9,"orgO"},
 			{"a",12,12,9.6,20,95,1.7,"orgD",false,false},
 			{"a",12,12,9.6,205,250,1.2,"orgL",false,false},
@@ -4789,7 +4788,7 @@ T.Icones = (function()
 			{"c",18.6,10.8,5.2,"wh","T0.8","orgO"},
 			{"l",19.6,11.2,19.6,11.3,1,"dk","D",false},
 		},
-		["Socar"] = {
+		["Treino"] = {
 			{"c",12,12,22.6,"yel",0.9,"yelO"},
 			{"a",12,12,9.6,20,95,1.7,"yelD",false,false},
 			{"a",12,12,9.6,205,250,1.2,"yelL",false,false},
@@ -5106,14 +5105,6 @@ T.Icones = (function()
 			{"a",12,12,5.6,200,260,1,"gryL",false,false},
 			{"c",12,12,6.2,"hole",false,false},
 		},
-		["Ranoveradeer"] = {
-			{"c",12,12,22.6,"pink",0.9,"pinkO"},
-			{"a",12,12,9.6,20,95,1.7,"pinkD",false,false},
-			{"a",12,12,9.6,205,250,1.2,"pinkL",false,false},
-			{"q",12,13.4,5.4,5.4,45,0.6,"wh","T0.8","pinkO"},
-			{"c",10.1,11.5,5.4,"wh","T0.8","pinkO"},
-			{"c",13.9,11.5,5.4,"wh","T0.8","pinkO"},
-		},
 		["Lapse Azul"] = {
 			{"r",1.4,1.4,21.2,21.2,6.4,"nightD",0.9,"nightO"},
 			{"r",1.4,1.4,21.2,18.4,6.4,"night",0,false},
@@ -5290,7 +5281,7 @@ T.Icones = (function()
 		return root
 	end
 
-	local SEM_ICONE = { ["Chupada de Dedo"] = true }
+	local SEM_ICONE = { ["Pirulito"] = true }
 	function M.semIcone(nome) return SEM_ICONE[nome] == true end
 
 	function M.criar(nome, pai, px, props)
@@ -5342,13 +5333,13 @@ local EMOTES = {
 	{ nome = "Tchau", icone = "👋", cat = "Cumprimentos" },
 	{ nome = "Paz", icone = "✌️", cat = "Cumprimentos" },
 	{ nome = "Sim", icone = "🙂", cat = "Gestos" },
-	{ nome = "Maçaneta", icone = "😏", cat = "+18" },
+	{ nome = "Maçaneta", icone = "🚪", cat = "Extra" },
 	{ nome = "Apontar", icone = "👉", cat = "Gestos", toggle = true },
-	{ nome = "Bow", icone = "🙇", cat = "+18" },
+	{ nome = "Bow", icone = "🙇", cat = "Extra" },
 	{ nome = "Dedo", icone = "🖕", cat = "Gestos" },
-	{ nome = "Citação", icone = "👌", cat = "+18" },
+	{ nome = "Citação", icone = "👌", cat = "Extra" },
 	{ nome = "Sentido", icone = "🎖️", cat = "Gestos" },
-	{ nome = "Convidando", icone = "😈", cat = "+18" },
+	{ nome = "Convidando", icone = "🎩", cat = "Extra" },
 	{ nome = "Cala a Boca", icone = "🤫", cat = "Gestos" },
 	{ nome = "Victoryy", icone = "✌️", cat = "Gestos" },
 	{ nome = "Braços Cruzados", icone = "😒", cat = "Gestos", toggle = true },
@@ -5359,10 +5350,10 @@ local EMOTES = {
 	{ nome = "Dormir2", icone = "🛏️", cat = "Gestos", toggle = true },
 	{ nome = "Ragdoll", icone = "🤸", cat = "Gestos", toggle = true },
 	{ nome = "Pegar", icone = "🤲", cat = "Gestos", toggle = true },
-	{ nome = "Siririca", icone = "💦", cat = "+18", toggle = true },
-	{ nome = "Chupada de Dedo", icone = "👅", cat = "+18", toggle = true },
-	{ nome = "De Quatro", icone = "🐕", cat = "+18", toggle = true },
-	{ nome = "Socar", icone = "🍆", cat = "+18", toggle = true },
+	{ nome = "Relaxar", icone = "🧘", cat = "Extra", toggle = true },
+	{ nome = "Pirulito", icone = "🍭", cat = "Extra", toggle = true },
+	{ nome = "Gatinho", icone = "🐱", cat = "Extra", toggle = true },
+	{ nome = "Treino", icone = "🏋️", cat = "Extra", toggle = true },
 	{ nome = "Kamehameha", icone = "🌀", cat = "Habilidades", toggle = true },
 	{ nome = "Teleporte", icone = "✨", cat = "Habilidades", toggle = true },
 	{ nome = "Lapse Azul", icone = "🔵", cat = "Habilidades", toggle = true },
@@ -5386,7 +5377,7 @@ local favRefreshers = {}
 
 local SENHA_18 = "0000"
 local lockRefreshers = {}
-local function liberado18()
+local function liberadoExtra()
 	return LocalPlayer:GetAttribute("Emote18Liberado") == true
 end
 local function liberar18()
@@ -5405,14 +5396,13 @@ local function emoteAtivo(nome)
 	if nome == "Kamehameha" then return KAME.habilidade ~= nil and KAME.habilidade.ativo == true end
 	if nome == "Teleporte" then return TELE.habilidade ~= nil and TELE.habilidade.ativo == true end
 	if nome == "Lapse Azul" or nome == "Vazio Roxo" then return KAME.GOJO ~= nil and KAME.GOJO.ativo(nome) end
-	if nome == "Ranoveradeer" then return KAME.RV ~= nil and KAME.RV.ativo == true end
 	if EMOTES_TOGGLE[nome] then return currentEmote == nome and emoteTimer > 0 end
 	return currentEmote == nome and (emoteTimer > 0 or freezeEmote)
 end
 
 local function tocarEmote(nome, direto)
 	local def = EMOTE_POR_NOME[nome]
-	if def and def.cat == "+18" and not liberado18() then return end
+	if def and def.cat == "Extra" and not liberadoExtra() then return end
 	if nome == "Kamehameha" and not direto then
 		local h = KAME.habilidade
 		if h and h.alternar then h.alternar() end
@@ -5430,12 +5420,6 @@ local function tocarEmote(nome, direto)
 		refreshAtivos()
 		return
 	end
-	if nome == "Ranoveradeer" then
-		local r = KAME.RV
-		if r and r.alternar then task.spawn(r.alternar) end
-		refreshAtivos()
-		return
-	end
 	if nome == "Pegar" then
 		if Pegar.ativo then Pegar.soltar() else Pegar.pegar() end
 		refreshAtivos()
@@ -5446,7 +5430,7 @@ local function tocarEmote(nome, direto)
 		local emoteAntes = currentEmote
 		currentEmote = nil
 		emoteTimer = 0
-		siriricaTempo = 0
+		relaxTempo = 0
 		task.spawn(function()
 			if querLigar and emoteAntes ~= nil then
 
@@ -5466,26 +5450,26 @@ local function tocarEmote(nome, direto)
 		if apontarCamera then
 			currentEmote = nil
 			emoteTimer = 0
-			siriricaTempo = 0
+			relaxTempo = 0
 		end
 	elseif EMOTES_TOGGLE[nome] then
 
 		if currentEmote == nome and emoteTimer > 0 then
 			currentEmote = nil
 			emoteTimer = 0
-			siriricaTempo = 0
+			relaxTempo = 0
 		else
-			if nome ~= "Siririca" then siriricaTempo = 0 end
+			if nome ~= "Relaxar" then relaxTempo = 0 end
 			currentEmote = nome
 			emoteTimer = math.huge
-			if nome == "Siririca" then siriricaTempo = 0 end
+			if nome == "Relaxar" then relaxTempo = 0 end
 		end
 	else
 		if nome == "Kamehameha" and currentEmote == nome and emoteTimer > 0 then return end
-		if nome ~= "Siririca" then siriricaTempo = 0 end
+		if nome ~= "Relaxar" then relaxTempo = 0 end
 		currentEmote = nome
 		emoteTimer = (nome == "Kamehameha") and KAME.ciclo or emoteDuration
-		if nome == "Siririca" then siriricaTempo = 0 end
+		if nome == "Relaxar" then relaxTempo = 0 end
 	end
 	refreshAtivos()
 end
@@ -5527,7 +5511,7 @@ do
 local MENU_W, MENU_H = 480, 320
 local menuAberto = false
 local catAtual = "Todos"
-local CATEGORIAS = { "Todos", "Favoritos", "Clone", "Habilidades", "+18" }
+local CATEGORIAS = { "Todos", "Favoritos", "Clone", "Habilidades", "Extra" }
 
 local Menu = new("CanvasGroup", {
 	Name = "EmoteMenu", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5),
@@ -5619,35 +5603,8 @@ locoSwitch.MouseButton1Click:Connect(function()
 	KAME.SAVE.salvarConfig()
 	pintarLoco()
 end)
-local CARD_H_BASE, CARD_H_18 = 196, 260
-local cfgRow18 = frame({
-	BackgroundColor3 = T.surface2, Position = UDim2.fromOffset(12, 172), Size = UDim2.new(1, -24, 0, 56),
-	Visible = false, ZIndex = 62, Parent = configCard,
-}, { round(10) })
-txt({ Text = "Corpo (Ranoveradeer)", Font = F.GothamMedium, TextSize = 12, Position = UDim2.fromOffset(12, 9), Size = UDim2.new(1, -100, 0, 16), ZIndex = 63, Parent = cfgRow18 })
-txt({ Text = "+18 • só no seu personagem", TextSize = 10, TextColor3 = T.dim, Position = UDim2.fromOffset(12, 28), Size = UDim2.new(1, -100, 0, 14), ZIndex = 63, Parent = cfgRow18 })
-local cfgBtn18 = btn({
-	Text = "Ativar", Font = F.GothamBold, TextSize = 11, TextColor3 = Color3.new(1, 1, 1), BackgroundColor3 = T.accent,
-	AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -12, 0.5, 0), Size = UDim2.fromOffset(74, 28), ZIndex = 63, Parent = cfgRow18,
-}, { round(8) })
-local function atualizarLinha18()
-	local lib = liberado18()
-	cfgRow18.Visible = lib
-	configCard.Size = UDim2.fromOffset(300, lib and CARD_H_18 or CARD_H_BASE)
-	local on = KAME.RV ~= nil and KAME.RV.ativo == true
-	cfgBtn18.Text = on and "Desativar" or "Ativar"
-	cfgBtn18.BackgroundColor3 = on and T.surface3 or T.accent
-end
-cfgBtn18.MouseButton1Click:Connect(function()
-	if not liberado18() then return end
-	local r = KAME.RV
-	if r and r.alternar then task.spawn(r.alternar) end
-end)
-table.insert(lockRefreshers, atualizarLinha18)
-table.insert(ativoRefreshers, atualizarLinha18)
-atualizarLinha18()
 
-configBtn.MouseButton1Click:Connect(function() atualizarLinha18() configOverlay.Visible = not configOverlay.Visible end)
+configBtn.MouseButton1Click:Connect(function() configOverlay.Visible = not configOverlay.Visible end)
 configClose.MouseButton1Click:Connect(function() configOverlay.Visible = false end)
 
 local chipsBar = frame({ BackgroundTransparency = 1, Position = UDim2.fromOffset(16, 54), Size = UDim2.new(1, -32, 0, 24), Parent = Menu }, {
@@ -5888,8 +5845,8 @@ end
 local cardRefs = {}
 
 local function passaFiltro(e)
-	local bloqueado = (e.cat == "+18" and not liberado18())
-	if catAtual == "Todos" then return e.cat ~= "+18" and e.cat ~= "Habilidades" end
+	local bloqueado = (e.cat == "Extra" and not liberadoExtra())
+	if catAtual == "Todos" then return e.cat ~= "Extra" and e.cat ~= "Habilidades" end
 	if catAtual == "Favoritos" then return favSet[e.nome] == true and not bloqueado end
 	return e.cat == catAtual and not bloqueado
 end
@@ -5975,7 +5932,7 @@ local senhaCard = frame({
 	BackgroundColor3 = T.surface, ZIndex = 51, Parent = senhaOverlay,
 }, { round(14), outline(T.stroke, 1, 0.3) })
 T.Icones.criar("_lock", senhaCard, 20, { Position = UDim2.fromOffset(20, 13), ZIndex = 52 })
-txt({ Text = "Categoria +18", Font = F.GothamBold, TextSize = 14, Position = UDim2.fromOffset(46, 14), Size = UDim2.new(1, -66, 0, 18), ZIndex = 52, Parent = senhaCard })
+txt({ Text = "Categoria Extra", Font = F.GothamBold, TextSize = 14, Position = UDim2.fromOffset(46, 14), Size = UDim2.new(1, -66, 0, 18), ZIndex = 52, Parent = senhaCard })
 txt({ Text = "Digite a senha para liberar", TextSize = 11, TextColor3 = T.dim, Position = UDim2.fromOffset(20, 34), Size = UDim2.new(1, -40, 0, 14), ZIndex = 52, Parent = senhaCard })
 local senhaBox = new("TextBox", {
 	BackgroundColor3 = T.surface3, BorderSizePixel = 0, Font = F.Code, TextSize = 14, TextColor3 = T.text,
@@ -6007,7 +5964,7 @@ local function tentarSenha()
 	if senhaBox.Text == SENHA_18 then
 		liberar18()
 		fecharSenha()
-		catAtual = "+18"
+		catAtual = "Extra"
 		atualizarChips()
 		construirCards()
 	else
@@ -6024,11 +5981,11 @@ for i, nome in ipairs(CATEGORIAS) do
 	local chip = btn({
 		Text = nome, TextSize = 10, Font = F.GothamMedium, AutomaticSize = Enum.AutomaticSize.X,
 		Size = UDim2.new(0, 0, 1, 0), LayoutOrder = i, Parent = chipsBar,
-	}, { round(12), padding(nome == "+18" and 10 or 28, 0, 10, 0) })
+	}, { round(12), padding(nome == "Extra" and 10 or 28, 0, 10, 0) })
 	local icAba = ({ Todos = "_todos", Favoritos = "_star_on", Clone = "_clone", Habilidades = "Kamehameha" })[nome]
 	if icAba then T.Icones.criar(icAba, chip, 14, { Name = "IconeAba", Position = UDim2.new(0, -19, 0.5, -7), ZIndex = 3 }) end
 	chip.MouseButton1Click:Connect(function()
-		if nome == "+18" and not liberado18() then abrirSenha() return end
+		if nome == "Extra" and not liberadoExtra() then abrirSenha() return end
 		catAtual = nome
 		atualizarChips()
 		construirCards()
@@ -6038,19 +5995,19 @@ end
 atualizarChips()
 
 local function atualizarLockChip()
-	local chip18 = chipRefs["+18"]
-	chip18.Text = "+18"
-	local trava = chip18:FindFirstChild("Trava")
-	local pad = chip18:FindFirstChildOfClass("UIPadding")
-	if liberado18() then
+	local chipExtra = chipRefs["Extra"]
+	chipExtra.Text = "Extra"
+	local trava = chipExtra:FindFirstChild("Trava")
+	local pad = chipExtra:FindFirstChildOfClass("UIPadding")
+	if liberadoExtra() then
 		if trava then trava:Destroy() end
 		if pad then pad.PaddingLeft = UDim.new(0, 28) end
-		if not chip18:FindFirstChild("Mais18") then T.Icones.criar("_plus18", chip18, 16, { Name = "Mais18", Position = UDim2.new(0, -20, 0.5, -8), ZIndex = 3 }) end
+		if not chipExtra:FindFirstChild("Mais18") then T.Icones.criar("_plus18", chipExtra, 16, { Name = "Mais18", Position = UDim2.new(0, -20, 0.5, -8), ZIndex = 3 }) end
 	else
-		local m18 = chip18:FindFirstChild("Mais18")
+		local m18 = chipExtra:FindFirstChild("Mais18")
 		if m18 then m18:Destroy() end
 		if pad then pad.PaddingLeft = UDim.new(0, 28) end
-		if not trava then T.Icones.criar("_lock", chip18, 14, { Name = "Trava", Position = UDim2.new(0, -19, 0.5, -7) }) end
+		if not trava then T.Icones.criar("_lock", chipExtra, 14, { Name = "Trava", Position = UDim2.new(0, -19, 0.5, -7) }) end
 	end
 end
 atualizarLockChip()
@@ -6259,3622 +6216,6 @@ do
 	end, "kamehameha")
 end
 
-KAME.RV = KAME.RV or {}
-KAME.RV.carregar = function(Player, cfg)
-	local Function = {}
-	local Players = game:GetService("Players")
-	local RunService = game:GetService("RunService")
-	local Camera = workspace.CurrentCamera
-
-	local IS = game:GetService("InsertService")
-
-	local Spring
-	local alive = true
-
-
-
-	Spring = KAME.RV.spring
-	if not Spring then
-		pcall(function()
-	if RunService:IsStudio() then
-		Spring = require(script.Spring)
-	else
-		local function requireStuff(object,name)
-			local ls = loadstring(game:HttpGet(object))
-			local origEnv = getfenv(ls)
-			getfenv(ls).script = name
-			getfenv(ls).require = function(input)
-				return requireStuff(input)
-			end
-			local check = {pcall(function()
-				return ls()
-			end)}
-			if (check[1]==false) then
-				warn(check[2])
-				return nil
-			else
-				table.remove(check,1)
-				return unpack(check)
-			end
-		end
-
-		Spring = requireStuff("https://raw.githubusercontent.com/Quenty/NevermoreEngine/refs/heads/main/src/spring/src/Shared/Spring.lua","Spring")
-	end
-		end)
-		KAME.RV.spring = Spring
-	end
-	if not Spring then
-		warn("[Ranoveradeer] nao foi possivel carregar a lib Spring (precisa de HttpGet/loadstring)")
-		return nil
-	end
-
-
-	local SelectPlayer = Player.Name
-
-	local PositionPhysicsMultiply = 7.5
-	local RotationPhysicsMultiply = 2
-
-
-	function Function.PartListDefault()	
-		return {
-			ClemonFemale = {
-				Limbs = {
-					["Left Leg"] = {
-						["Instance"] = "Mesh",
-						["MeshId"] = "rbxassetid://6870651596",
-						["Function"] = {},
-						["Transparency"] = 0,
-						["Name"] = "Left Leg",
-						["Parent"] = {
-							[1] = "Left Leg"
-						},
-						["Joint"] = {
-							["Part0"] = "Left Leg",
-							["CFrame"] = {
-								["Rotation"] = {
-									["y"] = 90.00000933466734,
-									["x"] = -0,
-									["z"] = 0
-								},
-								["Position"] = {
-									["y"] = 0.12550246715545654,
-									["x"] = -0.03792572021484375,
-									["z"] = 0.01025390625
-								}
-							},
-							["CFrame1"] = {
-								["Rotation"] = {
-									["y"] = 0,
-									["x"] = -0,
-									["z"] = 0
-								},
-								["Position"] = {
-									["y"] = 0,
-									["x"] = 0,
-									["z"] = 0
-								}
-							}
-						},
-						["Material"] = Enum.Material.SmoothPlastic,
-						["Shape"] = Enum.PartType.Block,
-						["Size"] = {
-							["y"] = 2.292320728302002,
-							["x"] = 1.087515950202942,
-							["z"] = 1.2521870136260986
-						}
-					},
-					["Right Leg"] = {
-						["Instance"] = "Mesh",
-						["MeshId"] = "rbxassetid://6870651384",
-						["Function"] = {},
-						["Transparency"] = 0,
-						["Name"] = "Right Leg",
-						["Parent"] = {
-							[1] = "Right Leg"
-						},
-						["Joint"] = {
-							["Part0"] = "Right Leg",
-							["CFrame"] = {
-								["Rotation"] = {
-									["y"] = 90.00000933466734,
-									["x"] = -0,
-									["z"] = 0
-								},
-								["Position"] = {
-									["y"] = 0.12545979022979736,
-									["x"] = 0.048073768615722656,
-									["z"] = 0.0102691650390625
-								}
-							},
-							["CFrame1"] = {
-								["Rotation"] = {
-									["y"] = 0,
-									["x"] = -0,
-									["z"] = 0
-								},
-								["Position"] = {
-									["y"] = 0,
-									["x"] = 0,
-									["z"] = 0
-								}
-							}
-						},
-						["Material"] = Enum.Material.SmoothPlastic,
-						["Shape"] = Enum.PartType.Block,
-						["Size"] = {
-							["y"] = 2.292334794998169,
-							["x"] = 1.0879312753677368,
-							["z"] = 1.207716941833496
-						}
-					},
-
-					["Left Leg UV"] = {
-						["Instance"] = "Mesh",
-						["MeshId"] = "rbxassetid://6870651596",
-						["Function"] = {},
-						["Transparency"] = 1,
-						["Name"] = "Left Leg UV",
-						["Parent"] = {
-							[1] = "Left Leg",
-							[2] = "Left Leg"
-						},
-						["Joint"] = {
-							["Part0"] = "Left Leg",
-							["CFrame"] = {
-								["Rotation"] = {
-									["y"] = 0,
-									["x"] = -0,
-									["z"] = 0
-								},
-								["Position"] = {
-									["y"] = 0,
-									["x"] = 0,
-									["z"] = 0
-								}
-							},
-							["CFrame1"] = {
-								["Rotation"] = {
-									["y"] = 0,
-									["x"] = -0,
-									["z"] = 0
-								},
-								["Position"] = {
-									["y"] = 0,
-									["x"] = 0,
-									["z"] = 0
-								}
-							}
-						},
-						["Material"] = Enum.Material.SmoothPlastic,
-						["Shape"] = Enum.PartType.Block,
-						["Size"] = {
-							["y"] = 2.292320728302002,
-							["x"] = 1.087515950202942,
-							["z"] = 1.2521870136260986
-						}
-					},
-					["Right Leg UV"] = {
-						["Instance"] = "Mesh",
-						["MeshId"] = "rbxassetid://6870651384",
-						["Function"] = {},
-						["Transparency"] = 1,
-						["Name"] = "Right Leg UV",
-						["Parent"] = {
-							[1] = "Right Leg",
-							[2] = "Right Leg"
-						},
-						["Joint"] = {
-							["Part0"] = "Right Leg",
-							["CFrame"] = {
-								["Rotation"] = {
-									["y"] = 0,
-									["x"] = -0,
-									["z"] = 0
-								},
-								["Position"] = {
-									["y"] = 0,
-									["x"] = 0,
-									["z"] = 0
-								}
-							},
-							["CFrame1"] = {
-								["Rotation"] = {
-									["y"] = 0,
-									["x"] = -0,
-									["z"] = 0
-								},
-								["Position"] = {
-									["y"] = 0,
-									["x"] = 0,
-									["z"] = 0
-								}
-							}
-						},
-						["Material"] = Enum.Material.SmoothPlastic,
-						["Shape"] = Enum.PartType.Block,
-						["Size"] = {
-							["y"] = 2.292334794998169,
-							["x"] = 1.0879312753677368,
-							["z"] = 1.207716941833496
-						}
-					},
-					["TorsoMesh"] = {
-						["Instance"] = "Mesh",
-						["MeshId"] = "rbxassetid://13755434958",
-						["Color"] = "Base",
-						["Function"] = {},
-						["Transparency"] = 1,
-						["Name"] = "TorsoMesh",
-						["Parent"] = {
-							[1] = "Torso"
-						},
-						["Joint"] = {
-							["Part0"] = "Torso",
-							["CFrame"] = {
-								["Rotation"] = {
-									["y"] = 179.999991348578,
-									["x"] = -6.362426808311495e-10,
-									["z"] = -0.00009387990064223813
-								},
-								["Position"] = {
-									["y"] = 0.05200004577636719,
-									["x"] = 0,
-									["z"] = 0
-								}
-							},
-							["CFrame1"] = {
-								["Rotation"] = {
-									["y"] = 0,
-									["x"] = -0,
-									["z"] = 0
-								},
-								["Position"] = {
-									["y"] = 0,
-									["x"] = 0,
-									["z"] = 0
-								}
-							}
-						},
-						["Material"] = Enum.Material.SmoothPlastic,
-						["Shape"] = Enum.PartType.Block,
-						["Size"] = {
-							["y"] = 1.998084545135498,
-							["x"] = 2.077857255935669,
-							["z"] = 0.966502845287323
-						}
-					},
-				},
-				Vaginas = {
-					Closed = {
-						["[A] Vagina"] = {
-							["Instance"] = "Part",
-							["Color"] = 0.9973507482925269,
-							["Parent"] = {
-								[1] = "Closed"
-							},
-							["Function"] = {},
-							["Transparency"] = 0,
-							["Name"] = "[A] Vagina",
-							["Mesh"] = {
-								["Scale"] = {
-									["y"] = 1.0099999904632568,
-									["x"] = 0.20000000298023224,
-									["z"] = 1.0099999904632568
-								},
-								["MeshId"] = "",
-								["MeshType"] = Enum.MeshType.Sphere,
-								["TextureId"] = ""
-							},
-							["Joint"] = {
-								["Part0"] = "Closed",
-								["CFrame"] = {
-									["Rotation"] = {
-										["y"] = 0.00010906826101211563,
-										["x"] = -64.00065520239285,
-										["z"] = 179.99988206555128
-									},
-									["Position"] = {
-										["y"] = -1.1307519674301147,
-										["x"] = -0.0013651847839355469,
-										["z"] = -0.07950592041015625
-									}
-								},
-								["CFrame1"] = {
-									["Rotation"] = {
-										["y"] = 0,
-										["x"] = -0,
-										["z"] = 0
-									},
-									["Position"] = {
-										["y"] = 0,
-										["x"] = 0,
-										["z"] = 0
-									}
-								}
-							},
-							["Material"] = Enum.Material.SmoothPlastic,
-							["Shape"] = Enum.PartType.Block,
-							["Size"] = {
-								["y"] = 0.6525917053222656,
-								["x"] = 0.4109848141670227,
-								["z"] = 0.452888548374176
-							}
-						},
-						["[Skin] Majora R"] = {
-							["Instance"] = "Part",
-							["Color"] = "Base",
-							["Parent"] = {
-								[1] = "Closed"
-							},
-							["Function"] = {},
-							["Transparency"] = 0,
-							["Name"] = "[Skin] Majora R",
-							["Mesh"] = {
-								["Scale"] = {
-									["y"] = 1,
-									["x"] = 0.6000000238418579,
-									["z"] = 1
-								},
-								["MeshId"] = "",
-								["MeshType"] = Enum.MeshType.Sphere,
-								["TextureId"] = ""
-							},
-							["Joint"] = {
-								["Part0"] = "Closed",
-								["CFrame"] = {
-									["Rotation"] = {
-										["y"] = -10.699208735748066,
-										["x"] = -59.41658740131713,
-										["z"] = -171.21645003821163
-									},
-									["Position"] = {
-										["y"] = -1.100150465965271,
-										["x"] = 0.10254335403442383,
-										["z"] = -0.05848121643066406
-									}
-								},
-								["CFrame1"] = {
-									["Rotation"] = {
-										["y"] = 0,
-										["x"] = -0,
-										["z"] = 0
-									},
-									["Position"] = {
-										["y"] = 0,
-										["x"] = 0,
-										["z"] = 0
-									}
-								}
-							},
-							["Material"] = Enum.Material.SmoothPlastic,
-							["Shape"] = Enum.PartType.Block,
-							["Size"] = {
-								["y"] = 0.7530205249786377,
-								["x"] = 0.7523967027664185,
-								["z"] = 0.5753535628318787
-							}
-						},
-						["[Skin] Majora A.1"] = {
-							["Instance"] = "Part",
-							["Color"] = 0.9973507482925269,
-							["Parent"] = {
-								[1] = "Closed"
-							},
-							["Function"] = {},
-							["Transparency"] = 0,
-							["Name"] = "[Skin] Majora A.1",
-							["Mesh"] = {
-								["Scale"] = {
-									["y"] = 1,
-									["x"] = 0.6000000238418579,
-									["z"] = 1
-								},
-								["MeshId"] = "",
-								["MeshType"] = Enum.MeshType.Sphere,
-								["TextureId"] = ""
-							},
-							["Joint"] = {
-								["Part0"] = "Closed",
-								["CFrame"] = {
-									["Rotation"] = {
-										["y"] = 68.46451850426551,
-										["x"] = -84.17179525551711,
-										["z"] = 112.09061012948361
-									},
-									["Position"] = {
-										["y"] = -1.2834436893463135,
-										["x"] = 0.011543750762939453,
-										["z"] = 0.3380546569824219
-									}
-								},
-								["CFrame1"] = {
-									["Rotation"] = {
-										["y"] = 0,
-										["x"] = -0,
-										["z"] = 0
-									},
-									["Position"] = {
-										["y"] = 0,
-										["x"] = 0,
-										["z"] = 0
-									}
-								}
-							},
-							["Material"] = Enum.Material.SmoothPlastic,
-							["Shape"] = Enum.PartType.Block,
-							["Size"] = {
-								["y"] = 0.15872108936309814,
-								["x"] = 0.08978316932916641,
-								["z"] = 0.24876534938812256
-							}
-						},
-						["[B] Vulva.1"] = {
-							["Instance"] = "Part",
-							["Color"] = 0.9973507482925269,
-							["Parent"] = {
-								[1] = "Closed"
-							},
-							["Function"] = {},
-							["Transparency"] = 0,
-							["Name"] = "[B] Vulva.1",
-							["Mesh"] = {
-								["Scale"] = {
-									["y"] = 1,
-									["x"] = 0.3559962213039398,
-									["z"] = 1
-								},
-								["MeshId"] = "",
-								["MeshType"] = Enum.MeshType.Sphere,
-								["TextureId"] = ""
-							},
-							["Joint"] = {
-								["Part0"] = "Closed",
-								["CFrame"] = {
-									["Rotation"] = {
-										["y"] = 0.0002534274959200993,
-										["x"] = -64.00079863636542,
-										["z"] = 179.99974546176787
-									},
-									["Position"] = {
-										["y"] = -1.130752444267273,
-										["x"] = -0.0013651847839355469,
-										["z"] = -0.07950592041015625
-									}
-								},
-								["CFrame1"] = {
-									["Rotation"] = {
-										["y"] = 0,
-										["x"] = -0,
-										["z"] = 0
-									},
-									["Position"] = {
-										["y"] = 0,
-										["x"] = 0,
-										["z"] = 0
-									}
-								}
-							},
-							["Material"] = Enum.Material.SmoothPlastic,
-							["Shape"] = Enum.PartType.Block,
-							["Size"] = {
-								["y"] = 0.6525917053222656,
-								["x"] = 0.4109848141670227,
-								["z"] = 0.452888548374176
-							}
-						},
-						["[B] Clitoris"] = {
-							["Instance"] = "Part",
-							["Color"] = 0.9973507482925269,
-							["Parent"] = {
-								[1] = "Closed"
-							},
-							["Function"] = {},
-							["Transparency"] = 0,
-							["Name"] = "[B] Clitoris",
-							["Mesh"] = {
-								["Scale"] = {
-									["y"] = 0.10383700579404831,
-									["x"] = 0.0699358657002449,
-									["z"] = 0.5085670948028564
-								},
-								["MeshId"] = "",
-								["MeshType"] = Enum.MeshType.Sphere,
-								["TextureId"] = ""
-							},
-							["Joint"] = {
-								["Part0"] = "Closed",
-								["CFrame"] = {
-									["Rotation"] = {
-										["y"] = -0.00068733999966085,
-										["x"] = -50.2111179851624,
-										["z"] = -179.99933565041766
-									},
-									["Position"] = {
-										["y"] = -0.9790191650390625,
-										["x"] = -0.0013995170593261719,
-										["z"] = -0.34190940856933594
-									}
-								},
-								["CFrame1"] = {
-									["Rotation"] = {
-										["y"] = 0,
-										["x"] = -0,
-										["z"] = 0
-									},
-									["Position"] = {
-										["y"] = 0,
-										["x"] = 0,
-										["z"] = 0
-									}
-								}
-							},
-							["Material"] = Enum.Material.SmoothPlastic,
-							["Shape"] = Enum.PartType.Block,
-							["Size"] = {
-								["y"] = 0.4109853506088257,
-								["x"] = 0.4109848141670227,
-								["z"] = 0.4109854996204376
-							}
-						},
-						["[B] Clitoris.1"] = {
-							["Instance"] = "Part",
-							["Color"] = 0.9973507482925269,
-							["Parent"] = {
-								[1] = "Closed"
-							},
-							["Function"] = {},
-							["Transparency"] = 0,
-							["Name"] = "[B] Clitoris.1",
-							["Mesh"] = {
-								["Scale"] = {
-									["y"] = 0.1970651000738144,
-									["x"] = 0.18858975172042847,
-									["z"] = 0.36024942994117737
-								},
-								["MeshId"] = "",
-								["MeshType"] = Enum.MeshType.Sphere,
-								["TextureId"] = ""
-							},
-							["Joint"] = {
-								["Part0"] = "Closed",
-								["CFrame"] = {
-									["Rotation"] = {
-										["y"] = -0.0007886732493942861,
-										["x"] = -55.21145166520455,
-										["z"] = -179.99925368814763
-									},
-									["Position"] = {
-										["y"] = -0.9779143333435059,
-										["x"] = -0.0013995170593261719,
-										["z"] = -0.3583049774169922
-									}
-								},
-								["CFrame1"] = {
-									["Rotation"] = {
-										["y"] = 0,
-										["x"] = -0,
-										["z"] = 0
-									},
-									["Position"] = {
-										["y"] = 0,
-										["x"] = 0,
-										["z"] = 0
-									}
-								}
-							},
-							["Material"] = Enum.Material.SmoothPlastic,
-							["Shape"] = Enum.PartType.Block,
-							["Size"] = {
-								["y"] = 0.4109853506088257,
-								["x"] = 0.4109848141670227,
-								["z"] = 0.4109854996204376
-							}
-						},
-						["[Skin] Majora L"] = {
-							["Instance"] = "Part",
-							["Color"] = "Base",
-							["Parent"] = {
-								[1] = "Closed"
-							},
-							["Function"] = {},
-							["Transparency"] = 0,
-							["Name"] = "[Skin] Majora L",
-							["Mesh"] = {
-								["Scale"] = {
-									["y"] = 1,
-									["x"] = 0.6000000238418579,
-									["z"] = 1
-								},
-								["MeshId"] = "",
-								["MeshType"] = Enum.MeshType.Sphere,
-								["TextureId"] = ""
-							},
-							["Joint"] = {
-								["Part0"] = "Closed",
-								["CFrame"] = {
-									["Rotation"] = {
-										["y"] = 10.699028589508705,
-										["x"] = -59.415979514481,
-										["z"] = 171.21528890605273
-									},
-									["Position"] = {
-										["y"] = -1.1000949144363403,
-										["x"] = -0.1044764518737793,
-										["z"] = -0.05852699279785156
-									}
-								},
-								["CFrame1"] = {
-									["Rotation"] = {
-										["y"] = 0,
-										["x"] = -0,
-										["z"] = 0
-									},
-									["Position"] = {
-										["y"] = 0,
-										["x"] = 0,
-										["z"] = 0
-									}
-								}
-							},
-							["Material"] = Enum.Material.SmoothPlastic,
-							["Shape"] = Enum.PartType.Block,
-							["Size"] = {
-								["y"] = 0.7530205249786377,
-								["x"] = 0.7523967027664185,
-								["z"] = 0.5753535628318787
-							}
-						},
-						["[B] Vulva"] = {
-							["Instance"] = "Part",
-							["Color"] = 0.9973507482925269,
-							["Parent"] = {
-								[1] = "Closed"
-							},
-							["Function"] = {},
-							["Transparency"] = 0,
-							["Name"] = "[B] Vulva",
-							["Mesh"] = {
-								["Scale"] = {
-									["y"] = 0.8546401262283325,
-									["x"] = 0.26065924763679504,
-									["z"] = 0.5411533117294312
-								},
-								["MeshId"] = "",
-								["MeshType"] = Enum.MeshType.Sphere,
-								["TextureId"] = ""
-							},
-							["Joint"] = {
-								["Part0"] = "Closed",
-								["CFrame"] = {
-									["Rotation"] = {
-										["y"] = 0.00010423260307706939,
-										["x"] = -33.99818183908725,
-										["z"] = 179.99986840517292
-									},
-									["Position"] = {
-										["y"] = -1.104068398475647,
-										["x"] = -0.0013728141784667969,
-										["z"] = -0.2517814636230469
-									}
-								},
-								["CFrame1"] = {
-									["Rotation"] = {
-										["y"] = 0,
-										["x"] = -0,
-										["z"] = 0
-									},
-									["Position"] = {
-										["y"] = 0,
-										["x"] = 0,
-										["z"] = 0
-									}
-								}
-							},
-							["Material"] = Enum.Material.SmoothPlastic,
-							["Shape"] = Enum.PartType.Block,
-							["Size"] = {
-								["y"] = 0.4109853506088257,
-								["x"] = 0.4109848141670227,
-								["z"] = 0.4109854996204376
-							}
-						},
-						["[Skin] Majora A"] = {
-							["Instance"] = "Part",
-							["Color"] = "Base",
-							["Parent"] = {
-								[1] = "Closed"
-							},
-							["Function"] = {},
-							["Transparency"] = 0,
-							["Name"] = "[Skin] Majora A",
-							["Mesh"] = {
-								["Scale"] = {
-									["y"] = 1,
-									["x"] = 0.6000000238418579,
-									["z"] = 1
-								},
-								["MeshId"] = "",
-								["MeshType"] = Enum.MeshType.Sphere,
-								["TextureId"] = ""
-							},
-							["Joint"] = {
-								["Part0"] = "Closed",
-								["CFrame"] = {
-									["Rotation"] = {
-										["y"] = 10.699040542339754,
-										["x"] = -59.41596585410266,
-										["z"] = 171.21528890605273
-									},
-									["Position"] = {
-										["y"] = -1.1533641815185547,
-										["x"] = 0.014851093292236328,
-										["z"] = 0.3640022277832031
-									}
-								},
-								["CFrame1"] = {
-									["Rotation"] = {
-										["y"] = 0,
-										["x"] = -0,
-										["z"] = 0
-									},
-									["Position"] = {
-										["y"] = 0,
-										["x"] = 0,
-										["z"] = 0
-									}
-								}
-							},
-							["Material"] = Enum.Material.SmoothPlastic,
-							["Shape"] = Enum.PartType.Block,
-							["Size"] = {
-								["y"] = 0.33889174461364746,
-								["x"] = 0.5523967146873474,
-								["z"] = 0.5363864898681641
-							}
-						}
-					} 
-				},
-				Breasts = {
-					["BreastsRoot"] = {
-						["Instance"] = "Part",
-						["Color"] = "Base",
-						["Function"] = {"BreastUVPhysics"},
-						["Transparency"] = 1,
-						["Name"] = "BreastsRoot",
-						["Parent"] = {
-							[1] = "Torso"
-						},
-						["Joint"] = {
-							["Part0"] = "Torso",
-							["CFrame"] = {
-								["Rotation"] = {
-									["y"] = -0.00001366099063496834,
-									["x"] = -0.0000034158497759099423,
-									["z"] = 0.00003756666575756494
-								},
-								["Position"] = {
-									["y"] = 0.9002821445465088,
-									["x"] = 0.000015735626220703125,
-									["z"] = -0.30001163482666016
-								}
-							},
-							["CFrame1"] = {
-								["Rotation"] = {
-									["y"] = -3.2406041899604844e-08,
-									["x"] = -0.00016904969627534681,
-									["z"] = -1.2819104782560808e-08
-								},
-								["Position"] = {
-									["y"] = -0.016043663024902344,
-									["x"] = 4.76837158203125e-07,
-									["z"] = -9.5367431640625e-07
-								}
-							}
-						},
-						["Material"] = Enum.Material.Plastic,
-						["Shape"] = Enum.PartType.Block,
-						["Size"] = {
-							["y"] = 0.09399651736021042,
-							["x"] = 1.8799303770065308,
-							["z"] = 0.09399651736021042
-						},
-					},
-					["BreastTexture"] = {
-						["Instance"] = "Mesh",
-						["MeshId"] = "rbxassetid://7606070501",
-						["Color"] = "Base",
-						["Function"] = {},
-						["Transparency"] = 1,
-						["Name"] = "BreastTexture",
-						["Parent"] = {
-							[1] = "Torso",
-							[2] = "BreastsRoot"
-						},
-						["Joint"] = {
-							["Part0"] = "BreastsRoot",
-							["CFrame"] = {
-								["Rotation"] = {
-									["y"] = -90.0000639761807,
-									["x"] = 0.0011227206824541102,
-									["z"] = 21.762826846736527
-								},
-								["Position"] = {
-									["y"] = 0.03281303122639656,
-									["x"] = 0.00037335921660996974,
-									["z"] = -0.00032988280872814357
-								}
-							},
-							["CFrame1"] = {
-								["Rotation"] = {
-									["y"] = -0.000002610753984724961,
-									["x"] = -3.819331177023661e-07,
-									["z"] = 0.014690102728577648
-								},
-								["Position"] = {
-									["y"] = 0.4371170103549957,
-									["x"] = 0.4276745915412903,
-									["z"] = 0.009399866685271263
-								}
-							}
-						},
-						["Material"] = Enum.Material.Plastic,
-						["Shape"] = Enum.PartType.Block,
-						["Size"] = {
-							["y"] = 1.1277912855148315,
-							["x"] = 1.3984088897705078,
-							["z"] = 1.6919373273849487
-						}
-					},
-					["BreastPantsUV"] = {
-						["Instance"] = "Mesh",
-						["MeshId"] = "rbxassetid://7606070501",
-						["Color"] = "Base",
-						["Function"] = {},
-						["Transparency"] = 1,
-						["Name"] = "BreastPantsUV",
-						["Parent"] = {
-							[1] = "Torso",
-							[2] = "BreastsRoot",
-							[3] = "BreastTexture"
-						},
-						["Joint"] = {
-							["Part0"] = "BreastTexture",
-							["CFrame"] = {
-								["Rotation"] = {
-									["y"] = 0,
-									["x"] = -0,
-									["z"] = 0
-								},
-								["Position"] = {
-									["y"] = 0,
-									["x"] = 0,
-									["z"] = 0
-								}
-							},
-							["CFrame1"] = {
-								["Rotation"] = {
-									["y"] = 0,
-									["x"] = -0,
-									["z"] = 0
-								},
-								["Position"] = {
-									["y"] = 0,
-									["x"] = 0,
-									["z"] = 0
-								}
-							}
-						},
-						["Material"] = Enum.Material.Plastic,
-						["Shape"] = Enum.PartType.Block,
-						["Size"] = {
-							["y"] = 1.1277912855148315,
-							["x"] = 1.3984088897705078,
-							["z"] = 1.6919373273849487
-						}
-					},
-					["Right Breasts"] = {
-						["Instance"] = "Part",
-						["Color"] = "Base",
-						["Parent"] = {
-							[1] = "Torso",
-							[2] = "BreastsRoot",
-							[3] = "BreastTexture"
-						},
-						["Function"] = {"AreolaDecalCreate","BreastPhysics"},
-						["Transparency"] = 0,
-						["Name"] = "Right Breasts",
-						["Mesh"] = {
-							["Scale"] = {
-								["y"] = 1,
-								["x"] = 1,
-								["z"] = 0.949999988079071
-							},
-							["MeshId"] = "rbxassetid://132922517258698",
-							["MeshType"] = Enum.MeshType.FileMesh,
-							["TextureId"] = ""
-						},
-						["Joint"] = {
-							["Part0"] = "BreastTexture",
-							["CFrame"] = {
-								["Rotation"] = {
-									["y"] = -90.00100654228616,
-									["x"] = -23.753343753911466,
-									["z"] = -0.0015776988680143995
-								},
-								["Position"] = {
-									["y"] = 0.34836864471435547,
-									["x"] = 0.4629173278808594,
-									["z"] = -0.119
-								}
-							},
-							["CFrame1"] = {
-								["Rotation"] = {
-									["y"] = 7.673709013304556e-07,
-									["x"] = -0.005727926538298948,
-									["z"] = 3.9844767716377254e-08
-								},
-								["Position"] = {
-									["y"] = 0.5000138282775879,
-									["x"] = 0.2,
-									["z"] = -0.25005149841308594
-								}
-							}
-						},
-						["Material"] = Enum.Material.Plastic,
-						["Shape"] = Enum.PartType.Block,
-						["Size"] = {
-							["y"] = 1.2237967252731323,
-							["x"] = 1.1688451766967773,
-							["z"] = 1.0382230281829834
-						},
-						["AdjustScale"] = {"Size"},
-					},
-					["Left Breasts"] = {
-						["Instance"] = "Part",
-						["Color"] = "Base",
-						["Parent"] = {
-							[1] = "Torso",
-							[2] = "BreastsRoot",
-							[3] = "BreastTexture"
-						},
-						["Function"] = {"AreolaDecalCreate","BreastPhysics"},
-						["Transparency"] = 0,
-						["Name"] = "Left Breasts",
-						["Mesh"] = {
-							["Scale"] = {
-								["y"] = 1,
-								["x"] = 1,
-								["z"] = 0.949999988079071
-							},
-							["MeshId"] = "rbxassetid://85193503766229",
-							["MeshType"] = Enum.MeshType.FileMesh,
-							["TextureId"] = ""
-						},
-						["Joint"] = {
-							["Part0"] = "BreastTexture",
-							["CFrame"] = {
-								["Rotation"] = {
-									["y"] = -90.00084944793525,
-									["x"] = -23.758024141040217,
-									["z"] = -0.000634690138446728
-								},
-								["Position"] = {
-									["y"] = 0.348,
-									["x"] = 0.463,
-									["z"] = 0.115
-								}
-							},
-							["CFrame1"] = {
-								["Rotation"] = {
-									["y"] = 0.0000012838909969340095,
-									["x"] = -0.005980470948580852,
-									["z"] = 3.1865261728779645e-08
-								},
-								["Position"] = {
-									["y"] = 0.5000457763671875,
-									["x"] = -0.2,
-									["z"] = -0.25006103515625
-								}
-							}
-						},
-						["Material"] = Enum.Material.Plastic,
-						["Shape"] = Enum.PartType.Block,
-						["Size"] = {
-							["y"] = 1.2237967252731323,
-							["x"] = 1.1688451766967773,
-							["z"] = 1.0382230281829834
-						},
-						["AdjustScale"] = {"Size"},
-					},
-					["NippleL"] = {
-						["Instance"] = "Mesh",
-						["MeshId"] = "rbxassetid://5270413936",
-						["Color"] = 0.9973507482925269,
-						["Function"] = {},
-						["Transparency"] = 0,
-						["Name"] = "NippleL",
-						["Parent"] = {
-							[1] = "Torso",
-							[2] = "BreastsRoot",
-							[3] = "BreastTexture",
-							[4] = "Left Breasts"
-						},
-						["Joint"] = {
-							["Part0"] = "Left Breasts",
-							["CFrame"] = {
-								["Rotation"] = {
-									["y"] = -90.00002982523485,
-									["x"] = 0.00033097537997343055,
-									["z"] = -0.0022091301382794084
-								},
-								["Position"] = {
-									["y"] = -0.21349024772644043,
-									["x"] = 0.2868417501449585,
-									["z"] = 0.5333099365234375
-								}
-							},
-							["CFrame1"] = {
-								["Rotation"] = {
-									["y"] = 0,
-									["x"] = -0,
-									["z"] = 0
-								},
-								["Position"] = {
-									["y"] = 0,
-									["x"] = 0,
-									["z"] = 0
-								}
-							}
-						},
-						["Material"] = Enum.Material.SmoothPlastic,
-						["Shape"] = Enum.PartType.Block,
-						["Size"] = {
-							["y"] = 0.11979091912508011,
-							["x"] = 0.09057788550853729,
-							["z"] = 0.09701091796159744
-						},
-						["AdjustScale"] = {"Size","CFrame"},
-					},
-					["NippleR"] = {
-						["Instance"] = "Mesh",
-						["MeshId"] = "rbxassetid://5270413632",
-						["Color"] = 0.9973507482925269,
-						["Function"] = {},
-						["Transparency"] = 0,
-						["Name"] = "NippleR",
-						["Parent"] = {
-							[1] = "Torso",
-							[2] = "BreastsRoot",
-							[3] = "BreastTexture",
-							[4] = "Right Breasts",
-						},
-						["Joint"] = {
-							["Part0"] = "Right Breasts",
-							["CFrame"] = {
-								["Rotation"] = {
-									["y"] = -90.00003665542401,
-									["x"] = 0.00038563052015289865,
-									["z"] = -0.002028779210023687
-								},
-								["Position"] = {
-									["y"] = -0.21348357200622559,
-									["x"] = -0.28683096170425415,
-									["z"] = 0.5332927703857422
-								}
-							},
-							["CFrame1"] = {
-								["Rotation"] = {
-									["y"] = 0,
-									["x"] = -0,
-									["z"] = 0
-								},
-								["Position"] = {
-									["y"] = 0,
-									["x"] = 0,
-									["z"] = 0
-								}
-							}
-						},
-						["Material"] = Enum.Material.SmoothPlastic,
-						["Shape"] = Enum.PartType.Block,
-						["Size"] = {
-							["y"] = 0.11979091912508011,
-							["x"] = 0.09057788550853729,
-							["z"] = 0.09701091796159744
-						},
-						["AdjustScale"] = {"Size","CFrame"},
-					},
-				},
-				Butts = {
-					["Right Butt"] = {
-						["Instance"] = "Mesh",
-						["MeshId"] = "rbxassetid://6349489786",
-						["Color"] = "Base",
-						["Function"] = {"ButtPhysics"},
-						["Transparency"] = 0,
-						["Name"] = "Right Butt",
-						["Parent"] = {
-							[1] = "Torso"
-						},
-						["Joint"] = {
-							["Part0"] = "Torso",
-							["CFrame"] = {
-								["Rotation"] = {
-									["y"] = 179.999991348578,
-									["x"] = -5.000017783793032,
-									["z"] = -20.00003356913169
-								},
-								["Position"] = {
-									["y"] = -0.93515944480896,
-									["x"] = 0.4845085144042969,
-									["z"] = 0.22857952117919922
-								}
-							},
-							["CFrame1"] = {
-								["Rotation"] = {
-									["y"] = 0.000008537736462515939,
-									["x"] = -0.0000029882077618805785,
-									["z"] = -8.270934742506061e-07
-								},
-								["Position"] = {
-									["y"] = 0,
-									["x"] = 0,
-									["z"] = 0
-								}
-							}
-						},
-						["Material"] = Enum.Material.SmoothPlastic,
-						["Shape"] = Enum.PartType.Block,
-						["Size"] = {
-							["y"] = 1.3673850297927856,
-							["x"] = 1.2358603477478027,
-							["z"] = 1.3591563701629639
-						},
-						["AdjustScale"] = {"Size","CFrame","CFrame1"},
-					},
-					["Right Butt UV"] = {
-						["Instance"] = "Mesh",
-						["MeshId"] = "rbxassetid://9067214532",
-						["Color"] = "Base",
-						["Function"] = {},
-						["Transparency"] = 1,
-						["Name"] = "Right Butt UV",
-						["Parent"] = {
-							[1] = "Torso",
-							[2] = "Right Butt"
-						},
-						["Joint"] = {
-							["Part0"] = "Right Butt",
-							["CFrame"] = {
-								["Rotation"] = {
-									["y"] = -176.89399014427138,
-									["x"] = -19.636080109018394,
-									["z"] = -5.367550263031418
-								},
-								["Position"] = {
-									["y"] = 0.009520530700683594,
-									["x"] = 0.023195981979370117,
-									["z"] = -0.10772705078125
-								}
-							},
-							["CFrame1"] = {
-								["Rotation"] = {
-									["y"] = 0,
-									["x"] = -0,
-									["z"] = 0
-								},
-								["Position"] = {
-									["y"] = 0,
-									["x"] = 0,
-									["z"] = 0
-								}
-							}
-						},
-						["Material"] = Enum.Material.Plastic,
-						["Shape"] = Enum.PartType.Block,
-						["Size"] = {
-							["y"] = 1.4147318601608276,
-							["x"] = 1.2462886571884155,
-							["z"] = 1.063234567642212
-						}
-					},
-					["Right Butt Skin"] = {
-						["Instance"] = "Mesh",
-						["MeshId"] = "rbxassetid://17106927899",
-						["Color"] = "Base",
-						["Function"] = {},
-						["Transparency"] = 1,
-						["Name"] = "Right Butt Skin",
-						["Parent"] = {
-							[1] = "Torso",
-							[2] = "Right Butt",
-							[3] = "Right Butt UV"
-						},
-						["Joint"] = {
-							["Part0"] = "Right Butt UV",
-							["CFrame"] = {
-								["Rotation"] = {
-									["y"] = -0.00010159872518758831,
-									["x"] = -0.0002126963596224283,
-									["z"] = 0.00016392405806088292
-								},
-								["Position"] = {
-									["y"] = 0.00026720762252807617,
-									["x"] = 0.004614591598510742,
-									["z"] = 0.00027561187744140625
-								}
-							},
-							["CFrame1"] = {
-								["Rotation"] = {
-									["y"] = 0,
-									["x"] = -0,
-									["z"] = 0
-								},
-								["Position"] = {
-									["y"] = 0,
-									["x"] = 0,
-									["z"] = 0
-								}
-							}
-						},
-						["Material"] = Enum.Material.Plastic,
-						["Shape"] = Enum.PartType.Block,
-						["Size"] = {
-							["y"] = 1.3850313425064087,
-							["x"] = 1.2357773780822754,
-							["z"] = 1.0578453540802002
-						}
-					},
-					["Left Butt UV"] = {
-						["Instance"] = "Mesh",
-						["MeshId"] = "rbxassetid://9067214532",
-						["Color"] = "Base",
-						["Function"] = {},
-						["Transparency"] = 1,
-						["Name"] = "Left Butt UV",
-						["Parent"] = {
-							[1] = "Torso",
-							[2] = "Left Butt"
-						},
-						["Joint"] = {
-							["Part0"] = "Left Butt",
-							["CFrame"] = {
-								["Rotation"] = {
-									["y"] = 176.89419504994646,
-									["x"] = -19.636892901529624,
-									["z"] = 5.366247404447238
-								},
-								["Position"] = {
-									["y"] = 0.00825047492980957,
-									["x"] = -0.024627208709716797,
-									["z"] = -0.10852622985839844
-								}
-							},
-							["CFrame1"] = {
-								["Rotation"] = {
-									["y"] = 0,
-									["x"] = -0,
-									["z"] = 0
-								},
-								["Position"] = {
-									["y"] = 0,
-									["x"] = 0,
-									["z"] = 0
-								}
-							}
-						},
-						["Material"] = Enum.Material.Plastic,
-						["Shape"] = Enum.PartType.Block,
-						["Size"] = {
-							["y"] = 1.4149999618530273,
-							["x"] = 1.2459999322891235,
-							["z"] = 1.062999963760376
-						}
-					},
-					["Left Butt Skin"] = {
-						["Instance"] = "Mesh",
-						["MeshId"] = "rbxassetid://17106927899",
-						["Color"] = "Base",
-						["Function"] = {},
-						["Transparency"] = 1,
-						["Name"] = "Left Butt Skin",
-						["Parent"] = {
-							[1] = "Torso",
-							[2] = "Left Butt",
-							[3] = "Left Butt UV"
-						},
-						["Joint"] = {
-							["Part0"] = "Left Butt UV",
-							["CFrame"] = {
-								["Rotation"] = {
-									["y"] = 0.0002586932845387132,
-									["x"] = 0.0007695702203900305,
-									["z"] = -0.00029882064591253807
-								},
-								["Position"] = {
-									["y"] = 0.002922534942626953,
-									["x"] = -0.0018463134765625,
-									["z"] = 0.0004405975341796875
-								}
-							},
-							["CFrame1"] = {
-								["Rotation"] = {
-									["y"] = 0,
-									["x"] = -0,
-									["z"] = 0
-								},
-								["Position"] = {
-									["y"] = 0,
-									["x"] = 0,
-									["z"] = 0
-								}
-							}
-						},
-						["Material"] = Enum.Material.Plastic,
-						["Shape"] = Enum.PartType.Block,
-						["Size"] = {
-							["y"] = 1.3850783109664917,
-							["x"] = 1.2358192205429077,
-							["z"] = 1.0578819513320923
-						}
-					},
-					["Left Butt"] = {
-						["Instance"] = "Mesh",
-						["MeshId"] = "rbxassetid://6349489786",
-						["Color"] = "Base",
-						["Function"] = {"ButtPhysics"},
-						["Transparency"] = 0,
-						["Name"] = "Left Butt",
-						["Parent"] = {
-							[1] = "Torso"
-						},
-						["Joint"] = {
-							["Part0"] = "Torso",
-							["CFrame"] = {
-								["Rotation"] = {
-									["y"] = 179.999991348578,
-									["x"] = -5.000017783793032,
-									["z"] = 19.999960144598113
-								},
-								["Position"] = {
-									["y"] = -0.9351599216461182,
-									["x"] = -0.4805750846862793,
-									["z"] = 0.24662399291992188
-								}
-							},
-							["CFrame1"] = {
-								["Rotation"] = {
-									["y"] = 0,
-									["x"] = -0,
-									["z"] = 0
-								},
-								["Position"] = {
-									["y"] = 0,
-									["x"] = 0,
-									["z"] = 0
-								}
-							}
-						},
-						["Material"] = Enum.Material.SmoothPlastic,
-						["Shape"] = Enum.PartType.Block,
-						["Size"] = {
-							["y"] = 1.3673850297927856,
-							["x"] = 1.2358603477478027,
-							["z"] = 1.3591563701629639
-						},
-						["AdjustScale"] = {"Size","CFrame","CFrame1"},
-					},
-				},
-				Main =    {
-
-					["TorsoMesh2"] = {
-						["Instance"] = "Mesh",
-						["MeshId"] = "rbxassetid://13755434958",
-						["Color"] = "Base",
-						["Function"] = {},
-						["Transparency"] = 0,
-						["Name"] = "TorsoMesh2",
-						["Parent"] = {
-							[1] = "Torso",
-							[2] = "TorsoMesh"
-						},
-						["Joint"] = {
-							["Part0"] = "TorsoMesh",
-							["CFrame"] = {
-								["Rotation"] = {
-									["y"] = 0,
-									["x"] = -0,
-									["z"] = 0
-								},
-								["Position"] = {
-									["y"] = 0,
-									["x"] = 0,
-									["z"] = 0
-								}
-							},
-							["CFrame1"] = {
-								["Rotation"] = {
-									["y"] = 0,
-									["x"] = -0,
-									["z"] = 0
-								},
-								["Position"] = {
-									["y"] = 0,
-									["x"] = 0,
-									["z"] = 0
-								}
-							}
-						},
-						["Material"] = Enum.Material.SmoothPlastic,
-						["Shape"] = Enum.PartType.Block,
-						["Size"] = {
-							["y"] = 1.998084545135498,
-							["x"] = 2.077857255935669,
-							["z"] = 0.966502845287323
-						}
-					},
-
-					["ShirtTexture"] = {
-						["Instance"] = "Mesh",
-						["MeshId"] = "rbxassetid://13755434958",
-						["Color"] = "Base",
-						["Function"] = {},
-						["Transparency"] = 1,
-						["Name"] = "ShirtTexture",
-						["Parent"] = {
-							[1] = "Torso",
-							[2] = "TorsoMesh",
-							[3] = "TorsoMesh2"
-						},
-						["Joint"] = {
-							["Part0"] = "TorsoMesh2",
-							["CFrame"] = {
-								["Rotation"] = {
-									["y"] = 0.000027321046543082452,
-									["x"] = 8.414526155370115e-10,
-									["z"] = 0.00007513312307429828
-								},
-								["Position"] = {
-									["y"] = 0.0006659030914306641,
-									["x"] = -0.00005054473876953125,
-									["z"] = 0.00054931640625
-								}
-							},
-							["CFrame1"] = {
-								["Rotation"] = {
-									["y"] = 0,
-									["x"] = -0,
-									["z"] = 0
-								},
-								["Position"] = {
-									["y"] = 0,
-									["x"] = 0,
-									["z"] = 0
-								}
-							}
-						},
-						["Material"] = Enum.Material.Plastic,
-						["Shape"] = Enum.PartType.Block,
-						["Size"] = {
-							["y"] = 2.0047788619995117,
-							["x"] = 2.0999999046325684,
-							["z"] = 0.9861152768135071
-						}
-					},
-					["PantsTexture"] = {
-						["Instance"] = "Mesh",
-						["MeshId"] = "rbxassetid://13755434958",
-						["Color"] = "Base",
-						["Function"] = {},
-						["Transparency"] = 1,
-						["Name"] = "PantsTexture",
-						["Parent"] = {
-							[1] = "Torso",
-							[2] = "TorsoMesh",
-							[3] = "TorsoMesh2"
-						},
-						["Joint"] = {
-							["Part0"] = "TorsoMesh2",
-							["CFrame"] = {
-								["Rotation"] = {
-									["y"] = 0.000013660376711581505,
-									["x"] = 4.201385512026047e-10,
-									["z"] = 0.00003756656805092513
-								},
-								["Position"] = {
-									["y"] = 0.009999990463256836,
-									["x"] = 0.0030002593994140625,
-									["z"] = 0.00656890869140625
-								}
-							},
-							["CFrame1"] = {
-								["Rotation"] = {
-									["y"] = 0,
-									["x"] = -0,
-									["z"] = 0
-								},
-								["Position"] = {
-									["y"] = 0,
-									["x"] = 0,
-									["z"] = 0
-								}
-							}
-						},
-						["Material"] = Enum.Material.Plastic,
-						["Shape"] = Enum.PartType.Block,
-						["Size"] = {
-							["y"] = 2.005000114440918,
-							["x"] = 2.0999999046325684,
-							["z"] = 0.9928628206253052
-						}
-					}
-				},
-			},
-			ClemonMale =   {
-				Limbs = {},
-				Breasts = {},
-				Butts = {				["Right Butt"] = {
-					["Instance"] = "Mesh",
-					["MeshId"] = "rbxassetid://6349489786",
-					["Color"] = "Base",
-					["Parent"] = {
-						[1] = "Torso"
-					},
-					["Function"] = {"ButtPhysics"},
-					["Transparency"] = 0,
-					["Name"] = "Right Butt",
-					["Extra"] = {},
-					["Joint"] = {
-						["Part0"] = "Torso",
-						["CFrame"] = {
-							["Rotation"] = {
-								["y"] = 179.999991348578,
-								["x"] = -5.000017783793032,
-								["z"] = -20.000028446489814
-							},
-							["Position"] = {
-								["y"] = -0.93515944480896,
-								["x"] = 0.4845085144042969,
-								["z"] = 0.22857952117919922
-							}
-						},
-						["CFrame1"] = {
-							["Rotation"] = {
-								["y"] = -0.00017747767561247107,
-								["x"] = 0.00014343431128661913,
-								["z"] = -0.00009069887208357151
-							},
-							["Position"] = {
-								["y"] = -0.04167555645108223,
-								["x"] = -0.04769861698150635,
-								["z"] = 0.0037933674175292253
-							}
-						}
-					},
-					["Material"] = Enum.Material.SmoothPlastic,
-					["Shape"] = Enum.PartType.Block,
-					["Size"] = {
-						["y"] = 1.3742135763168335,
-						["x"] = 1.2064599990844727,
-						["z"] = 1.0168464183807373
-					}
-				},	["Left Butt"] = {
-						["Instance"] = "Mesh",
-						["MeshId"] = "rbxassetid://6349489786",
-						["Color"] = "Base",
-						["Parent"] = {
-							[1] = "Torso"
-						},
-						["Function"] = {"ButtPhysics"},
-						["Transparency"] = 0,
-						["Name"] = "Left Butt",
-						["Extra"] = {},
-						["Joint"] = {
-							["Part0"] = "Torso",
-							["CFrame"] = {
-								["Rotation"] = {
-									["y"] = 179.999991348578,
-									["x"] = -5.000017783793032,
-									["z"] = 19.999960144598113
-								},
-								["Position"] = {
-									["y"] = -0.9351599216461182,
-									["x"] = -0.4805750846862793,
-									["z"] = 0.24662399291992188
-								}
-							},
-							["CFrame1"] = {
-								["Rotation"] = {
-									["y"] = -0.00006339245873824529,
-									["x"] = 0.00014812934982564425,
-									["z"] = -0.00017246195085402258
-								},
-								["Position"] = {
-									["y"] = -0.04152219370007515,
-									["x"] = 0.04775483161211014,
-									["z"] = 0.0019189652521163225
-								}
-							}
-						},
-						["Material"] = Enum.Material.SmoothPlastic,
-						["Shape"] = Enum.PartType.Block,
-						["Size"] = {
-							["y"] = 1.3742135763168335,
-							["x"] = 1.2064599990844727,
-							["z"] = 1.0168464183807373
-						}
-					},},
-				Main = {				["Penis"] = {
-					["Instance"] = "Mesh",
-					["MeshId"] = "rbxassetid://17248394821",
-					["Color"] = "Base",
-					["Parent"] = {
-						[1] = "Torso",
-						[2] = "SCBalls"
-					},
-					["Function"] = {"BreastPhysics",["createSurfaceAppearance"] = {{["ColorMap"] = "rbxassetid://17250389398", ["Color"] = "Dark"}}
-					},
-					["Transparency"] = 0,
-					["Name"] = "Penis",
-					["Extra"] = {
-						["Decal"] = {
-							["Transparency"] = 0,
-							["Color3"] = "255,255,255",
-							["ZIndex"] = 1,
-							["Face"] = Enum.NormalId.Front,
-							["Texture"] = ""
-						}
-					},
-					["Joint"] = {
-						["Part0"] = "SCBalls",
-						["CFrame"] = {
-							["Rotation"] = {
-								["y"] = 4.0711274635819765e-13,
-								["x"] = 3.9489766925051025e-11,
-								["z"] = -5.0958205794686715e-18
-							},
-							["Position"] = {
-								["y"] = 0.401,
-								["x"] = -0.,
-								["z"] = 0.152
-							}
-						},
-						["CFrame1"] = {
-							["Rotation"] = {
-								["y"] = 0,
-								["x"] = -0,
-								["z"] = 0
-							},
-							["Position"] = {
-								["y"] = -0.056,
-								["x"] = 0,
-								["z"] = -0.332
-							}
-						}
-					},
-					["Material"] = Enum.Material.SmoothPlastic,
-					["Shape"] = Enum.PartType.Block,
-					["Size"] = {
-						["y"] = 0.5736297369003296,
-						["x"] = 0.426300048828125,
-						["z"] = 1.7439597845077515
-					},
-					["UV"] = false
-				},
-					["SCBalls"] = {
-						["Instance"] = "Mesh",
-						["MeshId"] = "rbxassetid://17248394631",
-						["Color"] = "Base",
-						["Parent"] = {
-							[1] = "Torso"
-						},
-						["Function"] = {},
-						["Transparency"] = 0,
-						["Name"] = "SCBalls",
-						["Extra"] = {},
-						["Joint"] = {
-							["Part0"] = "Torso",
-							["CFrame"] = {
-								["Rotation"] = {
-									["y"] = 180.00000500895632,
-									["x"] = -3.9489766925051025e-11,
-									["z"] = 4.756078472647471e-18
-								},
-								["Position"] = {
-									["y"] = -0.8132445812225342,
-									["x"] = -0.0012555122375488281,
-									["z"] = -0.2344989776611328
-								}
-							},
-							["CFrame1"] = {
-								["Rotation"] = {
-									["y"] = 0,
-									["x"] = -0,
-									["z"] = 0
-								},
-								["Position"] = {
-									["y"] = 0.438,
-									["x"] = 0,
-									["z"] = -0.223
-								}
-							}
-						},
-						["Material"] = Enum.Material.SmoothPlastic,
-						["Shape"] = Enum.PartType.Block,
-						["Size"] = {
-							["y"] = 0.8510900735855103,
-							["x"] = 0.7754001617431641,
-							["z"] = 0.45960021018981934
-						},
-						["UV"] = false
-
-					},
-					["PantsUVRight"] = {
-						["Instance"] = "Mesh",
-						["MeshId"] = "rbxassetid://9067214532",
-						["Color"] = "Base",
-						["Function"] = {},
-						["Transparency"] = 1,
-						["Name"] = "PantsUVRight",
-						["Parent"] = {
-							[1] = "Torso",
-						},
-						["Extra"] = {},
-						["Material"] = Enum.Material.Plastic,
-						["Shape"] = Enum.PartType.Block,
-						["Size"] = {
-							["y"] = 1.192764401435852,
-							["x"] = 1.0503069162368774,
-							["z"] = 0.8960484862327576
-						}
-					},
-					["PantsUVLeft"] = {
-						["Instance"] = "Mesh",
-						["MeshId"] = "rbxassetid://9067214532",
-						["Color"] = "Base",
-						["Function"] = {},
-						["Transparency"] = 1,
-						["Name"] = "PantsUVLeft",
-						["Parent"] = {
-							[1] = "Torso",
-						},
-						["Extra"] = {},
-						["Material"] = Enum.Material.Plastic,
-						["Shape"] = Enum.PartType.Block,
-						["Size"] = {
-							["y"] = 1.1925383806228638,
-							["x"] = 1.0505504608154297,
-							["z"] = 0.8962461948394775
-						}
-					},
-					["Right Butt Skin"] = {
-						["Instance"] = "Mesh",
-						["MeshId"] = "rbxassetid://17106927899",
-						["Color"] = "Base",
-						["Parent"] = {
-							[1] = "Torso",
-							[2] = "PantsUVRight"
-						},
-						["Function"] = {},
-						["Transparency"] = 1,
-						["Name"] = "Right Butt Skin",
-						["Extra"] = {},
-						["Joint"] = {
-							["Part0"] = "PantsUVRight",
-							["CFrame"] = {
-								["Rotation"] = {
-									["y"] = -0.00010159872518758831,
-									["x"] = -0.0002126963596224283,
-									["z"] = 0.00016392405806088292
-								},
-								["Position"] = {
-									["y"] = 0.00022524081578012556,
-									["x"] = 0.0038898377679288387,
-									["z"] = 0.00023232511011883616
-								}
-							},
-							["CFrame1"] = {
-								["Rotation"] = {
-									["y"] = 0,
-									["x"] = -0,
-									["z"] = 0
-								},
-								["Position"] = {
-									["y"] = 0,
-									["x"] = 0,
-									["z"] = 0
-								}
-							}
-						},
-						["Material"] = Enum.Material.Plastic,
-						["Shape"] = Enum.PartType.Block,
-						["Size"] = {
-							["y"] = 1.167502522468567,
-							["x"] = 1.0416899919509888,
-							["z"] = 0.8917033672332764
-						}
-					},
-					["Core"] = {
-						["Instance"] = "Mesh",
-						["MeshId"] = "rbxassetid://9067214532",
-						["Color"] = "Base",
-						["Parent"] = {
-							[1] = "Torso",
-							[2] = "JointGroin",
-							[3] = "JointBase"
-						},
-						["Function"] = {},
-						["Transparency"] = 0,
-						["Name"] = "Core",
-						["Extra"] = {},
-						["Joint"] = {
-							["Part0"] = "JointBase",
-							["CFrame"] = {
-								["Rotation"] = {
-									["y"] = -90.0000639761807,
-									["x"] = -2.344961343396098e-10,
-									["z"] = -3.742697345983765e-10
-								},
-								["Position"] = {
-									["y"] = 0.020062685012817383,
-									["x"] = -0.0201873779296875,
-									["z"] = 0.000362396240234375
-								}
-							},
-							["CFrame1"] = {
-								["Rotation"] = {
-									["y"] = 0,
-									["x"] = -0,
-									["z"] = 0
-								},
-								["Position"] = {
-									["y"] = 0,
-									["x"] = 0,
-									["z"] = 0
-								}
-							}
-						},
-						["Material"] = Enum.Material.SmoothPlastic,
-						["Shape"] = Enum.PartType.Block,
-						["Size"] = {
-							["y"] = 0.6742468476295471,
-							["x"] = 1.3905601501464844,
-							["z"] = 0.861075222492218
-						},
-						["UV"] = false,
-					},
-					["PantsUV"] = {
-						["Instance"] = "Mesh",
-						["MeshId"] = "rbxassetid://9067214532",
-						["Color"] = "Base",
-						["Parent"] = {
-							[1] = "Torso",
-							[2] = "JointGroin",
-							[3] = "JointBase",
-							[4] = "Core"
-						},
-						["Function"] = {},
-						["Transparency"] = 1,
-						["Name"] = "PantsUV",
-						["Extra"] = {},
-						["Joint"] = {
-							["Part0"] = "Core",
-							["CFrame"] = {
-								["Rotation"] = {
-									["y"] = 1.0644055539411293e-20,
-									["x"] = -2.3449593555494214e-10,
-									["z"] = 2.3507106929445118e-11
-								},
-								["Position"] = {
-									["y"] = -0.005310773849487305,
-									["x"] = 0,
-									["z"] = 0
-								}
-							},
-							["CFrame1"] = {
-								["Rotation"] = {
-									["y"] = 0,
-									["x"] = -0,
-									["z"] = 0
-								},
-								["Position"] = {
-									["y"] = 0,
-									["x"] = 0,
-									["z"] = 0
-								}
-							}
-						},
-						["Material"] = Enum.Material.SmoothPlastic,
-						["Shape"] = Enum.PartType.Block,
-						["Size"] = {
-							["y"] = 0.6925492286682129,
-							["x"] = 1.4199999570846558,
-							["z"] = 0.8795446157455444
-						}
-					},
-					["TextPart"] = {
-						["Instance"] = "Part",
-						["Color"] = "Base",
-						["Parent"] = {
-							[1] = "Torso",
-							[2] = "JointGroin",
-							[3] = "JointBase"
-						},
-						["Function"] = {},
-						["Transparency"] = 1,
-						["Name"] = "TextPart",
-						["Mesh"] = {
-							["Scale"] = {
-								["y"] = 0.535636842250824,
-								["x"] = 0.5356369018554688,
-								["z"] = 0.5356369018554688
-							},
-							["MeshId"] = "rbxassetid://6256925329",
-							["MeshType"] = Enum.MeshType.FileMesh,
-							["TextureId"] = ""
-						},
-						["Joint"] = {
-							["Part0"] = "JointBase",
-							["CFrame"] = {
-								["Rotation"] = {
-									["y"] = 0,
-									["x"] = 0,
-									["z"] = 0
-								},
-								["Position"] = {
-									["y"] = 0,
-									["x"] = 0,
-									["z"] =0
-								}
-							},
-							["CFrame1"] = {
-								["Rotation"] = {
-									["y"] = 0,
-									["x"] = -0,
-									["z"] = 0
-								},
-								["Position"] = {
-									["y"] = 0,
-									["x"] = 0,
-									["z"] = 0
-								}
-							}
-						},
-						["Extra"] = {
-							["JointBase"] = {
-								["Transparency"] = 0,
-								["Color3"] = "110.00000104308128,110.00000104308128,111.00000098347664",
-								["ZIndex"] = 1,
-								["Face"] = Enum.NormalId.Front,
-								["Texture"] = "rbxassetid://8097537036"
-							}
-						},
-						["Material"] = Enum.Material.Plastic,
-						["Shape"] = Enum.PartType.Block,
-						["Size"] = {
-							["y"] = 0.37226757407188416,
-							["x"] = 0.3874383568763733,
-							["z"] = 0.3225541114807129
-						},
-						["UV"] = false,
-					},
-					["JointBase"] = {
-						["Instance"] = "Part",
-						["Color"] = "Base",
-						["Parent"] = {
-							[1] = "Torso",
-							[2] = "JointGroin"
-						},
-						["Function"] = {},
-						["Transparency"] = 1,
-						["Name"] = "JointBase",
-						["Mesh"] = {
-							["Scale"] = {
-								["y"] = 0.535636842250824,
-								["x"] = 0.5356369018554688,
-								["z"] = 0.5356369018554688
-							},
-							["MeshId"] = "rbxassetid://6256925329",
-							["MeshType"] = Enum.MeshType.FileMesh,
-							["TextureId"] = ""
-						},
-						["Joint"] = {
-							["Part0"] = "JointBase",
-							["CFrame"] = {
-								["Rotation"] = {
-									["y"] = -90,
-									["x"] = -0,
-									["z"] = -0
-								},
-								["Position"] = {
-									["y"] = 0,
-									["x"] = -0,
-									["z"] = 0
-								}
-							},
-							["CFrame1"] = {
-								["Rotation"] = {
-									["y"] = 0,
-									["x"] = -0,
-									["z"] = 0
-								},
-								["Position"] = {
-									["y"] = -0.108,
-									["x"] = 0,
-									["z"] = 0.038
-								}
-							}
-						},
-						["Extra"] = {},
-						["Material"] = Enum.Material.Plastic,
-						["Shape"] = Enum.PartType.Block,
-						["Size"] = {
-							["y"] = 0.37226757407188416,
-							["x"] = 0.3874383568763733,
-							["z"] = 0.3225541114807129
-						}
-					},
-					["Left Butt Skin"] = {
-						["Instance"] = "Mesh",
-						["MeshId"] = "rbxassetid://17106927899",
-						["Color"] = "Base",
-						["Parent"] = {
-							[1] = "Torso",
-							[2] = "PantsUVLeft"
-						},
-						["Function"] = {},
-						["Transparency"] = 1,
-						["Name"] = "Left Butt Skin",
-						["Extra"] = {},
-						["Joint"] = {
-							["Part0"] = "PantsUVLeft",
-							["CFrame"] = {
-								["Rotation"] = {
-									["y"] = 0.0002586932845387132,
-									["x"] = 0.0007695702203900305,
-									["z"] = -0.00029882064591253807
-								},
-								["Position"] = {
-									["y"] = 0.0024635307490825653,
-									["x"] = -0.0015563371125608683,
-									["z"] = 0.00037139863707125187
-								}
-							},
-							["CFrame1"] = {
-								["Rotation"] = {
-									["y"] = 0,
-									["x"] = -0,
-									["z"] = 0
-								},
-								["Position"] = {
-									["y"] = 0,
-									["x"] = 0,
-									["z"] = 0
-								}
-							}
-						},
-						["Material"] = Enum.Material.Plastic,
-						["Shape"] = Enum.PartType.Block,
-						["Size"] = {
-							["y"] = 1.1675420999526978,
-							["x"] = 1.0417251586914062,
-							["z"] = 0.8917341828346252
-						}
-					},
-
-					["JointGroin"] = {
-						["Instance"] = "Part",
-						["Color"] = "Base",
-						["Parent"] = {
-							[1] = "Torso"
-						},
-						["Function"] = {},
-						["Transparency"] = 1,
-						["Name"] = "JointGroin",
-						["Extra"] = {},
-						["Joint"] = {
-							["Part0"] = "Torso",
-							["CFrame"] = {
-								["Rotation"] = {
-									["y"] = -0.00007461854128505093,
-									["x"] = -0.00021856620977103174,
-									["z"] = 0.000030206001184894998
-								},
-								["Position"] = {
-									["y"] = -1.0466424226760864,
-									["x"] = 0.0074176788330078125,
-									["z"] = -0.07785677909851074
-								}
-							},
-							["CFrame1"] = {
-								["Rotation"] = {
-									["y"] = -0.000074618502202395,
-									["x"] = 0.0002185642816933394,
-									["z"] = 0.00009061715676380661
-								},
-								["Position"] = {
-									["y"] = 0.04999983310699463,
-									["x"] = 7.391947839420487e-13,
-									["z"] = -0.09999775886535645
-								}
-							}
-						},
-						["Material"] = Enum.Material.Plastic,
-						["Shape"] = Enum.PartType.Block,
-						["Size"] = {
-							["y"] = 0.20000000298023224,
-							["x"] = 0.20000000298023224,
-							["z"] = 0.20000000298023224
-						}
-					},},
-
-		
-			},
-
-		}
-	end
-
-
-
-	function Function.PlayerDataDefault()
-		return {
-
-			CurrentClothes = {},
-			PartList = Function.PartListDefault(),
-			BreastsScale = 2,
-			ButtsScale = 1,
-			BodyPartPhysics = true,
-			CurrentPartList = {
-				Organ = {},
-				Clothes = {},
-				Accessory = {},
-				BodyPartPhysics = {},
-				AreolaDecal = {},		
-				RealtimeUpdateList = {
-      				["Mesh"] = {},
-					["Accessory"] = {}
-				},
-			},
-			BodyPhysics = true,
-			colorConfig = {
-				Values = {
-					["163, 162, 165"] = 0,
-					["134, 133, 135"] = 0.17,
-					["110, 110, 111"] = 0.32,
-				}
-			},
-			UVToggle = false,
-			deferredWelds = {},
-			SelectedMorph = Function.PartListDefault().ClemonFemale
-		}
-	end
-
-	local PlayerData = {
-		[Player.Name] = Function.PlayerDataDefault()
-	}
-
-	local Method2BodyPart = {
-		"Torso",
-		"Left Arm",
-		"Right Arm",
-		"Left Leg",
-		"Right Leg",
-		"Head",
-	}
-
-	local R6Map = {
-		["Head"] = {
-			Size = Vector3.new(2, 1, 1),
-			Offset = CFrame.new(0, 1.5, 0)
-		},
-		["Torso"] = {
-			Size = Vector3.new(2, 2, 1),
-			Offset = CFrame.new(0,0,0)
-		},
-		["Right Arm"] = {
-			Size = Vector3.new(1, 2, 1),
-			Offset = CFrame.new(1.5, 0, 0)
-		},
-		["Left Arm"] = {
-			Size = Vector3.new(1, 2, 1),
-			Offset = CFrame.new(-1.5, 0, 0)
-		},
-		["Right Leg"] = {
-			Size = Vector3.new(1, 2, 1),
-			Offset = CFrame.new(0.5, -2, 0)
-		},
-		["Left Leg"] = {
-			Size = Vector3.new(1, 2, 1),
-			Offset = CFrame.new(-0.5, -2, 0)
-		}
-	}
-
-	local R6Joints = {
-		["RootJoint"] = {
-			C0 = CFrame.new() * CFrame.fromEulerAnglesXYZ(math.rad(-90),math.rad(180),math.rad(0)),
-			C1 = CFrame.new() * CFrame.fromEulerAnglesXYZ(math.rad(-90),math.rad(180),math.rad(0)),
-			Part0 = "HumanoidRootPart",
-			Part1 = "Torso"
-		},
-		["Left Hip"] = {
-			C0 = CFrame.new(-1,-1,0) * CFrame.fromEulerAnglesXYZ(math.rad(0),math.rad(-90),math.rad(0)),
-			C1 = CFrame.new(-0.5,1,0) * CFrame.fromEulerAnglesXYZ(math.rad(0),math.rad(-90),math.rad(0)),
-			Part0 = "Torso",
-			Part1 = "Left Leg"
-		},
-		["Left Shoulder"] = {
-			C0 = CFrame.new(-1,0.5,0) * CFrame.fromEulerAnglesXYZ(math.rad(0),math.rad(-90),math.rad(0)),
-			C1 = CFrame.new(0.5,0.5,0) * CFrame.fromEulerAnglesXYZ(math.rad(0),math.rad(-90),math.rad(0)),
-			Part0 = "Torso",
-			Part1 = "Left Arm"
-		},
-		["Right Hip"] = {
-			C0 = CFrame.new(1,-1,0) * CFrame.fromEulerAnglesXYZ(math.rad(0),math.rad(90),math.rad(0)),
-			C1 = CFrame.new(0.5,1,0) * CFrame.fromEulerAnglesXYZ(math.rad(0),math.rad(90),math.rad(0)),
-			Part0 = "Torso",
-			Part1 = "Right Leg"
-		},
-		["Right Shoulder"] = {
-			C0 = CFrame.new(1,0.5,0) * CFrame.fromEulerAnglesXYZ(math.rad(0),math.rad(90),math.rad(0)),
-			C1 = CFrame.new(-0.5,0.5,0) * CFrame.fromEulerAnglesXYZ(math.rad(0),math.rad(90),math.rad(0)),
-			Part0 = "Torso",
-			Part1 = "Right Arm"
-		},
-		["Neck"] = {
-			C0 = CFrame.new(0,1,0) * CFrame.fromEulerAnglesXYZ(math.rad(-90),math.rad(180),math.rad(0)),
-			C1 = CFrame.new(0,-0.5,0) * CFrame.fromEulerAnglesXYZ(math.rad(-90),math.rad(180),math.rad(0)),
-			Part0 = "Torso",
-			Part1 = "Head"
-		}
-	}
-
-	local BodyPartSize = {
-		["Head"] = Vector3.new(2, 1, 1),
-		["Torso"] = Vector3.new(2, 2, 1),
-		["Left Arm"] = Vector3.new(1, 2, 1),
-		["Left Leg"] = Vector3.new(1, 2, 1),
-		["Right Arm"] = Vector3.new(1, 2, 1),
-		["Right Leg"] = Vector3.new(1, 2, 1),
-		["HumanoidRootPart"] = Vector3.new(2, 2, 1),
-	}
-
-
-	function Function.MultiplyCalculate(Base, Default)
-		local X = Base.X / Default.X
-		local Y = Base.Y / Default.Y
-		local Z = Base.Z / Default.Z
-
-		return X,Y,Z
-	end
-
-	function Function.TabletoVector(Table)
-		return Vector3.new(Table["x"],Table["y"],Table["z"])
-	end
-
-	function Function.StringtoColor3(str)
-		local r, g, b = str:match("([^,]+),([^,]+),([^,]+)")
-		return Color3.fromRGB(math.round(tonumber(r)), math.round(tonumber(g)), math.round(tonumber(b)))
-	end
-	function Function.TabletoString(v, spacehierachys, usesemicolon, depth)
-		if type(v) ~= 'table' then
-			if type(v) == 'string' then
-				return '"' .. v .. '"'
-			else
-				return tostring(v)
-			end
-		elseif not next(v) then
-			return '{}'
-		end
-		local spaces = 4
-		depth = depth or 1
-
-		local space = (" "):rep(depth * spaces)
-		local sep = usesemicolon and ";" or ","
-		local concatenationBuilder = {"{"}
-
-		for k, x in next, v do
-			table.insert(concatenationBuilder, ("\n%s[%s] = %s%s"):format(
-				space,
-				type(k)=='number' and tostring(k) or ('"%s"'):format(tostring(k)),
-				Function.TabletoString(x, spaces, usesemicolon, depth+1),
-				sep))
-		end
-
-		local s = table.concat(concatenationBuilder)
-		return ("%s\n%s}"):format(s:sub(1, -2), space:sub(1, -spaces-1))
-	end
-	function Function.StringtoTable(str)
-		local tbl = {}
-		for key, value in str:gmatch('%[\"(.-)\"%] = \"(.-)\"') do
-			tbl[key] = value
-		end
-		return tbl
-
-	end
-
-	function Function.Table2CF(Table)
-		if type(Table) ~= "table" then return Table end
-		local Rotation = Table["Rotation"]
-		local Position = Table["Position"]
-		local CF = CFrame.new(Position.x,Position.y,Position.z)
-
-		local CA = CFrame.fromEulerAnglesYXZ(math.rad(Rotation.x),math.rad(Rotation.y),math.rad(Rotation.z))
-
-		return CF*CA
-	end
-
-	function Function.DarkenColor(color,amount)
-		return color:Lerp(Color3.new(0,0,0), amount)
-	end
-
-
-	function Function.AreolaDecalCreate(ObjectInstance, Character, Extra, Data)
-		local Decal = Instance.new("Decal", ObjectInstance)
-		Decal.Color3 = Color3.fromRGB(110, 110, 111)
-		Decal.Texture = "http://www.roblox.com/asset/?id=9065282081"
-		Decal.Face = "Right"
-		Decal.Name = "Areola Decal"
-		PlayerData[Data].CurrentPartList.AreolaDecal[Decal] = ObjectInstance
-
-
-
-		Decal.Color3 = Function.DarkenColor(Character.Torso.Color,0.32)
-	end
-
-	function Function.createSurfaceAppearance(ObjectInstance, Character, Extra, Data, Data2)
-		pcall(function()
-		if not RunService:IsStudio() then
-			local ColorMap, Color = Data2["ColorMap"],Data2["Color"]
-			if Color == "Dark" then
-				Color = Function.createSurfaceAppearance(ObjectInstance.Color,0.35)
-			end
-			local SurfaceAppearance = Instance.new("SurfaceAppearance", ObjectInstance)
-			SurfaceAppearance.Color3 = Color
-			SurfaceAppearance.ColorMap = ColorMap
-			SurfaceAppearance.Name = "SurfaceAppearance"
-			SurfaceAppearance.AlphaMode = Enum.AlphaMode.Overlay
-		else
-			warn("Studio Runtime Detected - Surface Appearance Invalid!")
-			return nil
-		end
-		end)
-	end
-
-	function Function.ApplyUV(ObjectInstance, Character, Extra, Data)
-		local objectName = ObjectInstance.Name:lower()
-		if objectName:find("uv") or objectName:find("texture") then
-
-			if objectName:find("shirt") or objectName:find("boob") or objectName:find("breast") or objectName:find("torso") or objectName:find("arm") then
-				ObjectInstance.TextureID = Extra.Shirt.ShirtTemplate
-			end
-			if objectName:find("pant") or objectName:find("butt") or objectName:find("ass") or objectName:find("leg") then
-				ObjectInstance.TextureID = Extra.Pants.PantsTemplate
-			end
-			ObjectInstance.Transparency = 0.02
-
-		end
-	end
-
-	function Function.SpringCreate(Object, Base, Target, Velocity, Speed, Damper, PositionOffset, Position, RotationOffset, Rotation, Data , Scale)
-		local Weld = Object:FindFirstChildOfClass("Motor6D")
-		local CF = Weld.C0
-		local CF1 = Weld.C1
-
-		local Spring = Spring.new(Vector3.new(0,0,0))
-		Spring.Target = Target;
-		Spring.Velocity = Velocity;
-		Spring.Speed = Speed;
-		Spring.Damper = Damper;
-
-		if Object:GetAttribute("PhysicsRotationOffset") ~= nil then
-			RotationOffset = Function.StringtoTable(Object:GetAttribute("PhysicsRotationOffset"))
-		end
-
-		PlayerData[Data].CurrentPartList.BodyPartPhysics[Object] = {
-			Spring = Spring,
-			Base = Base,
-			Weld = Weld,
-			CF = CF,
-			CF1 = CF1,
-			OriginCFrame = Base.CFrame,
-			PositionOffset = PositionOffset,
-			Position = Position,
-			RotationOffset = RotationOffset,
-			Rotation = Rotation,
-			Size = Object.Size,
-			Scale = Scale,
-		}
-	end
-
-	function Function.CFrameMultiply(CF, Multiply)
-		return CFrame.new(
-			CF.Position.X * Multiply.X,
-			CF.Position.Y * Multiply.Y,
-			CF.Position.Z * Multiply.Z
-		) * CF.Rotation
-	end
-
-	function Function.Vector3Multiply(Vector, Multiply)
-		return Vector3.new(
-			Vector.X * Multiply.X,
-			Vector.Y * Multiply.Y,
-			Vector.Z * Multiply.Z
-		)
-	end
-
-	function Function.CompareVector3(Vector1, Vector2)
-		return math.abs(Vector1.X) <= Vector2.X,  math.abs(Vector1.Y) <= Vector2.Y, math.abs(Vector1.Z) <= Vector2.Z
-
-	end
-
-	function Function.FallenPartCheck(Object)
-		if Object:IsA("BasePart") then
-			return Object.Position.Y < game.Workspace.FallenPartsDestroyHeight
-		end
-	end
-
-	function Function.BreastPhysics(ObjectInstance, Character, Extra, Data)
-		if PlayerData[Data].BodyPartPhysics and not PlayerData[Data].UVToggle then
-			local Torso = Character:FindFirstChild("Torso")
-
-			if Torso then
-				local Rotation = {
-					X = 2.5,
-					Y = -5,
-					Z = -2
-				}
-				local Position = {
-					X = 0,
-					Y = 2,
-					Z = 0
-				}	
-				Function.SpringCreate(
-					ObjectInstance, 
-					Torso, 
-					Vector3.new(1,1,1) * 5, 
-					Vector3.new(0,0,0), 
-					10, 
-					0.2, 
-					{
-						X = "Y",
-						Y = "Z",
-						Z = "X",
-					},
-					{
-						X = 0,
-						Y = 0,
-						Z = 0
-					},
-					{
-						X = "Y",
-						Y = "Z",
-						Z = "X",
-					},
-					{
-						X = 5,
-						Y = -5,
-						Z = 5
-					},
-					Data
-				)
-
-			end
-		end
-	end
-
-	function Function.BreastUVPhysics(ObjectInstance, Character, Extra, Data)
-		if PlayerData[Data].BodyPartPhysics and PlayerData[Data].UVToggle then
-			local Torso = Character:FindFirstChild("Torso")
-
-			if Torso then
-				local Rotation = {
-					X = 2.5,
-					Y = -5,
-					Z = 0
-				}
-				local Position = {
-					X = 0,
-					Y = 0,
-					Z = 0
-				}	
-
-				Function.SpringCreate(
-					ObjectInstance, 
-					Torso, 
-					Vector3.new(1,1,1) * 3.2, 
-					Vector3.new(0,0,0), 
-					7.5, 
-					0.35, 
-					{
-						X = "Y",
-						Y = "Z",
-						Z = "X",
-					},
-					{
-						X = 0,
-						Y = 0,
-						Z = 0
-					},
-					{
-						X = "Y",
-						Y = "Z",
-						Z = "Z",
-					},
-					{
-						X = 5,
-						Y = -5,
-						Z = 5
-					},
-					Data
-				)
-
-			end
-		end
-	end
-
-
-	function Function.ButtPhysics(ObjectInstance, Character, Extra, Data)
-		if PlayerData[Data].BodyPartPhysics then
-			local Torso = Character:FindFirstChild("Torso")
-
-			if Torso then
-				local Rotation = {
-					X = 2.5,
-					Y = -5,
-					Z = -2
-				}
-				local Position = {
-					X = 0.5/100,
-					Y = 0.5/95,
-					Z = 0.5/100
-				}	
-
-				Function.SpringCreate(
-					ObjectInstance, 
-					Torso, 
-					Vector3.new(1,1,1) * 5, 
-					Vector3.new(0,0,0), 
-					15, 
-					0.065, 
-					{
-						X = "X",
-						Y = "Y",
-						Z = "Z",
-					},
-					Position,
-					{
-						X = "Z",
-						Y = "Y",
-						Z = "X",
-					},
-					Rotation,
-					Data,
-					true
-				)
-
-			end
-		end
-	end
-
-
-	function Function.CreateR6(CF)
-		local R6 = Instance.new("Model")
-		local R6Humanoid = Instance.new("Humanoid", R6)
-
-		local RootPart = Instance.new("Part", R6)
-		RootPart.Name = "HumanoidRootPart"
-		RootPart.Size = Vector3.new(2,2,1)
-		RootPart.Anchored = true
-		RootPart.Transparency = 1
-
-		R6.PrimaryPart = RootPart
-
-		for Name, Property in pairs(R6Map) do
-			local Part = Instance.new("Part", R6)
-			Part.Size = Property.Size
-			Part.CFrame = RootPart.CFrame * Property.Offset
-			Part.Anchored = true
-			Part.Name = Name
-
-			if Name == "Head" then
-				local SpecialMesh = Instance.new("SpecialMesh", Part)
-				SpecialMesh.MeshType = Enum.MeshType.Head
-				SpecialMesh.Scale = Vector3.new(1.25, 1.25, 1.25)
-			end
-		end
-
-		for Name, Property in pairs(R6Joints) do
-			local Joint = Instance.new("Motor6D",R6[Property["Part0"]])
-			Joint.Name = Name
-			Joint.C0 = Property["C0"]
-			Joint.C1 = Property["C1"]
-			Joint.Part0 = Property["Part0"]
-			Joint.Part1 = Property["Part1"]
-		end
-
-
-		return R6
-	end
-
-	function Function.PlayerDataAdd(Name)
-		if not PlayerData[Name] then
-			PlayerData[Name] = Function.PlayerDataDefault()
-		end
-	end
-
-	function Function.Weld(PartConfig, Character,Extra,Data)
-		task.spawn(function()
-			local INSTANCE = PartConfig["Instance"]
-			local NAME = PartConfig["Name"]
-			local CFRAME = PartConfig["Joint"]["CFrame"]
-			local CFRAME1 = PartConfig["Joint"]["CFrame1"]
-
-			local TRANSPARENCY = PartConfig["Transparency"]
-			local MATERIAL = PartConfig["Material"]
-			local COLOR = PartConfig["Color"]
-
-			local PARENT = PartConfig["Parent"]
-			local FUNCTION = PartConfig["Function"]
-
-			local SCALE = PartConfig["Scale"]
-			local SIZE = PartConfig["Size"]
-			local ADJUSTSCALE = PartConfig["AdjustScale"]
-
-			local MESHID = PartConfig["MeshId"]
-			local TEXTUREID = PartConfig["TextureId"]
-
-			local SHAPE = PartConfig["Shape"]
-
-			local PHYSICS = PartConfig["Physics"]
-			local EXTRA = PartConfig["Extra"]
-
-			if PARENT[1] == nil then
-				PARENT[1] = "Torso"
-			end
-			local BodyPart = Character.Morph:FindFirstChild(PARENT[1])
-			if BodyPartSize[BodyPart] == nil then
-				BodyPart = Character.Torso
-			end
-			if BodyPart then
-				local XMultiply, YMultiply, ZMultiply = Function.MultiplyCalculate(BodyPart.Size, BodyPartSize[BodyPart.Name])
-				local ObjectInstance
-				local Parent = Character.Morph
-				local Scale = 1
-
-				for Index = 1, #PARENT do
-					if Parent == nil then break end
-					Parent = Parent:FindFirstChild(PARENT[Index])
-				end
-
-				if Parent == nil then warn("Parent of "..NAME.." is missing!... Missing Parent: "..PARENT[#PARENT]..".. Deferring Weld.") 
-					if not PlayerData[Data].deferredWelds[PARENT[#PARENT]] then
-						PlayerData[Data].deferredWelds[PARENT[#PARENT]] = {PartConfig}
-					else
-						table.insert(PlayerData[Data].deferredWelds[PARENT[#PARENT]], PartConfig)
-					end
-					return end
-
-				if SCALE  then
-
-					local scale = Function.TabletoVector(SIZE)
-					if PlayerData[Data][SCALE] >= 1 then
-						Scale = 1 + ((PlayerData[Data][SCALE] - 1) / 5)
-					else
-						Scale = 1 + ((PlayerData[Data][SCALE] - 1) / 10)
-					end
-					if PlayerData[Data][SCALE] == 1 then Scale = 1 end
-
-					if ADJUSTSCALE == nil or ADJUSTSCALE ~= nil and table.find(ADJUSTSCALE, "Size") ~= nil  then
-						SIZE = Function.Vector3Multiply(scale, {X= Scale, Y = Scale, Z = Scale})
-					end
-					if ADJUSTSCALE == nil or ADJUSTSCALE ~= nil and table.find(ADJUSTSCALE, "CFrame1") ~= nil  then
-
-						CFRAME1 = Function.CFrameMultiply(Function.Table2CF(CFRAME1), {X= Scale, Y = Scale, Z = Scale})
-					end
-					if  ADJUSTSCALE ~= nil and table.find(ADJUSTSCALE, "CFrame") ~= nil  then
-						CFRAME = Function.CFrameMultiply(Function.Table2CF(CFRAME), {X= Scale, Y = Scale, Z = Scale})
-					end
-				end
-
-				if INSTANCE == "Mesh" then
-					ObjectInstance = IS:CreateMeshPartAsync(MESHID, Enum.CollisionFidelity.Box, Enum.RenderFidelity.Performance)
-					if TEXTUREID ~= nil then
-						ObjectInstance.TextureID = TEXTUREID
-					end
-				end
-
-				if INSTANCE == "Part" then
-					local MeshConfig = PartConfig["Mesh"]
-
-					ObjectInstance = Instance.new("Part")
-					ObjectInstance.Shape = SHAPE
-
-					if MeshConfig ~= nil then
-						local Mesh = Instance.new("SpecialMesh",ObjectInstance)
-						Mesh.Name = NAME..".Mesh"
-
-						local scale = Function.TabletoVector(MeshConfig["Scale"])
-						Mesh.Scale = scale
-						Mesh.MeshId = MeshConfig["MeshId"]
-						Mesh.MeshType = MeshConfig["MeshType"]
-						Mesh.TextureId = MeshConfig["TextureId"]
-						if MeshConfig["MeshType"] == Enum.MeshType.FileMesh then
-							Mesh.Scale = Function.Vector3Multiply(scale, {X = XMultiply, Y = YMultiply, Z = ZMultiply})
-							if SCALE then
-								warn("SET SCALE")
-								warn(Scale)
-								Mesh.Scale = Function.Vector3Multiply(Mesh.Scale, {X= Scale, Y = Scale, Z = Scale})
-							end
-						end
-					end
-				end
-
-				if EXTRA ~= nil then
-					for Name, Property in pairs(EXTRA) do
-
-						local Instance = Instance.new("Decal",ObjectInstance)
-						Instance.Name = Name
-						Instance.Transparency = Property["Transparency"]
-						Instance.ZIndex = Property["ZIndex"]
-						Instance.Face = Property["Face"]
-						Instance.Texture = Property["Texture"]
-						Instance.Color3 = Function.DarkenColor(Character.Torso.Color,0.32)
-					end
-				end
-
-
-				ObjectInstance.CanCollide = false
-				ObjectInstance.CanQuery = false
-				ObjectInstance.CanTouch = false
-				ObjectInstance.Massless = true
-
-				ObjectInstance.Name = NAME
-				ObjectInstance.Transparency = TRANSPARENCY
-				ObjectInstance.Material = MATERIAL
-
-
-				local WeldInstance = Instance.new("Motor6D", ObjectInstance)
-				WeldInstance.Name = NAME.." Weld"
-
-				local scale = Function.TabletoVector(SIZE)
-
-				ObjectInstance.Parent = Parent
-
-				ObjectInstance.Size = Function.Vector3Multiply(scale, {X = XMultiply, Y = YMultiply, Z = ZMultiply})
-
-				WeldInstance.C0 = Function.CFrameMultiply(Function.Table2CF(CFRAME), {X = XMultiply, Y = YMultiply, Z = ZMultiply})
-				WeldInstance.C1 = Function.CFrameMultiply(Function.Table2CF(CFRAME1), {X = XMultiply, Y = YMultiply, Z = ZMultiply})
-
-				WeldInstance.Part0 = Parent
-				WeldInstance.Part1 = ObjectInstance
-				if PHYSICS and PHYSICS["PhysicsRotationOffset"] then
-					ObjectInstance:SetAttribute("PhysicsRotationOffset",Function.TabletoString(PartConfig["Physics"]["PhysicsRotationOffset"]))
-				end
-
-				if COLOR ~= nil and COLOR ~= "Base" then
-					ObjectInstance.Color = Function.DarkenColor(Character.Torso.Color,PlayerData[Data].colorConfig.Values["110, 110, 111"])
-
-				else
-					ObjectInstance.Color = Character.Torso.Color
-				end
-
-
-				if FUNCTION ~= "" then
-					if typeof(FUNCTION) == "string" then
-						Function[FUNCTION](ObjectInstance, Character, Extra, Data)
-					elseif typeof(FUNCTION) == "table" then
-						for i, v in pairs(FUNCTION) do
-							if typeof(i) == "number" then
-							Function[v](ObjectInstance, Character, Extra, Data)
-							else
-								Function[i](ObjectInstance, Character, Extra, Data,v)
-							end
-						end
-					end
-				end
-
-				if Extra.UVToggle then
-					if NAME:lower():find("nipple") 
-						or NAME:lower():find("butt")  then
-						ObjectInstance.Transparency = 1
-					end
-					if NAME:lower():find("skin") then
-						ObjectInstance.Transparency = 0
-					end
-					if PartConfig["UV"] ~= nil and PartConfig["UV"] == false then
-						ObjectInstance.Transparency = 1
-					end
-					for i,v in pairs(PlayerData[Data].CurrentPartList.AreolaDecal) do
-						if v:FindFirstChildOfClass("Decal") then
-							v:FindFirstChildOfClass("Decal"):Destroy()
-						end
-					end
-					if Character.Morph:FindFirstChild("Closed") then
-						Character.Morph.Closed:Destroy()
-					end
-					Function.ApplyUV(ObjectInstance, Character, Extra, Data)
-				end
-
-				PlayerData[Data].CurrentPartList.Organ[ObjectInstance.Name] = ObjectInstance
-				PlayerData[Data].CurrentPartList.RealtimeUpdateList.Mesh[ObjectInstance] = {Size = SIZE, CFrame = WeldInstance.C0, CFrame1 = WeldInstance.C1, Base = BodyPart, Weld = WeldInstance}
-
-
-				if PlayerData[Data].deferredWelds[NAME] then
-
-					for index,object in pairs(PlayerData[Data].deferredWelds[NAME]) do
-						warn("Picked up a deferee")
-						Function.Weld(object,Character,Extra,Data)
-						PlayerData[Data].deferredWelds[NAME][index] = nil
-					end
-
-				end
-
-				return ObjectInstance
-			end
-		end)
-	end
-
-	function Function.ParseCharacter(Character, Data)
-
-		local R6_2_R15= {
-			["Torso"] = {
-				C0 = CFrame.new(0,-0.2,0) * CFrame.fromEulerAnglesXYZ(0,0,0),
-				C1 = CFrame.new(0,0,0) * CFrame.Angles(0,0,0),
-				Part0 = "UpperTorso",
-				Part1 = "Torso"
-			},
-			["Left Leg"] = {
-				C0 = CFrame.new(0, 0.201, -0) * CFrame.Angles(0,0,0),
-				C1 = CFrame.new(0,0,0) * CFrame.Angles(0,0,0),
-				Part0 = "LeftLowerLeg",
-				Part1 = "Left Leg"
-			},
-			["Left Arm"] = {
-				C0 = CFrame.new(0, 0.224, -0) * CFrame.Angles(0,0,0),
-				C1 = CFrame.new(0,0,0) * CFrame.Angles(0,0,0),
-				Part0 = "LeftLowerArm",
-				Part1 = "Left Arm"
-			},
-			["Right Leg"] = {
-				C0 = CFrame.new(0,0.201,0) * CFrame.Angles(0,0,0),
-				C1 = CFrame.new(0,0,0) * CFrame.Angles(0,0,0),
-				Part0 = "RightLowerLeg",
-				Part1 = "Right Leg"
-			},
-			["Right Arm"] = {
-				C0 = CFrame.new(0,0.224,0) * CFrame.Angles(0,0,0),
-				C1 = CFrame.new(0,0,0) * CFrame.Angles(0,0,0),
-				Part0 = "RightLowerArm",
-				Part1 = "Right Arm"
-			},
-		}
-
-		if Character then
-			for i,v in pairs(Character:GetChildren()) do
-				if not v:IsA("BasePart") then continue end
-				if v.Name == "Head" then continue end
-				v.Transparency = 1
-			end
-
-			for Name,BodyPart in pairs(R6Map) do
-				if Character:FindFirstChild(Name) then continue end
-				local Part = Instance.new("Part", Character)
-				Part.Size = BodyPart["Size"]
-				Part.Name = Name
-				Part.Transparency = 0
-				Part.CanCollide = false
-				Part.CanQuery = false
-				Part.CanTouch = false
-				Part.Massless = true
-				Part.Color = Character.Head.Color
-				local Mesh = Instance.new("SpecialMesh",Part)
-				Mesh.MeshId = "rbxassetid://12221758"
-
-				if Name ~= "Torso" then
-					Mesh.Scale = Vector3.new(0.5,1,1)
-				end
-				table.insert(PlayerData[Data].CurrentPartList.Organ,Part)
-			end
-			for Name, Property in pairs(R6_2_R15) do
-				local Joint = Instance.new("Motor6D",Character[Property["Part0"]])
-				Joint.Name = Name
-				Joint.C0 = Property["C0"]
-				Joint.C1 = Property["C1"]
-				Joint.Part0 = Character[Property["Part0"]]
-				Joint.Part1 = Character[Property["Part1"]]
-				table.insert(PlayerData[Data].CurrentPartList.Organ, Joint)
-			end
-		end
-	end
-
-	function Function.CharacterReset(Character, Data)
-
-		if Character == nil then return end
-	 
-		local PartList = PlayerData[Data].CurrentPartList
-
-		for i,v in pairs(PartList.Organ) do
-			v:Destroy()
-		end
-
-		for i,v in pairs(PartList.Accessory) do
-			v:Destroy()
-		end
-
-		for i,v in pairs(PartList.Clothes) do
-			v:Destroy()
-		end
-
-		PlayerData[Data].CurrentPartList = Function.PlayerDataDefault().CurrentPartList
-
-		for i,v:BasePart in pairs(Character:GetChildren()) do
-			local Limbs = {"Torso","Head","Right Arm","Right Leg","Left Arm","Left Leg"}
-			if v:IsA("BasePart") and table.find(Limbs,v.Name) ~= nil then
-				v.Transparency = 0
-			end
-			if v.Name == "Morph" then
-				v:Destroy()
-			end
-		end
-		for i,v in pairs(Character.PrimaryPart:GetChildren()) do
-			if v:IsA("Clothing") then
-				v.Parent = Character
-			end
-		end
-	end
-
-	function Function.CharacterExecute(Character, Data)
-		task.spawn(function()
-			if Character and alive and Character == Player.Character then
-				Function.PlayerDataAdd(Data)
-				Function.CharacterReset(Character,Data)
-
-				local DataConfig = PlayerData[Data]
-
-				local Humanoid = Character:FindFirstChildOfClass("Humanoid")
-				
-
-				local Extra = {
-					Shirt = Character:FindFirstChildOfClass("Shirt"),
-					Pants = Character:FindFirstChildOfClass("Pants"),
-					TShirt = Character:FindFirstChildOfClass("ShirtGraphic"),
-					UVToggle = DataConfig.UVToggle
-				}
-				
-				local SelectedMorph = DataConfig.SelectedMorph
-				
-				if SelectedMorph.NoUV == true then
-					Extra["UVToggle"] = false
-				end
-		
-				if not Extra.UVToggle then
-					for i,v in pairs(Extra) do
-						if typeof(v) == "Instance" and v:IsA("Clothing") then
-							v.Parent = Character.PrimaryPart
-						end
-					end
-				end
-
-				if Humanoid.RigType == Enum.HumanoidRigType.R15 then
-					Function.ParseCharacter(Character,Data)
-				end
-
-				local PartListData = DataConfig.PartList
-
-				local Morph
-
-				local function createContainer(Name)
-					local Container = Instance.new("Part",Morph)
-					Container.Name = Name
-					Container.Size = Vector3.new(2, 2, 1)
-					Container.Transparency = 1
-					Container.CanCollide = false
-					Container.Massless = true
-					return Container
-				end
-				local function createWeld(Part)
-					local Weld = nil
-					Weld = Instance.new("Weld")
-					Weld.Parent = Part
-					Weld.Name = Part.Name.."_Weld"
-					return Weld
-				end
-
-				local function createLimbs()
-
-					Morph = Instance.new("Model",Character)
-					Morph.Name = "Morph"
-
-					local M_Torso = createContainer("Torso")
-
-					M_Torso.Size = Vector3.new(2, 2, 1)
-					local M_RL = createContainer("Right Leg")
-					M_RL.Size = Vector3.new(1, 2, 1)
-
-					local M_LL = createContainer("Left Leg")
-					M_LL.Size = Vector3.new(1, 2, 1)
-
-					local M_RA = createContainer("Right Arm")
-					M_RL.Size = Vector3.new(1, 2, 1)
-
-					local M_LA = createContainer("Left Arm")
-					M_LL.Size = Vector3.new(1, 2, 1)
-
-
-					table.insert(DataConfig.CurrentPartList.Organ,Morph)
-					for _, i in pairs(Morph:GetChildren()) do
-						i.CanCollide = false
-						i.Massless = true
-						local Weld = createWeld(i)
-						Weld.Part0 = Character[i.Name]
-						Weld.Part1 = i
-						i.Color = Character[i.Name].Color
-						Character[i.Name].Transparency = 0
-					end
-					
-		
-					
-					for _, object in pairs(SelectedMorph.Limbs) do
-						Function.Weld(object, Character,Extra, Data)
-						task.spawn(function()
-							if Morph:FindFirstChild(object["Parent"][1]) then
-								Character[object["Parent"][1]].Transparency = 1
-							end
-						end)
-					end
-
-
-				end
-
-				createLimbs()
-
-				pcall(function()
-					for name, object in pairs(SelectedMorph.Main) do
-						Function.Weld(object, Character,Extra, Data)
-					end	
-				end)
-
-				pcall(function()
-					for name, object in pairs(SelectedMorph.Vaginas) do
-						local VModel = createContainer("Closed")
-						VModel.Color = Character.Torso.Color
-						local Weld = createWeld(VModel)
-						Weld.Part0 = Morph.Torso
-						Weld.Part1 = VModel
-
-
-						for _, OBJECT in pairs(object) do
-							Function.Weld(OBJECT, Character,Extra, Data)
-						end
-					end
-				end)
-
-				pcall(function()
-					for name, object in pairs(SelectedMorph.Breasts) do
-						object["Scale"] = "BreastsScale"
-						Function.Weld(object, Character,Extra, Data)
-					end
-				end)
-
-				pcall(function()
-					if cfg and cfg.bundaAtiva == false then return end
-					for name, object in pairs(SelectedMorph.Butts) do
-						object["Scale"] = "ButtsScale"
-						Function.Weld(object, Character,Extra, Data)
-					end
-				end)
-
-			end
-		end)
-	end
-
-	cfg = cfg or {}
-	cfg.morph = cfg.morph or "ClemonFemale"
-	cfg.uv = cfg.uv == true
-	cfg.peito = cfg.peito or 2
-	cfg.bunda = cfg.bunda or 1
-	if cfg.bundaAtiva == nil then cfg.bundaAtiva = true end
-	if cfg.fisica == nil then cfg.fisica = true end
-	cfg.posForca = cfg.posForca or 7.5
-	cfg.rotForca = cfg.rotForca or 2
-	if cfg.renascer == nil then cfg.renascer = true end
-
-	local function aplicarCfg()
-		local d = PlayerData[Player.Name]
-		if not d then return end
-		local morphs = Function.PartListDefault()
-		d.SelectedMorph = morphs[cfg.morph] or morphs.ClemonFemale
-		d.UVToggle = cfg.uv
-		d.BreastsScale = cfg.peito
-		d.ButtsScale = cfg.bunda
-		d.BodyPartPhysics = cfg.fisica
-		PositionPhysicsMultiply = cfg.posForca
-		RotationPhysicsMultiply = cfg.rotForca
-	end
-	aplicarCfg()
-
-	local ExecutePlayer = Players:FindFirstChild(SelectPlayer)
-	if ExecutePlayer then
-		local ExecuteCharacter = ExecutePlayer.Character
-		if ExecuteCharacter then
-			Function.CharacterExecute(ExecuteCharacter, Player.Name)
-
-		end
-	end
-
-	local RenderConnect = RunService.RenderStepped:Connect(function()
-		for PlayerName, DataList in pairs(PlayerData) do
-			for Part, Property in pairs(DataList.CurrentPartList.RealtimeUpdateList.Mesh) do
-
-				task.spawn(function()
-					local Base = Property.Base
-					local CFRAME = Property.CFrame
-					local CFRAME1 = Property.CFrame1
-					local SIZE = Property.Size
-					local Weld = Property.Weld
-
-					local XMultiply, YMultiply, ZMultiply = Function.MultiplyCalculate(Base.Size, BodyPartSize[Base.Name])
-					local CCFRAME = CFrame.new(CFRAME.Position.x * XMultiply, CFRAME.Position.y * YMultiply, CFRAME.Position.z * ZMultiply) * CFRAME.Rotation
-					local CCFRAME1 = CFrame.new(CFRAME1.Position.x * XMultiply, CFRAME1.Position.y * YMultiply, CFRAME1.Position.z * ZMultiply) * CFRAME1.Rotation
-
-					if PlayerData[PlayerName].CurrentPartList.BodyPartPhysics[Part] == nil then
-						Part.Size = Vector3.new(SIZE.x * XMultiply, SIZE.y * YMultiply, SIZE.z * ZMultiply)
-						Weld.C0 = CCFRAME
-						Weld.C1 = CCFRAME1
-
-					else
-						PlayerData[PlayerName].CurrentPartList.BodyPartPhysics[Part].CF = CCFRAME
-						PlayerData[PlayerName].CurrentPartList.BodyPartPhysics[Part].CF1 = CCFRAME1
-					end
-				end)
-			end
-		end
-	end)
-
-	local PhysicsConnect = RunService.Stepped:Connect(function(t,d)
-		for PlayerName, DataList in pairs(PlayerData) do
-			for Part, Property in pairs(DataList.CurrentPartList.BodyPartPhysics) do
-				task.spawn(function()
-					if Function.FallenPartCheck(Part) then
-						DataList.CurrentPartList.BodyPartPhysics[Part] = nil
-						return
-					end
-
-					local Character = Player.Character
-
-					if Character then
-						local Base = Property.Base
-						local Camera = game.Workspace.CurrentCamera
-
-						local CurrentCFrame = Base.CFrame
-						local _, withinScreenBounds = Camera:WorldToScreenPoint(Base.Position)
-						if (Camera.CFrame.Position - Base.Position).Magnitude < 300 and withinScreenBounds then
-							local Weld = Property.Weld
-							local CF = Property.CF
-							local CF1 = Property.CF1
-							local Spring = Property.Spring
-							local OriginCFrame = Property.OriginCFrame
-							local PositionOffset = Property.PositionOffset
-							local RotationOffset = Property.RotationOffset
-							local Position = Property.Position
-							local Rotation = Property.Rotation
-
-							local OriginPosition = OriginCFrame.Position
-							local CurrentPosition = CurrentCFrame.Position
-							local PositionDistance = (OriginPosition - CurrentPosition)
-
-							local OriginLookVector = OriginCFrame.LookVector
-							local CurrentLookVector = CurrentCFrame.LookVector
-							local LookVectorDistance = (OriginLookVector - CurrentLookVector)
-							local LookVectorAxis = Vector3.new(LookVectorDistance.X, LookVectorDistance.Y, 0)
-
-							Spring:TimeSkip(d)
-							Spring:Impulse(PositionDistance + LookVectorAxis, 0, 0)
-
-							local NoiseBuffer = Vector3.new(0.0015,0.0015,0.0015)
-
-							local NoiseCheckX,NoiseCheckY,NoiseCheckZ = Function.CompareVector3(Spring.Velocity,NoiseBuffer)
-
-							if NoiseCheckX == true and NoiseCheckY == true and NoiseCheckZ == true then
-								return
-							end
-
-
-
-							local PositionList = {
-								X = 0,
-								Y = 0,
-								Z = 0
-							}
-
-							local RotationList = {
-								X = 0,
-								Y = 0,
-								Z = 0
-
-							}
-							for From, To in pairs(PositionOffset) do
-								PositionList[From] = (Position[To] * Spring.Velocity[To]) * PositionPhysicsMultiply
-							end
-
-							for From, To in pairs(RotationOffset) do
-								RotationList[From] = (math.rad(Rotation[To] * (Random.new():NextNumber(1, 1.01)* Spring.Velocity[To]))) * RotationPhysicsMultiply 
-							end
-
-							local scaleVector = Vector3.new(
-								1,
-								1,
-								1
-							)
-
-							if Property.Scale ~= nil and Property.Scale then
-								scaleVector = Vector3.new(
-									math.clamp(1+ RotationList.X/4,0.8,1.1),
-									math.clamp(1+ RotationList.Y/4,0.8,1.1),
-									math.clamp(1+ RotationList.Z/4,0.8,1.1)
-								)
-
-								task.spawn(function()		
-									Part.Size = Property.Size * scaleVector
-									local mesh = Part:FindFirstChildOfClass("SpecialMesh")
-									if mesh then
-										mesh.Scale = Property.Size * scaleVector
-									end
-								end)
-							end
-
-
-							Weld.C0 = CF *
-								Function.CFrameMultiply(
-									CFrame.new(
-										PositionList.X,
-										PositionList.Y,
-										PositionList.Z
-									),
-									{ X = scaleVector.X, Y = scaleVector.Y, Z = scaleVector.Z }
-								) *
-								CFrame.Angles(
-									RotationList.X,
-									RotationList.Y,
-									-RotationList.Z
-								)
-
-
-						end
-
-						PlayerData[PlayerName].CurrentPartList.BodyPartPhysics[Part].OriginCFrame = CurrentCFrame 
-					end
-				end)
-			end
-		end
-
-	end)
-
-
-
-
-
-	local api = { cfg = cfg }
-	local conns = {}
-	local pend = 0
-	local MORPHS = { "ClemonFemale", "ClemonMale" }
-
-	local function reaplicar()
-		if not alive then return end
-		local ch = Player.Character
-		if ch and ch.Parent and ch:FindFirstChildOfClass("Humanoid") then
-			Function.CharacterExecute(ch, Player.Name)
-		end
-	end
-
-	function api.aplicar(precisaRefazer)
-		aplicarCfg()
-		if precisaRefazer then
-			pend += 1
-			local id = pend
-			task.delay(0.25, function()
-				if alive and id == pend then reaplicar() end
-			end)
-		end
-	end
-
-	function api.reaplicar()
-		aplicarCfg()
-		reaplicar()
-	end
-
-	local UIS = game:GetService("UserInputService")
-	conns[#conns + 1] = UIS.InputBegan:Connect(function(input, gpe)
-		if gpe then return end
-		local k = input.KeyCode
-		if k == Enum.KeyCode.C then
-			cfg.uv = not cfg.uv
-		elseif k == Enum.KeyCode.RightBracket or k == Enum.KeyCode.LeftBracket then
-			local passo = (k == Enum.KeyCode.RightBracket) and 0.2 or -0.2
-			cfg.peito = math.clamp(math.floor((cfg.peito + passo) * 10 + 0.5) / 10, 0, 10)
-			cfg.bunda = math.clamp(math.floor((cfg.bunda + passo) * 10 + 0.5) / 10, 0, 10)
-		elseif k == Enum.KeyCode.P then
-			local i = table.find(MORPHS, cfg.morph) or 1
-			cfg.morph = MORPHS[i % #MORPHS + 1]
-		else
-			return
-		end
-		api.aplicar(true)
-		if api.onChange then api.onChange() end
-	end)
-
-	conns[#conns + 1] = Player.CharacterAdded:Connect(function(ch)
-		if not alive then return end
-		if not cfg.renascer then
-			pcall(Function.CharacterReset, ch, Player.Name)
-			return
-		end
-		if not ch:WaitForChild("Humanoid", 10) then return end
-		ch:WaitForChild("HumanoidRootPart", 10)
-		task.wait(1)
-		if alive and Player.Character == ch then
-			aplicarCfg()
-			Function.CharacterExecute(ch, Player.Name)
-		end
-	end)
-
-	function api.parar()
-		alive = false
-		for _, c in ipairs(conns) do pcall(function() c:Disconnect() end) end
-		pcall(function() RenderConnect:Disconnect() end)
-		pcall(function() PhysicsConnect:Disconnect() end)
-		local ch = Player.Character
-		pcall(Function.CharacterReset, ch, Player.Name)
-		pcall(function()
-			local hum = ch and ch:FindFirstChildOfClass("Humanoid")
-			if hum and hum.RigType == Enum.HumanoidRigType.R15 then
-				for _, v in ipairs(ch:GetChildren()) do
-					if v:IsA("BasePart") and v.Name ~= "HumanoidRootPart" then v.Transparency = 0 end
-				end
-			end
-		end)
-	end
-
-	return api
-end
-
-KAME.RV.ativo = false
-KAME.RV.padroes = { morph = "ClemonFemale", uv = false, peito = 2, bunda = 1, bundaAtiva = true, fisica = true, posForca = 7.5, rotForca = 2, renascer = true }
-KAME.RV.cfg = {}
-for k, v in pairs(KAME.RV.padroes) do KAME.RV.cfg[k] = v end
-if type(KAME.SAVE.dados.ranoveradeer) == "table" then
-	for k, v in pairs(KAME.RV.padroes) do
-		local s = KAME.SAVE.dados.ranoveradeer[k]
-		if type(s) == type(v) and s == s then KAME.RV.cfg[k] = s end
-	end
-	if not table.find({ "ClemonFemale", "ClemonMale" }, KAME.RV.cfg.morph) then KAME.RV.cfg.morph = KAME.RV.padroes.morph end
-	KAME.RV.cfg.peito = clamp(KAME.RV.cfg.peito, 0, 10)
-	KAME.RV.cfg.bunda = clamp(KAME.RV.cfg.bunda, 0, 10)
-	KAME.RV.cfg.posForca = clamp(KAME.RV.cfg.posForca, 0, 30)
-	KAME.RV.cfg.rotForca = clamp(KAME.RV.cfg.rotForca, 0, 10)
-end
-
-KAME.RV.montarUI = function()
-	local RV = KAME.RV
-	local W, H, HEAD_H = 292, 420, 46
-	local refrescos = {}
-	local function sincronizar() for _, f in ipairs(refrescos) do f() end end
-	local function aviso(t) if Pegar and Pegar.aviso then Pegar.aviso(t) end end
-
-	local win = frame({
-		Name = "RanoveradeerPainel", Position = UDim2.new(0, 12, 0, 70), Size = UDim2.fromOffset(W, H),
-		BackgroundColor3 = T.bg, Visible = false, ZIndex = 20, Parent = MainGui,
-	}, { round(16), outline(T.stroke, 1, 0.1) })
-	local winScale = new("UIScale", { Parent = win })
-	ajustarEscala(winScale, W, H + 70)
-
-	local head = frame({ BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, HEAD_H), ZIndex = 21, Parent = win })
-	KAME.SAVE.aplicarPosicao("ranoveradeer_janela", win, "janela")
-	makeDraggable(win, head, function() KAME.SAVE.salvarPosicao("ranoveradeer_janela", win) end)
-	txt({ Text = "+18 • SÓ NO SEU PERSONAGEM", Font = F.GothamBold, TextSize = 9, TextColor3 = T.dim, Position = UDim2.fromOffset(16, 8), Size = UDim2.new(1, -90, 0, 12), ZIndex = 22, Parent = head })
-	txt({ Text = "Ranoveradeer", Font = F.GothamBold, TextSize = 14, Position = UDim2.fromOffset(16, 22), Size = UDim2.new(1, -90, 0, 18), ZIndex = 22, Parent = head })
-
-	local body = new("ScrollingFrame", {
-		BackgroundTransparency = 1, BorderSizePixel = 0, Position = UDim2.fromOffset(0, HEAD_H), Size = UDim2.new(1, 0, 1, -HEAD_H),
-		CanvasSize = UDim2.new(), AutomaticCanvasSize = Enum.AutomaticSize.Y, ScrollBarThickness = 3,
-		ScrollBarImageColor3 = T.stroke, ScrollingDirection = Enum.ScrollingDirection.Y, ZIndex = 21, Parent = win,
-	}, { lista(8), padding(12, 2, 14, 12) })
-
-	local exp = {}
-	janelaControles({
-		expor = exp, win = win, head = head, scale = winScale, w = W, h = H, headH = HEAD_H,
-		posMin = UDim2.new(1, -64, 0, 10), posX = UDim2.new(1, -34, 0, 10), size = 26,
-		fixaBase = true, ativo = function() return RV.ativo end,
-	})
-
-	local function secao(titulo, ordem)
-		local card = frame({
-			Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, LayoutOrder = ordem, ZIndex = 22, Parent = body,
-		}, { round(12), outline(T.stroke, 1, 0.55), padding(12, 10, 12, 12), lista(8) })
-		txt({ Text = titulo, Font = F.GothamBold, TextSize = 10, TextColor3 = T.dim, Size = UDim2.new(1, 0, 0, 14), LayoutOrder = 0, ZIndex = 23, Parent = card })
-		return card
-	end
-
-	local function mudar(chave, valor, refaz)
-		RV.cfg[chave] = valor
-		KAME.SAVE.salvar("ranoveradeer", function() return RV.cfg end)
-		if RV.api then RV.api.aplicar(refaz) end
-	end
-
-	local function linhaToggle(pai, texto, chave, refaz, ordem)
-		local row = frame({ BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 24), LayoutOrder = ordem, ZIndex = 23, Parent = pai })
-		txt({ Text = texto, TextSize = 12, Size = UDim2.new(1, -50, 1, 0), ZIndex = 24, Parent = row })
-		local sw = btn({ BackgroundColor3 = T.surface3, AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, 0, 0.5, 0), Size = UDim2.fromOffset(38, 20), ZIndex = 24, Parent = row }, { round(10) })
-		local knob = frame({ BackgroundColor3 = Color3.new(1, 1, 1), AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 3, 0.5, 0), Size = UDim2.fromOffset(14, 14), ZIndex = 25, Parent = sw }, { round(7) })
-		local function pintar(anim)
-			local on = RV.cfg[chave] == true
-			local cor, pos = on and T.ok or T.surface3, UDim2.new(0, on and 21 or 3, 0.5, 0)
-			if anim then tw(sw, 0.12, { BackgroundColor3 = cor }) tw(knob, 0.12, { Position = pos })
-			else sw.BackgroundColor3 = cor knob.Position = pos end
-		end
-		pintar(false)
-		sw.MouseButton1Click:Connect(function()
-			mudar(chave, not RV.cfg[chave], refaz)
-			pintar(true)
-		end)
-		refrescos[#refrescos + 1] = function() pintar(false) end
-	end
-
-	local function linhaStepper(pai, texto, chave, passo, minimo, maximo, dec, refaz, ordem)
-		local row = frame({ BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 26), LayoutOrder = ordem, ZIndex = 23, Parent = pai })
-		txt({ Text = texto, TextSize = 12, Size = UDim2.new(1, -120, 1, 0), ZIndex = 24, Parent = row })
-		local function mk(t, x)
-			return btn({ Text = t, Font = F.GothamBold, TextSize = 14, TextColor3 = T.sub, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, x, 0, 0), Size = UDim2.fromOffset(26, 26), ZIndex = 24, Parent = row }, { round(8) })
-		end
-		local mais, menos = mk("+", 0), mk("-", -86)
-		hoverFX(mais, T.surface2, T.surface3)
-		hoverFX(menos, T.surface2, T.surface3)
-		local box = new("TextBox", {
-			BackgroundColor3 = T.surface2, BorderSizePixel = 0, Font = F.GothamMedium, TextSize = 11, TextColor3 = T.text,
-			ClearTextOnFocus = false, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -30, 0, 0),
-			Size = UDim2.fromOffset(52, 26), ZIndex = 24, Parent = row,
-		}, { round(8) })
-		local fmt = "%." .. dec .. "f"
-		local casas = 10 ^ dec
-		local function pintar() box.Text = string.format(fmt, RV.cfg[chave]) end
-		local function aplicar(v)
-			v = clamp(v, minimo, maximo)
-			v = math.floor(v * casas + 0.5) / casas
-			mudar(chave, v, refaz)
-			pintar()
-		end
-		pintar()
-		mais.MouseButton1Click:Connect(function() aplicar(RV.cfg[chave] + passo) end)
-		menos.MouseButton1Click:Connect(function() aplicar(RV.cfg[chave] - passo) end)
-		box.FocusLost:Connect(function()
-			local n = tonumber(box.Text)
-			if n then aplicar(n) else pintar() end
-		end)
-		refrescos[#refrescos + 1] = pintar
-	end
-
-	local function segmentado(pai, opcoes, chave, refaz, ordem)
-		local seg = frame({ BackgroundColor3 = T.surface2, Size = UDim2.new(1, 0, 0, 30), LayoutOrder = ordem, ZIndex = 23, Parent = pai }, { round(9), padding(3), lista(3, Enum.FillDirection.Horizontal) })
-		local bots = {}
-		local function pintar()
-			for id, b in pairs(bots) do
-				local sel = (RV.cfg[chave] == id)
-				b.BackgroundColor3 = sel and T.accent or T.surface2
-				b.TextColor3 = sel and Color3.new(1, 1, 1) or T.sub
-			end
-		end
-		for i, op in ipairs(opcoes) do
-			local b = btn({ Text = op.nome, Font = F.GothamBold, TextSize = 10, Size = UDim2.new(1 / #opcoes, -2, 1, 0), LayoutOrder = i, ZIndex = 24, Parent = seg }, { round(7) })
-			bots[op.id] = b
-			b.MouseButton1Click:Connect(function()
-				mudar(chave, op.id, refaz)
-				pintar()
-			end)
-		end
-		pintar()
-		refrescos[#refrescos + 1] = pintar
-	end
-
-	local s1 = secao("CORPO", 1)
-	segmentado(s1, { { id = "ClemonFemale", nome = "Clemon F" }, { id = "ClemonMale", nome = "Clemon M" } }, "morph", true, 1)
-
-	local krulCarregando, krulAtivo = false, false
-	local krulBtn = btn({
-		Text = "ATIVAR KURLroclothes", Font = F.GothamBold, TextSize = 11, TextColor3 = Color3.new(1, 1, 1), BackgroundColor3 = T.accent,
-		Size = UDim2.new(1, 0, 0, 30), LayoutOrder = 2, ZIndex = 24, Parent = s1,
-	}, { round(9) })
-	krulBtn.MouseButton1Click:Connect(function()
-		if krulCarregando or krulAtivo then return end
-		krulCarregando = true
-		krulBtn.Text = "Carregando..."
-		local estavaAtivo = RV.ativo == true
-		if estavaAtivo then RV.alternar(false) end
-		task.spawn(function()
-			local ok, err = pcall(function()
-				loadstring(game:HttpGet("https://krulhub.dev/s/kruldevelopment"))()
-			end)
-			krulCarregando = false
-			if ok then
-				krulAtivo = true
-				krulBtn.Text = "KURLroclothes ATIVO"
-				krulBtn.BackgroundColor3 = T.surface3
-				aviso("KURLroclothes ativado")
-			else
-				warn("[KURLroclothes] falha ao carregar:", err)
-				if estavaAtivo then task.spawn(RV.alternar, true) end
-				krulBtn.Text = "ATIVAR KURLroclothes"
-				aviso("KURLroclothes: falha ao carregar")
-			end
-		end)
-	end)
-
-	linhaToggle(s1, "Modo UV (roupa do avatar)", "uv", true, 3)
-	linhaStepper(s1, "Tamanho do peito", "peito", 0.2, 0, 10, 1, true, 4)
-	linhaToggle(s1, "Bunda", "bundaAtiva", true, 5)
-	linhaStepper(s1, "Tamanho da bunda", "bunda", 0.2, 0, 10, 1, true, 6)
-
-	local s2 = secao("FÍSICA", 2)
-	linhaToggle(s2, "Física do corpo", "fisica", true, 1)
-	linhaStepper(s2, "Força de movimento", "posForca", 0.5, 0, 30, 1, false, 2)
-	linhaStepper(s2, "Força de rotação", "rotForca", 0.25, 0, 10, 2, false, 3)
-
-	local s3 = secao("GERAL", 3)
-	linhaToggle(s3, "Reaplicar ao renascer", "renascer", false, 1)
-	local acoes = frame({ BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 30), LayoutOrder = 2, ZIndex = 23, Parent = s3 }, { lista(6, Enum.FillDirection.Horizontal) })
-	local function botaoAcao(texto, ordem, aoClicar)
-		local b = btn({ Text = texto, Font = F.GothamBold, TextSize = 11, TextColor3 = T.text, Size = UDim2.new(0.5, -3, 1, 0), LayoutOrder = ordem, ZIndex = 24, Parent = acoes }, { round(9) })
-		hoverFX(b, T.surface2, T.surface3)
-		b.MouseButton1Click:Connect(aoClicar)
-	end
-	botaoAcao("Reaplicar", 1, function()
-		if RV.api then RV.api.reaplicar() end
-	end)
-	botaoAcao("Padrões", 2, function()
-		for k, v in pairs(RV.padroes) do RV.cfg[k] = v end
-		KAME.SAVE.salvar("ranoveradeer", function() return RV.cfg end)
-		if RV.api then RV.api.aplicar(true) end
-		sincronizar()
-	end)
-	txt({ Text = "Teclas: C = UV • [ ] = peito/bunda • P = trocar modelo", TextSize = 9, TextColor3 = T.dim, Size = UDim2.new(1, 0, 0, 12), LayoutOrder = 3, ZIndex = 23, Parent = s3 })
-
-	function RV.alternar(ligar)
-		if RV.carregando then return end
-		if ligar == nil then ligar = not RV.ativo end
-		if ligar == RV.ativo then return end
-		if ligar then
-			RV.carregando = true
-			local ok, api = pcall(RV.carregar, LocalPlayer, RV.cfg)
-			RV.carregando = false
-			if not ok or not api then
-				warn("[Ranoveradeer] falha ao carregar:", ok and "lib Spring indisponivel" or api)
-				aviso("Ranoveradeer: falha ao carregar")
-				refreshAtivos()
-				return
-			end
-			RV.api = api
-			api.onChange = function()
-				sincronizar()
-				KAME.SAVE.salvar("ranoveradeer", function() return RV.cfg end)
-			end
-			RV.ativo = true
-			sincronizar()
-			local base = winScale.Scale
-			winScale.Scale = 0
-			win.Visible = true
-			tw(winScale, 0.22, { Scale = base }, Enum.EasingStyle.Back)
-		else
-			RV.ativo = false
-			win.Visible = false
-			if exp.atualizarChip then exp.atualizarChip() end
-			local api = RV.api
-			RV.api = nil
-			if api then pcall(api.parar) end
-		end
-		aviso(ligar and "Ranoveradeer ativado" or "Ranoveradeer desativado")
-		refreshAtivos()
-	end
-end
-KAME.RV.montarUI()
 
 do
 	local HAB = TELE.habilidade or {}
@@ -15090,8 +11431,8 @@ end
 local emotesDev = {
 	"Tchau", "Paz", "Sim", "Maçaneta", "Bow", "Dedo", "Citação", "Sentido", "Convidando",
 	"Cala a Boca", "Victoryy", "Braços Cruzados", "Deitado de Frente", "Sentar", "Ajoelhar",
-	"Dormir", "Dormir2", "Siririca",
-	"Chupada de Dedo", "De Quatro", "Socar", "Kamehameha",
+	"Dormir", "Dormir2", "Relaxar",
+	"Pirulito", "Gatinho", "Treino", "Kamehameha",
 	"Lapse Azul", "Vazio Roxo",
 }
 local ordemLinhaDev = 0
@@ -16238,7 +12579,7 @@ _G.__ClonesHands = (function()
 	local DIST_PARAR = 7.3
 	local DIST_ANDAR = 8.6
 	local DIST_TELEPORTE = 110
-	local EMOTES_OCULTOS = { Ragdoll = true, Apontar = true, Pegar = true, Teleporte = true, Ranoveradeer = true, ["Lapse Azul"] = true, ["Vazio Roxo"] = true }
+	local EMOTES_OCULTOS = { Ragdoll = true, Apontar = true, Pegar = true, Teleporte = true, ["Lapse Azul"] = true, ["Vazio Roxo"] = true }
 
 	local NOMES_CLONE = { "HumanoidRootPart", "Torso", "Head", "Left Leg", "Right Leg" }
 	local NOMES_MEUS = { "HumanoidRootPart", "Torso", "Head", "Left Leg", "Right Leg", "Left Arm", "Right Arm" }
@@ -16582,9 +12923,9 @@ _G.__ClonesHands = (function()
 
 	function api.emotesDisponiveis()
 		local r = {}
-		local liberado = liberado18()
+		local liberado = liberadoExtra()
 		for _, e in ipairs(EMOTES) do
-			if not EMOTES_OCULTOS[e.nome] and (e.cat ~= "+18" or liberado) then
+			if not EMOTES_OCULTOS[e.nome] and (e.cat ~= "Extra" or liberado) then
 				table.insert(r, e)
 			end
 		end
@@ -17538,20 +13879,20 @@ local function criarMaoDinamica(character)
 		end
 	end
 
-	local gozarFX = nil
-	local gozarRayParams = RaycastParams.new()
-	gozarRayParams.FilterType = Enum.RaycastFilterType.Exclude
-	gozarRayParams.FilterDescendantsInstances = { character, folder }
+	local relaxFX = nil
+	local relaxRayParams = RaycastParams.new()
+	relaxRayParams.FilterType = Enum.RaycastFilterType.Exclude
+	relaxRayParams.FilterDescendantsInstances = { character, folder }
 
-	local function gozarLigar()
-		if gozarFX and gozarFX.pasta.Parent then return end
+	local function relaxLigar()
+		if relaxFX and relaxFX.pasta.Parent then return end
 
 		local pasta = Instance.new("Folder")
-		pasta.Name = "GozarFX"
+		pasta.Name = "RelaxFX"
 		pasta.Parent = folder
 
 		local ancora = Instance.new("Part")
-		ancora.Name = "GozarAncora"
+		ancora.Name = "RelaxAncora"
 		ancora.Anchored = true
 		ancora.CanCollide = false
 		ancora.CanQuery = false
@@ -17563,24 +13904,24 @@ local function criarMaoDinamica(character)
 		ancora.Parent = pasta
 
 		local att = Instance.new("Attachment")
-		att.Name = "GozarAtt"
+		att.Name = "RelaxAtt"
 
 		att.CFrame = CFrame.Angles(rad(90), 0, 0)
 		att.Parent = ancora
 
-		local tr0 = GOZAR.transparencia
+		local tr0 = RELAX.transparencia
 		local function criarEmitter(nome, sizeSeq, speedRange, spread)
 			local pe = Instance.new("ParticleEmitter")
 			pe.Name = nome
-			pe.Texture = GOZAR.texturaParticula
-			pe.Color = ColorSequence.new(GOZAR.cor)
+			pe.Texture = RELAX.texturaParticula
+			pe.Color = ColorSequence.new(RELAX.cor)
 			pe.Size = sizeSeq
 			pe.Transparency = NumberSequence.new({
 				NumberSequenceKeypoint.new(0, tr0),
 				NumberSequenceKeypoint.new(0.45, tr0 + 0.15),
 				NumberSequenceKeypoint.new(1, 1),
 			})
-			pe.Lifetime = GOZAR.lifetime
+			pe.Lifetime = RELAX.lifetime
 			pe.Speed = speedRange
 			pe.SpreadAngle = Vector2.new(spread, spread)
 
@@ -17598,13 +13939,13 @@ local function criarMaoDinamica(character)
 		end
 
 		local pe = criarEmitter(
-			"Gozar",
-			GOZAR.partSize,
-			GOZAR.speed,
-			GOZAR.spread
+			"Relax",
+			RELAX.partSize,
+			RELAX.speed,
+			RELAX.spread
 		)
 		local pe2 = criarEmitter(
-			"Gozar2",
+			"Relax2",
 			NumberSequence.new({
 				NumberSequenceKeypoint.new(0, 0.1),
 				NumberSequenceKeypoint.new(0.5, 0.16),
@@ -17618,7 +13959,7 @@ local function criarMaoDinamica(character)
 		pocasPasta.Name = "Pocas"
 		pocasPasta.Parent = pasta
 
-		gozarFX = {
+		relaxFX = {
 			pasta = pasta,
 			ancora = ancora,
 			pe = pe,
@@ -17629,23 +13970,23 @@ local function criarMaoDinamica(character)
 		}
 	end
 
-	local function gozarDesligar()
-		if gozarFX then
-			gozarFX.pasta:Destroy()
-			gozarFX = nil
+	local function relaxDesligar()
+		if relaxFX then
+			relaxFX.pasta:Destroy()
+			relaxFX = nil
 		end
 	end
 
 	local function spawnPoca(hitPos, hitNormal, inten)
-		local fx = gozarFX
+		local fx = relaxFX
 		if not fx then return end
 
-		while #fx.pocasAtivas >= GOZAR.pocasMax do
+		while #fx.pocasAtivas >= RELAX.pocasMax do
 			local antiga = table.remove(fx.pocasAtivas, 1)
 			if antiga and antiga.Parent then antiga:Destroy() end
 		end
 
-		local tam = GOZAR.pocaTamanhoMin + (GOZAR.pocaTamanhoMax - GOZAR.pocaTamanhoMin) * (0.35 + 0.65 * inten)
+		local tam = RELAX.pocaTamanhoMin + (RELAX.pocaTamanhoMax - RELAX.pocaTamanhoMin) * (0.35 + 0.65 * inten)
 		tam = tam * (0.85 + math.random() * 0.3)
 
 		local poca = Instance.new("Part")
@@ -17667,17 +14008,17 @@ local function criarMaoDinamica(character)
 		poca.CFrame = cf * CFrame.Angles(rad(-90), rad(math.random() * 360), 0)
 		poca.Parent = fx.pocas
 
-		local trBase = GOZAR.transparencia
+		local trBase = RELAX.transparencia
 		local decal = Instance.new("Decal")
 		decal.Name = "Textura"
 		decal.Face = Enum.NormalId.Top
-		decal.Texture = GOZAR.texturaChao
+		decal.Texture = RELAX.texturaChao
 		decal.Transparency = trBase
 		decal.Parent = poca
 
 		table.insert(fx.pocasAtivas, poca)
 
-		local dur = GOZAR.pocaDuracao * (0.85 + math.random() * 0.3)
+		local dur = RELAX.pocaDuracao * (0.85 + math.random() * 0.3)
 		task.spawn(function()
 			local t0 = tick()
 			while poca.Parent do
@@ -17699,8 +14040,8 @@ local function criarMaoDinamica(character)
 		end)
 	end
 
-	local function gozarAtualizar(inten, dt)
-		local fx = gozarFX
+	local function relaxAtualizar(inten, dt)
+		local fx = relaxFX
 		if not fx then return end
 
 		local torsoPart = character:FindFirstChild("Torso")
@@ -17709,7 +14050,7 @@ local function criarMaoDinamica(character)
 		local origem = torsoPart.CFrame * CFrame.new(0, -0.85, -0.55)
 		fx.ancora.CFrame = origem
 
-		local rate = GOZAR.minRate + (GOZAR.maxRate - GOZAR.minRate) * inten
+		local rate = RELAX.minRate + (RELAX.maxRate - RELAX.minRate) * inten
 		fx.pe.Rate = rate
 		fx.pe2.Rate = rate * 0.55
 
@@ -17717,11 +14058,11 @@ local function criarMaoDinamica(character)
 		fx.pe.Acceleration = Vector3.new(0, -22 - 6 * inten, 0)
 		fx.pe.Speed = NumberRange.new(0.8 + velExtra * 0.3, 2.2 + velExtra)
 		fx.pe2.Speed = NumberRange.new(0.5 + velExtra * 0.2, 1.6 + velExtra * 0.7)
-		fx.pe.SpreadAngle = Vector2.new(GOZAR.spread, GOZAR.spread)
+		fx.pe.SpreadAngle = Vector2.new(RELAX.spread, RELAX.spread)
 		fx.pe2.SpreadAngle = Vector2.new(8, 8)
 
 		fx.acumPoca = (fx.acumPoca or 0) + (dt or 0.03)
-		local intervalo = GOZAR.pocaSpawnInterval / (0.4 + 0.6 * inten)
+		local intervalo = RELAX.pocaSpawnInterval / (0.4 + 0.6 * inten)
 		if fx.acumPoca >= intervalo then
 			fx.acumPoca = 0
 			local look = torsoPart.CFrame.LookVector
@@ -17730,7 +14071,7 @@ local function criarMaoDinamica(character)
 				local ox = (math.random() - 0.5) * 0.55
 				local oz = -0.15 - math.random() * 0.45
 				local origemRay = origem.Position + right * ox + look * oz + Vector3.yAxis * 0.15
-				local hit = workspace:Raycast(origemRay, Vector3.new(0, -8, 0), gozarRayParams)
+				local hit = workspace:Raycast(origemRay, Vector3.new(0, -8, 0), relaxRayParams)
 				if hit then
 					spawnPoca(hit.Position, hit.Normal, inten)
 				end
@@ -17786,9 +14127,9 @@ local function criarMaoDinamica(character)
 	loopConnectionRender = RunService.RenderStepped:Connect(function(dt)
 		if not character or not character.Parent or humanoid.Health <= 0 then
 			dormirDesligar()
-			gozarDesligar()
-			siriricaTempo = 0
-			siriricaSoundPlayed = false
+			relaxDesligar()
+			relaxTempo = 0
+			relaxSoundPlayed = false
 			travarImovel(false)
 			kameSomParar(true)
 			kameFala.parar()
@@ -17924,20 +14265,20 @@ local function criarMaoDinamica(character)
 			dormirDesligar()
 		end
 
-		if currentEmote == "Siririca" and (emoteTimer > 0 or freezeEmote) then
-			siriricaTempo = siriricaTempo + dt
+		if currentEmote == "Relaxar" and (emoteTimer > 0 or freezeEmote) then
+			relaxTempo = relaxTempo + dt
 			local inten = 0
-			if siriricaTempo > GOZAR.delay then
-				inten = clamp((siriricaTempo - GOZAR.delay) / GOZAR.buildup, 0, 1)
-				gozarLigar()
-				gozarAtualizar(inten, dt)
+			if relaxTempo > RELAX.delay then
+				inten = clamp((relaxTempo - RELAX.delay) / RELAX.buildup, 0, 1)
+				relaxLigar()
+				relaxAtualizar(inten, dt)
 
-				if inten >= 1 and not siriricaSoundPlayed then
-					siriricaSoundPlayed = true
+				if inten >= 1 and not relaxSoundPlayed then
+					relaxSoundPlayed = true
 					local s = Instance.new("Sound")
-					s.Name = "SiriricaNivel3"
-					s.SoundId = GOZAR.soundId
-					s.Volume = GOZAR.soundVolume or 0.5
+					s.Name = "RelaxNivel3"
+					s.SoundId = RELAX.soundId
+					s.Volume = RELAX.soundVolume or 0.5
 					s.RollOffMode = Enum.RollOffMode.InverseTapered
 					s.MaxDistance = 80
 					s.Parent = rootPart
@@ -17951,12 +14292,12 @@ local function criarMaoDinamica(character)
 				end
 			end
 		else
-			if siriricaTempo > 0 then
-				siriricaTempo = 0
+			if relaxTempo > 0 then
+				relaxTempo = 0
 			end
-			siriricaSoundPlayed = false
-			if gozarFX then
-				gozarDesligar()
+			relaxSoundPlayed = false
+			if relaxFX then
+				relaxDesligar()
 			end
 		end
 
@@ -18193,9 +14534,9 @@ do
 		return nil
 	end
 
-	local function estaDeQuatro(char)
+	local function estaGatinho(char)
 		local clone = cloneDoModelo(char)
-		if clone then return clone.emote == "De Quatro" end
+		if clone then return clone.emote == "Gatinho" end
 		local hum = char:FindFirstChildOfClass("Humanoid")
 		local torso = char:FindFirstChild("Torso") or char:FindFirstChild("UpperTorso")
 		local raiz = char:FindFirstChild("HumanoidRootPart")
@@ -18207,16 +14548,16 @@ do
 	local alvoAtual = nil
 	local modoAtual = nil
 
-	local function estaComSocar(char)
+	local function estaTreino(char)
 		local clone = cloneDoModelo(char)
-		return clone ~= nil and clone.emote == "Socar"
+		return clone ~= nil and clone.emote == "Treino"
 	end
 
 	local SOM_ID = "rbxassetid://18609250427"
 	local somAtual = nil
 	local function pararSom()
-		deQuatroSync.inicio = nil
-		deQuatroSync.pendente = false
+		gatoSync.inicio = nil
+		gatoSync.pendente = false
 		if somAtual then
 			pcall(function() somAtual:Stop() somAtual:Destroy() end)
 			somAtual = nil
@@ -18227,7 +14568,7 @@ do
 		local raiz = LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("HumanoidRootPart")
 		if not raiz then return end
 		local snd = Instance.new("Sound")
-		snd.Name = "SomDeQuatro"
+		snd.Name = "SomGatinho"
 		snd.SoundId = SOM_ID
 		snd.Looped = true
 		snd.Volume = 0.1
@@ -18253,12 +14594,12 @@ do
 		local lado = plano:Dot(frente)
 
 		local destino, olhar, meuEmote, modo
-		if lado < 0 and estaDeQuatro(alvoChar) then
-			modo, meuEmote = "tras", "Socar"
+		if lado < 0 and estaGatinho(alvoChar) then
+			modo, meuEmote = "tras", "Treino"
 			destino = alvoRoot.Position - frente * TP_DIST_ATRAS
 			olhar = frente
-		elseif lado > 0 and estaComSocar(alvoChar) then
-			modo, meuEmote = "frente", "De Quatro"
+		elseif lado > 0 and estaTreino(alvoChar) then
+			modo, meuEmote = "frente", "Gatinho"
 			destino = alvoRoot.Position + frente * TP_DIST_ATRAS
 			olhar = frente
 		else
@@ -18271,8 +14612,8 @@ do
 		modoAtual = modo
 		tocarEmote(meuEmote)
 		iniciarSom()
-		deQuatroSync.emote = meuEmote
-		deQuatroSync.pendente = true
+		gatoSync.emote = meuEmote
+		gatoSync.pendente = true
 	end
 
 	RunService.Heartbeat:Connect(function()
@@ -18280,10 +14621,10 @@ do
 			if somAtual then pararSom() end
 			return
 		end
-		local meuEmote = deQuatroSync.emote
+		local meuEmote = gatoSync.emote
 		if currentEmote ~= meuEmote then alvoAtual = nil pararSom() return end
 		local aindaOk = alvoAtual.Parent ~= nil
-			and ((modoAtual == "tras" and estaDeQuatro(alvoAtual)) or (modoAtual == "frente" and estaComSocar(alvoAtual)))
+			and ((modoAtual == "tras" and estaGatinho(alvoAtual)) or (modoAtual == "frente" and estaTreino(alvoAtual)))
 		if not aindaOk then
 			alvoAtual = nil
 			pararSom()
@@ -18332,7 +14673,6 @@ end)
 task.defer(function()
 	KAME.SAVE.salvarConfig()
 	KAME.SAVE.salvar("favoritos", function() return { favoritos = favList } end)
-	KAME.SAVE.salvar("ranoveradeer", function() return KAME.RV.cfg end)
 	KAME.SAVE.salvar("posicoes", function() return KAME.SAVE.dados.posicoes end)
 end)
 
@@ -18451,7 +14791,7 @@ end)
 
 		if emote ~= nil and (emote ~= ultimoEmoteX or sig ~= ultimoSig or agora - ultimoX >= X_PERIODO) then
 			ultimoX = agora
-			x = { itens = itens, itensVis = visN, sirT = siriricaTempo }
+			x = { itens = itens, itensVis = visN, sirT = relaxTempo }
 			local d = defaultEmotes[emote]
 			if d then
 				local s = sanear(d, 0, { n = 0 })
@@ -18586,23 +14926,23 @@ end)
 		end
 	end
 
-	local function gozarDesligar(r)
-		if r.gozar then
-			pcall(function() r.gozar.pasta:Destroy() end)
-			r.gozar = nil
+	local function relaxDesligar(r)
+		if r.relax then
+			pcall(function() r.relax.pasta:Destroy() end)
+			r.relax = nil
 		end
 	end
 
-	local function gozarLigar(r, c)
-		local fx = r.gozar
+	local function relaxLigar(r, c)
+		local fx = r.relax
 		if fx and fx.pasta.Parent then return fx end
 
 		local pasta = Instance.new("Folder")
-		pasta.Name = "GozarFX"
+		pasta.Name = "RelaxFX"
 		pasta.Parent = pastaFxRemoto()
 
 		local ancora = Instance.new("Part")
-		ancora.Name = "GozarAncora"
+		ancora.Name = "RelaxAncora"
 		ancora.Anchored = true
 		ancora.CanCollide = false
 		ancora.CanQuery = false
@@ -18614,23 +14954,23 @@ end)
 		ancora.Parent = pasta
 
 		local att = Instance.new("Attachment")
-		att.Name = "GozarAtt"
+		att.Name = "RelaxAtt"
 		att.CFrame = CFrame.Angles(rad(90), 0, 0)
 		att.Parent = ancora
 
-		local tr0 = GOZAR.transparencia
+		local tr0 = RELAX.transparencia
 		local function criarEmitter(nome, sizeSeq, speedRange, spread)
 			local pe = Instance.new("ParticleEmitter")
 			pe.Name = nome
-			pe.Texture = GOZAR.texturaParticula
-			pe.Color = ColorSequence.new(GOZAR.cor)
+			pe.Texture = RELAX.texturaParticula
+			pe.Color = ColorSequence.new(RELAX.cor)
 			pe.Size = sizeSeq
 			pe.Transparency = NumberSequence.new({
 				NumberSequenceKeypoint.new(0, tr0),
 				NumberSequenceKeypoint.new(0.45, tr0 + 0.15),
 				NumberSequenceKeypoint.new(1, 1),
 			})
-			pe.Lifetime = GOZAR.lifetime
+			pe.Lifetime = RELAX.lifetime
 			pe.Speed = speedRange
 			pe.SpreadAngle = Vector2.new(spread, spread)
 			pe.Acceleration = Vector3.new(0, -22, 0)
@@ -18646,8 +14986,8 @@ end)
 			return pe
 		end
 
-		local pe = criarEmitter("Gozar", GOZAR.partSize, GOZAR.speed, GOZAR.spread)
-		local pe2 = criarEmitter("Gozar2", NumberSequence.new({
+		local pe = criarEmitter("Relax", RELAX.partSize, RELAX.speed, RELAX.spread)
+		local pe2 = criarEmitter("Relax2", NumberSequence.new({
 			NumberSequenceKeypoint.new(0, 0.1),
 			NumberSequenceKeypoint.new(0.5, 0.16),
 			NumberSequenceKeypoint.new(1, 0.04),
@@ -18661,20 +15001,20 @@ end)
 		rp.FilterType = Enum.RaycastFilterType.Exclude
 		rp.FilterDescendantsInstances = { c.model, pastaFxRemoto() }
 
-		r.gozar = {
+		r.relax = {
 			pasta = pasta, ancora = ancora, pe = pe, pe2 = pe2, pocas = pocasPasta,
 			pocasAtivas = {}, acumPoca = 0, rayParams = rp,
 		}
-		return r.gozar
+		return r.relax
 	end
 
 	local function spawnPoca(fx, hitPos, hitNormal, inten)
-		while #fx.pocasAtivas >= GOZAR.pocasMax do
+		while #fx.pocasAtivas >= RELAX.pocasMax do
 			local antiga = table.remove(fx.pocasAtivas, 1)
 			if antiga and antiga.Parent then antiga:Destroy() end
 		end
 
-		local tam = GOZAR.pocaTamanhoMin + (GOZAR.pocaTamanhoMax - GOZAR.pocaTamanhoMin) * (0.35 + 0.65 * inten)
+		local tam = RELAX.pocaTamanhoMin + (RELAX.pocaTamanhoMax - RELAX.pocaTamanhoMin) * (0.35 + 0.65 * inten)
 		tam = tam * (0.85 + math.random() * 0.3)
 
 		local poca = Instance.new("Part")
@@ -18695,17 +15035,17 @@ end)
 		poca.CFrame = cf * CFrame.Angles(rad(-90), rad(math.random() * 360), 0)
 		poca.Parent = fx.pocas
 
-		local trBase = GOZAR.transparencia
+		local trBase = RELAX.transparencia
 		local decal = Instance.new("Decal")
 		decal.Name = "Textura"
 		decal.Face = Enum.NormalId.Top
-		decal.Texture = GOZAR.texturaChao
+		decal.Texture = RELAX.texturaChao
 		decal.Transparency = trBase
 		decal.Parent = poca
 
 		table.insert(fx.pocasAtivas, poca)
 
-		local dur = GOZAR.pocaDuracao * (0.85 + math.random() * 0.3)
+		local dur = RELAX.pocaDuracao * (0.85 + math.random() * 0.3)
 		task.spawn(function()
 			local t0 = tick()
 			while poca.Parent do
@@ -18723,14 +15063,14 @@ end)
 		end)
 	end
 
-	local function gozarAtualizar(fx, c, inten, dt)
+	local function relaxAtualizar(fx, c, inten, dt)
 		local torsoPart = c.model:FindFirstChild("Torso")
 		if not torsoPart then return end
 
 		local origem = torsoPart.CFrame * CFrame.new(0, -0.85, -0.55)
 		fx.ancora.CFrame = origem
 
-		local rate = GOZAR.minRate + (GOZAR.maxRate - GOZAR.minRate) * inten
+		local rate = RELAX.minRate + (RELAX.maxRate - RELAX.minRate) * inten
 		fx.pe.Rate = rate
 		fx.pe2.Rate = rate * 0.55
 
@@ -18738,11 +15078,11 @@ end)
 		fx.pe.Acceleration = Vector3.new(0, -22 - 6 * inten, 0)
 		fx.pe.Speed = NumberRange.new(0.8 + velExtra * 0.3, 2.2 + velExtra)
 		fx.pe2.Speed = NumberRange.new(0.5 + velExtra * 0.2, 1.6 + velExtra * 0.7)
-		fx.pe.SpreadAngle = Vector2.new(GOZAR.spread, GOZAR.spread)
+		fx.pe.SpreadAngle = Vector2.new(RELAX.spread, RELAX.spread)
 		fx.pe2.SpreadAngle = Vector2.new(8, 8)
 
 		fx.acumPoca += dt or 0.03
-		local intervalo = GOZAR.pocaSpawnInterval / (0.4 + 0.6 * inten)
+		local intervalo = RELAX.pocaSpawnInterval / (0.4 + 0.6 * inten)
 		if fx.acumPoca >= intervalo then
 			fx.acumPoca = 0
 			local look = torsoPart.CFrame.LookVector
@@ -18766,17 +15106,17 @@ end)
 			dormirDesligar(r)
 		end
 
-		if emote == "Siririca" then
+		if emote == "Relaxar" then
 			r.sirTempo = (r.sirTempo or 0) + dt
-			if r.sirTempo > GOZAR.delay then
-				local inten = clamp((r.sirTempo - GOZAR.delay) / GOZAR.buildup, 0, 1)
-				gozarAtualizar(gozarLigar(r, c), c, inten, dt)
+			if r.sirTempo > RELAX.delay then
+				local inten = clamp((r.sirTempo - RELAX.delay) / RELAX.buildup, 0, 1)
+				relaxAtualizar(relaxLigar(r, c), c, inten, dt)
 				if inten >= 1 and not r.sirSom then
 					r.sirSom = true
 					local s = Instance.new("Sound")
-					s.Name = "SiriricaNivel3"
-					s.SoundId = GOZAR.soundId
-					s.Volume = GOZAR.soundVolume or 0.5
+					s.Name = "RelaxNivel3"
+					s.SoundId = RELAX.soundId
+					s.Volume = RELAX.soundVolume or 0.5
 					s.RollOffMode = Enum.RollOffMode.InverseTapered
 					s.MaxDistance = 80
 					s.Parent = c.root
@@ -18786,7 +15126,7 @@ end)
 			end
 		else
 			r.sirTempo, r.sirSom = 0, false
-			if r.gozar then gozarDesligar(r) end
+			if r.relax then relaxDesligar(r) end
 		end
 	end
 
@@ -18860,7 +15200,7 @@ end)
 	local function fxLimpar(r)
 		pcall(gojoLimpar, r)
 		dormirDesligar(r)
-		gozarDesligar(r)
+		relaxDesligar(r)
 		if r.itensMgr then
 			pcall(r.itensMgr.limpar)
 			r.itensMgr = nil

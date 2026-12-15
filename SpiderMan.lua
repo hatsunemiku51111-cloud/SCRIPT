@@ -121,7 +121,7 @@ local Config = {
 	},
 
 	Drone = {
-		Scale = 1,
+		Scale = 0.5, -- TAMANHO FINAL do drone (v39). Velocidade, pulo, passos e câmera acompanham.
 		Radius = 0.9,
 		Range = 320,
 		Speed = 46,
@@ -3686,6 +3686,11 @@ end
 
 do
 	local DC = Config.Drone
+	-- v39: TAMANHO FINAL = DC.Scale (0.5). O nascimento continua em 0.14 (tamanho absoluto).
+	-- SCL escala velocidades/distâncias; SQ escala o que depende de raiz (pulo e cadência dos passos).
+	local SCL = DC.Scale
+	local SQ = math.sqrt(SCL)
+	local SC0 = 0.14 / SCL -- escala inicial RELATIVA (0.14 absoluto sempre)
 	local HALF_PI = math.pi / 2
 	local C_IDLE = Color3.fromRGB(90, 170, 255)
 	local C_MON = Color3.fromRGB(255, 62, 52)
@@ -4199,6 +4204,195 @@ do
 		return nil
 	end
 
+	function W.baseRot()
+		local up = S.up
+		if up.Y > 0.9999 then return CFrame.Angles(0, S.yaw, 0) end
+		local fw = S.fwdV - up * S.fwdV:Dot(up)
+		if fw.Magnitude < 1e-3 then
+			fw = V3(-sin(S.yaw), 0, -cos(S.yaw))
+			fw = fw - up * fw:Dot(up)
+		end
+		if fw.Magnitude < 1e-3 then fw = V3(1, 0, 0) - up * up.X end
+		fw = fw.Unit
+		return CFrame.fromMatrix(V3(0, 0, 0), fw:Cross(up).Unit, up)
+	end
+
+	function W.enterCling(n)
+		S.cling = true
+		S.noSurf = 0
+		S.grounded = false
+		S.vy = 0
+		S.upGoal = n
+		S.fi = false
+		local f = V3(0, 1, 0) - n * n.Y
+		if f.Magnitude < 0.2 then f = S.fwdV - n * S.fwdV:Dot(n) end
+		if f.Magnitude > 1e-3 then S.fwdV = f.Unit end
+	end
+
+	function W.clingExit(grounded)
+		S.cling = false
+		S.upGoal = V3(0, 1, 0)
+		S.grounded = grounded
+		S.fi = false
+		S.vy = 0
+		S.clingCd = 0.35
+		S.lastSafe = nil
+		local fv = V3(S.fwdV.X, 0, S.fwdV.Z)
+		if fv.Magnitude > 0.05 then
+			fv = fv.Unit
+			S.yaw = atan2(-fv.X, -fv.Z)
+		end
+	end
+
+	local function rotUp(de, para, alpha, reserva)
+		local ang = math.acos(clamp(de:Dot(para), -1, 1))
+		if ang < 1e-4 then return CFrame.identity end
+		local eixo = de:Cross(para)
+		if eixo.Magnitude < 1e-4 then eixo = reserva end
+		return CFrame.fromAxisAngle(eixo.Unit, ang * alpha)
+	end
+
+	function W.camRot()
+		if not S.camSurf then return CFrame.fromEulerAnglesYXZ(S.cpitch, S.cyaw, 0) end
+		return CFrame.fromMatrix(V3(0, 0, 0), S.cf:Cross(S.cu), S.cu) * CFrame.Angles(S.cpitch, 0, 0)
+	end
+
+	function W.camSync(dt)
+		local ug = S.upGoal
+		if not S.camSurf then
+			if (ug - V3(0, 1, 0)).Magnitude < 0.002 then return end
+			S.camSurf = true
+			S.cu = V3(0, 1, 0)
+			S.cf = V3(-sin(S.cyaw), 0, -cos(S.cyaw))
+		end
+		local rot = rotUp(S.cu, ug, clamp(dt * 7, 0, 1), S.cf:Cross(S.cu))
+		S.cu = rot:VectorToWorldSpace(S.cu).Unit
+		local f2 = rot:VectorToWorldSpace(S.cf)
+		f2 = f2 - S.cu * f2:Dot(S.cu)
+		if f2.Magnitude > 1e-3 then S.cf = f2.Unit end
+		if not S.cling then
+			local hx = V3(S.cf.X, 0, S.cf.Z)
+			if hx.Magnitude > 0.2 then S.cyaw = atan2(-hx.X, -hx.Z) end
+			if (S.cu - V3(0, 1, 0)).Magnitude < 0.003 then S.camSurf = false end
+		end
+	end
+
+	function W.stick()
+		if W.ctl == nil then
+			W.ctl = false
+			pcall(function()
+				local ps = player:FindFirstChild("PlayerScripts")
+				local pm = ps and ps:FindFirstChild("PlayerModule")
+				if pm then W.ctl = require(pm):GetControls() end
+			end)
+		end
+		if not W.ctl then return nil end
+		local ok, v = pcall(function() return W.ctl:GetMoveVector() end)
+		if ok and typeof(v) == "Vector3" then return v end
+		return nil
+	end
+
+	function W.clingMove(dt, wish, spd, hrp)
+		local sc = S.scale
+		local H = DC.BodyHeight * sc
+		local up = S.upGoal
+		local pos = S.pos
+		local before = pos
+		local tw = wish - up * wish:Dot(up)
+		local mag = math.min(tw.Magnitude, 1)
+		local d = tw.Magnitude > 1e-3 and tw.Unit or nil
+		if d then
+			local passo = spd * mag * dt
+			local reach = H * 0.8 + passo
+			local wall = Workspace:Raycast(pos, d * reach, D.rp) or Workspace:Raycast(pos - up * (H * 0.7), d * reach, D.rp)
+			if wall and wall.Normal:Dot(up) < 0.7 then
+				up = wall.Normal
+				pos = wall.Position + up * H
+				S.upGoal = up
+				if up.Y > 0.85 then
+					S.pos = pos
+					W.clingExit(true)
+					return
+				end
+			else
+				pos = pos + d * passo
+			end
+			S.cvel = d * (spd * mag)
+		else
+			S.cvel = V3(0, 0, 0)
+		end
+		local chao = Workspace:Raycast(pos, -up * (H * 1.45), D.rp)
+		if not chao and d then
+			local quina = Workspace:Raycast(pos - up * (H * 1.25) + d * (H * 0.1), -d * (H * 1.3), D.rp)
+			if quina then
+				up = quina.Normal
+				pos = quina.Position + up * H
+				S.upGoal = up
+				chao = quina
+			end
+		end
+		if chao then
+			local n = chao.Normal
+			pos = pos:Lerp(chao.Position + n * H, clamp(dt * 20, 0, 1))
+			S.pos = pos
+			S.noSurf = 0
+			if n.Y > 0.85 then
+				W.clingExit(true)
+				return
+			end
+			S.upGoal = n
+		else
+			S.noSurf = (S.noSurf or 0) + dt
+			S.pos = before
+			S.cvel = V3(0, 0, 0)
+			if S.noSurf > 0.35 then
+				W.clingExit(false)
+				return
+			end
+		end
+		local ug = S.upGoal
+		local fv = S.fwdV
+		if S.cvel.Magnitude > 0.3 * SCL then fv = fv:Lerp(S.cvel.Unit, clamp(dt * 10, 0, 1)) end
+		fv = fv - ug * fv:Dot(ug)
+		if fv.Magnitude > 1e-3 then S.fwdV = fv.Unit end
+		local hx = V3(S.fwdV.X, 0, S.fwdV.Z)
+		if hx.Magnitude > 0.3 then S.yaw = atan2(-hx.X, -hx.Z) end
+		S.pitch = 0
+	end
+
+	function W.flat(p, d)
+		local len = d.Magnitude
+		if len < 1e-5 then return p, nil end
+		local dir = d / len
+		local hit = castSphere(p, dir, len)
+		if not hit then return p + d, nil end
+		local n = hit.normal
+		if n.Y >= 0.7 then return moveClip(p, d) end
+		local go = math.max(hit.dist - 0.02, 0)
+		local np = p + dir * go
+		local nh = V3(n.X, 0, n.Z)
+		if nh.Magnitude > 0.05 then
+			nh = nh.Unit
+			local sl = dir * (len - go)
+			sl = sl - nh * sl:Dot(nh)
+			sl = V3(sl.X, 0, sl.Z)
+			local l2 = sl.Magnitude
+			if l2 > 1e-4 then
+				local h2 = castSphere(np, sl / l2, l2)
+				np = np + (sl / l2) * (h2 and math.max(h2.dist - 0.02, 0) or l2)
+			end
+		end
+		return np, n
+	end
+
+	function W.move(p, d)
+		local np, n = W.flat(p, d)
+		if n and S.grounded and n.Y < 0.7 and (S.clingCd or 0) <= 0 and d.Magnitude > 1e-4 then
+			W.enterCling(n)
+		end
+		return np, n
+	end
+
 	function W.homeGround(hrp, sc)
 		local cf = hrp.CFrame
 		local base = cf.Position + cf.RightVector * DC.HoverSide * 1.2 - cf.LookVector * (DC.HoverBack + 1.4)
@@ -4208,15 +4402,16 @@ do
 	end
 
 	function W.footTarget(flat, leg, sc, lead)
+		local up = S.up
 		local p = flat:PointToWorldSpace(V3(leg.rest.X, 0, leg.rest.Z) * sc) + lead
-		local r = Workspace:Raycast(p + V3(0, 0.5 * sc, 0), V3(0, -(DC.BodyHeight * sc + 5 * sc), 0), D.rp)
-		if r then return r.Position + V3(0, 0.04 * sc, 0) end
-		return p - V3(0, DC.BodyHeight * sc * 0.6, 0)
+		local r = Workspace:Raycast(p + up * (0.5 * sc), -up * (DC.BodyHeight * sc + 5 * sc), D.rp)
+		if r then return r.Position + up * (0.04 * sc) end
+		return p - up * (DC.BodyHeight * sc * 0.6)
 	end
 
 	-- patas plantadas no chão: cada pata só dá um passo quando estica demais
 	function W.walkFeet(dt, sc, planar)
-		local flat = CFrame.new(S.pos) * CFrame.Angles(0, S.yaw, 0)
+		local flat = CFrame.new(S.pos) * W.baseRot()
 		local legs = D.legs
 		local zero = V3(0, 0, 0)
 		if not S.fi then
@@ -4226,9 +4421,9 @@ do
 				leg.stepT = nil
 			end
 		end
-		local spd = planar.Magnitude
+		local spd = planar.Magnitude / SCL -- velocidade normalizada pro tamanho 1
 		local lead = planar * 0.16
-		local stepTime = clamp(DC.StepTime - spd * 0.0018, 0.09, DC.StepTime)
+		local stepTime = clamp(DC.StepTime - spd * 0.0018, 0.09, DC.StepTime) * SQ -- pernas menores = passos mais rápidos
 		local stepLen = DC.StepLength * sc
 		local active = { [0] = 0, [1] = 0 }
 		for _, leg in ipairs(legs) do
@@ -4239,7 +4434,7 @@ do
 			if leg.stepT then
 				leg.stepT = leg.stepT + dt / stepTime
 				local u = clamp(leg.stepT, 0, 1)
-				leg.fw = leg.from:Lerp(leg.to, sm01(u)) + V3(0, sin(u * math.pi) * DC.StepLift * sc * (0.6 + clamp(spd / 20, 0, 0.8)), 0)
+				leg.fw = leg.from:Lerp(leg.to, sm01(u)) + S.up * (sin(u * math.pi) * DC.StepLift * sc * (0.6 + clamp(spd / 20, 0, 0.8)))
 				if leg.stepT >= 1 then
 					leg.fw = leg.to
 					leg.stepT = nil
@@ -4248,7 +4443,7 @@ do
 			else
 				local want = W.footTarget(flat, leg, sc, lead)
 				local d = want - leg.fw
-				local dh = V3(d.X, 0, d.Z).Magnitude
+				local dh = (d - S.up * d:Dot(S.up)).Magnitude
 				if dh > stepLen * 1.9 or (dh > stepLen and active[1 - leg.grp] == 0) then
 					leg.stepT = 0
 					leg.from = leg.fw
@@ -4265,25 +4460,27 @@ do
 			end
 		end
 		S.footY = sumAll / #legs
-		local slopeT = atan2((sumF / nF) - (sumB / nB), 2.5 * sc)
+		local slopeT = (S.up.Y > 0.99) and atan2((sumF / nF) - (sumB / nB), 2.5 * sc) or 0
 		S.slopeP = lerp(S.slopeP or 0, clamp(slopeT, -0.55, 0.55), clamp(dt * 8, 0, 1))
 	end
 
 	-- gravidade, pulo, agachar e ajuste de altura ao terreno
 	function W.walkVertical(dt, hrp)
+		S.clingCd = math.max(0, (S.clingCd or 0) - dt)
 		local sc = S.scale
 		local H = DC.BodyHeight * sc * (1 - 0.38 * (S.crouch or 0))
 		local gy = W.groundAt(S.pos, sc)
 		if S.grounded then
 			if S.jumpReq then
-				S.vy = DC.JumpPower
+				S.vy = DC.JumpPower * SQ
 				S.grounded = false
 			elseif not gy or (S.pos.Y - H - gy) > 2.5 * sc then
 				S.grounded = false
 				S.vy = 0
 			else
 				local want = (S.footY or gy) + H
-				S.pos = V3(S.pos.X, lerp(S.pos.Y, want, clamp(dt * 14, 0, 1)), S.pos.Z)
+				local ny = lerp(S.pos.Y, want, clamp(dt * (want > S.pos.Y and 26 or 14), 0, 1))
+				S.pos = moveClip(S.pos, V3(0, ny - S.pos.Y, 0))
 			end
 		end
 		S.jumpReq = false
@@ -4321,7 +4518,7 @@ do
 		S.far = false
 		if Tg and tp then
 			S.orbit = S.orbit + DC.OrbitSpeed * dt * 0.6
-			local R = DC.WalkOrbitRadius
+			local R = DC.WalkOrbitRadius * SCL
 			desired = V3(tp.X + cos(S.orbit) * R, 0, tp.Z + sin(S.orbit) * R)
 			local off = V3(desired.X - owner.X, 0, desired.Z - owner.Z)
 			if off.Magnitude > DC.Range then
@@ -4329,14 +4526,28 @@ do
 				desired = V3(owner.X + u.X * DC.Range, 0, owner.Z + u.Z * DC.Range)
 				S.far = true
 			end
-			vmax = DC.WalkChase
+			vmax = DC.WalkChase * SCL
 			wantYaw, wantPitch = dirAngles(tp - S.pos)
 			wantPitch = clamp(wantPitch, -0.3, 0.45)
 			rate = 9
 		else
 			desired = (W.homeGround(hrp, sc))
-			vmax = DC.WalkFollow
+			vmax = DC.WalkFollow * SCL
 			rate = 8
+		end
+		if S.cling then
+			local gp = (Tg and tp) and V3(desired.X, tp.Y, desired.Z) or desired
+			local v = gp - S.pos
+			local dd = v.Magnitude
+			if dd > DC.WalkTeleport then
+				S.pos = (W.homeGround(hrp, sc)) + V3(0, 1.5, 0)
+				S.skipVel = true
+				W.clingExit(false)
+				return wantYaw, wantPitch, rate
+			end
+			local wv = dd > 0.35 * SCL and v.Unit or V3(0, 0, 0)
+			W.clingMove(dt, wv, math.min(vmax, dd * 4.5), hrp)
+			return nil, nil, rate
 		end
 		local to = V3(desired.X - S.pos.X, 0, desired.Z - S.pos.Z)
 		local dist = to.Magnitude
@@ -4346,13 +4557,13 @@ do
 			S.skipVel = true
 			to, dist = V3(0, 0, 0), 0
 		end
-		if dist > 0.35 then
+		if dist > 0.35 * SCL then
 			local spd = math.min(vmax, dist * 4.5)
-			local np = moveClip(S.pos, to.Unit * spd * dt)
-			S.pos = V3(np.X, S.pos.Y, np.Z)
+			local np = W.move(S.pos, to.Unit * spd * dt)
+			S.pos = np
 		end
 		if not (Tg and tp) then
-			if dist > 1.2 then
+			if dist > 1.2 * SCL then
 				wantYaw = dirAngles(to)
 				wantPitch = 0
 			else
@@ -4976,8 +5187,8 @@ do
 		S.yaw = atan2(-lv.X, -lv.Z)
 		S.pitch = 0.25
 		S.roll, S.tilt = 0, 0
-		S.scaleBase = 0.14
-		S.scale = 0.14 * DC.Scale
+		S.scaleBase = SC0
+		S.scale = 0.14
 		S.lastSc = -1
 		S.unfold, S.alert = 0, 0
 		S.orbit = 0
@@ -4985,13 +5196,14 @@ do
 		S.sees = true
 		S.far = false
 		S.cvel = V3(0, 0, 0)
-		S.camDist = DC.CamDist
+		S.camDist = DC.CamDist * SCL
 		S.tdx, S.tdy = 0, 0
 		S.hudT = 0
 		S.tagT = 0
 		S.ctrlT = 0
 		S.grounded, S.vy, S.fi = false, 0, false
 		S.crouch, S.slopeP, S.jumpReq = 0, 0, false
+		S.up, S.upGoal, S.fwdV, S.cling, S.clingCd = V3(0, 1, 0), V3(0, 1, 0), V3(0, 0, -1), false, 0
 		-- molas de balanço (corpo) e extras da animação de lançar/recolher
 		S.dy, S.dv, S.pk, S.pkv, S.rk, S.rkv = 0, 0, 0, 0, 0, 0
 		S.exP, S.exR, S.aDy, S.aP = 0, 0, 0, 0
@@ -5018,11 +5230,14 @@ do
 
 	local function controlStep(dt, hum, hrp)
 		local md = UIS:GetMouseDelta()
-		S.cyaw = S.cyaw - (md.X + S.tdx) * DC.Sens
-		S.cpitch = clamp(S.cpitch - (md.Y + S.tdy) * DC.Sens, -1.45, 1.45)
+		local ddx, ddy = md.X + S.tdx, md.Y + S.tdy
+		S.cyaw = S.cyaw - ddx * DC.Sens
+		S.cpitch = clamp(S.cpitch - ddy * DC.Sens, -1.45, 1.45)
 		S.tdx, S.tdy = 0, 0
 		UIS.MouseBehavior = Enum.MouseBehavior.LockCenter
-		local look = lookOf(S.cyaw, S.cpitch)
+		if S.camSurf then S.cf = CFrame.fromAxisAngle(S.cu, -ddx * DC.Sens):VectorToWorldSpace(S.cf) end
+		W.camSync(dt)
+		local look = S.camSurf and W.camRot().LookVector or lookOf(S.cyaw, S.cpitch)
 		local f, r, u = 0, 0, 0
 		if UIS:IsKeyDown(Enum.KeyCode.W) then f = f + 1 end
 		if UIS:IsKeyDown(Enum.KeyCode.S) then f = f - 1 end
@@ -5030,6 +5245,10 @@ do
 		if UIS:IsKeyDown(Enum.KeyCode.A) then r = r - 1 end
 		if UIS:IsKeyDown(Enum.KeyCode.Space) or S.mobUp then u = u + 1 end
 		if UIS:IsKeyDown(DC.DownKey) or UIS:IsKeyDown(Enum.KeyCode.C) or S.mobDown then u = u - 1 end
+		local sv = (f == 0 and r == 0 and S.camSurf) and W.stick() or nil
+		if sv and sv.Magnitude > 0.05 then
+			f, r = -sv.Z, sv.X
+		end
 		if f == 0 and r == 0 then
 			local mdv = hum.MoveDirection
 			if mdv.Magnitude > 0.05 then
@@ -5045,16 +5264,39 @@ do
 
 		if DC.Walk then
 			-- ===== ANDANDO NO CHÃO =====
+			if S.cling then
+				local up = S.upGoal
+				local fw = S.cf or S.fwdV
+				fw = fw - up * fw:Dot(up)
+				if fw.Magnitude > 1e-3 then fw = fw.Unit else fw = S.fwdV end
+				local wishC = fw * f + fw:Cross(up) * r
+				if wishC.Magnitude > 1 then wishC = wishC.Unit end
+				if u > 0 then
+					local ou = S.upGoal
+					W.clingExit(false)
+					S.vy = DC.JumpPower * SQ * 0.7
+					S.cvel = ou * 10 * SCL
+					S.ctrlT = S.ctrlT + dt
+					return
+				end
+				W.clingMove(dt, wishC, DC.WalkSpeed * SCL * (turbo and DC.WalkTurbo or 1), hrp)
+				local offc = S.pos - hrp.Position
+				if offc.Magnitude > DC.Range then
+					S.pos = hrp.Position + offc.Unit * DC.Range
+				end
+				S.ctrlT = S.ctrlT + dt
+				return
+			end
 			local fl = V3(look.X, 0, look.Z)
 			if fl.Magnitude > 0.01 then fl = fl.Unit else fl = V3(0, 0, -1) end
 			local wish = fl * f + rightV * r
 			if wish.Magnitude > 1 then wish = wish.Unit end
 			local crouching = u < 0
 			S.crouch = lerp(S.crouch or 0, crouching and 1 or 0, clamp(dt * 10, 0, 1))
-			local spd = DC.WalkSpeed * ((turbo and not crouching) and DC.WalkTurbo or 1) * (1 - 0.4 * S.crouch)
+			local spd = DC.WalkSpeed * SCL * ((turbo and not crouching) and DC.WalkTurbo or 1) * (1 - 0.4 * S.crouch)
 			local tv = wish * spd
 			S.cvel = S.cvel:Lerp(V3(tv.X, 0, tv.Z), 1 - math.exp(-dt * DC.WalkAccel))
-			local np, n = moveClip(S.pos, V3(S.cvel.X, 0, S.cvel.Z) * dt)
+			local np, n = W.move(S.pos, V3(S.cvel.X, 0, S.cvel.Z) * dt)
 			if n then
 				local nh = V3(n.X, 0, n.Z)
 				if nh.Magnitude > 0.05 then
@@ -5063,7 +5305,7 @@ do
 					if into < 0 then S.cvel = S.cvel - nh * into end
 				end
 			end
-			S.pos = V3(np.X, S.pos.Y, np.Z)
+			S.pos = np
 			if u > 0 then S.jumpReq = true end
 			local offh = V3(S.pos.X - hrp.Position.X, 0, S.pos.Z - hrp.Position.Z)
 			if offh.Magnitude > DC.Range then
@@ -5103,19 +5345,19 @@ do
 	local function controlCamera(dt)
 		local cam = Workspace.CurrentCamera
 		if not cam then return end
-		local look = lookOf(S.cyaw, S.cpitch)
-		local rot = CFrame.fromEulerAnglesYXZ(S.cpitch, S.cyaw, 0)
+		local rot = S.camSurf and W.camRot() or CFrame.fromEulerAnglesYXZ(S.cpitch, S.cyaw, 0)
+		local look = S.camSurf and rot.LookVector or lookOf(S.cyaw, S.cpitch)
 		local target
 		if viewMode == 1 then
 			target = CFrame.new(S.pos + look * S.scale) * rot * CFrame.Angles(0, 0, S.roll * 0.5)
 			cam.FieldOfView = lerp(cam.FieldOfView, DC.FOV1, clamp(dt * 8, 0, 1))
 		else
-			local pivot = S.pos + V3(0, 0.9 * S.scale, 0)
+			local pivot = S.pos + S.up * (0.9 * S.scale)
 			local want = pivot - look * S.camDist
 			local r = Workspace:Raycast(pivot, want - pivot, D.rp)
-			if r then want = r.Position + r.Normal * 0.4 end
+			if r then want = r.Position + r.Normal * 0.4 * SCL end
 			if S.camPos then S.camPos = S.camPos:Lerp(want, clamp(dt * 16, 0, 1)) else S.camPos = want end
-			target = CFrame.lookAt(S.camPos, pivot + look * 30)
+			target = CFrame.lookAt(S.camPos, pivot + look * 30, S.camSurf and S.cu or V3(0, 1, 0))
 			cam.FieldOfView = lerp(cam.FieldOfView, DC.FOV3, clamp(dt * 8, 0, 1))
 		end
 		if S.blend < 1 then
@@ -5172,6 +5414,7 @@ do
 		end
 		S.t = S.t + dt
 		local t = S.t
+		if S.cling and S.state ~= "active" then W.clingExit(false) end
 		local prev = S.pos
 		local wantYaw, wantPitch
 		local rate = 8
@@ -5187,13 +5430,13 @@ do
 				local F = DC.EmergeFlight
 				local u1 = clamp(u / F, 0, 1)
 				-- pop rápido: nasce pequeno do peito e estoura de tamanho com overshoot
-				S.scaleBase = lerp(0.14, 1, easeOutBack(clamp(u / 0.35, 0, 1)))
+				S.scaleBase = lerp(SC0, 1, easeOutBack(clamp(u / 0.35, 0, 1)))
 				S.unfold = sm01((u - 0.08) / 0.5)
 				wantYaw = atan2(-cf.LookVector.X, -cf.LookVector.Z)
 				wantPitch = S.touched and 0 or 0.25
 				if not S.touched then
 					-- voo em arco (curva de Bezier) com giro frontal, balanço lateral e leve espiral
-					local home = DC.Walk and (W.homeGround(hrp, 1)) or homePoint(hrp, t)
+					local home = DC.Walk and (W.homeGround(hrp, SCL)) or homePoint(hrp, t)
 					local e = u1 * (1.3 - 0.3 * u1)
 					local dist = (home - chest).Magnitude
 					local rightO = cf.RightVector
@@ -5275,7 +5518,7 @@ do
 				S.pos = a:Lerp(b, e) + rightO * (sin(u * math.pi * 2) * 0.5 * (1 - u))
 				S.exP = -2 * math.pi * e ^ 1.2
 				S.exR = sin(u * math.pi * 3) * 0.35 * (1 - u)
-				S.scaleBase = lerp(S.rSc, 0.14, sm01((u - 0.3) / 0.7))
+				S.scaleBase = lerp(S.rSc, SC0, sm01((u - 0.3) / 0.7))
 				S.unfold = S.rUnf * (1 - sm01(u / 0.5))
 				if to.Magnitude > 0.05 then
 					wantYaw, wantPitch = dirAngles(to)
@@ -5296,7 +5539,22 @@ do
 				else
 					wantYaw, wantPitch, rate = W.walkAI(dt, hrp, cf, t)
 				end
-				W.walkVertical(dt, hrp)
+				if not S.cling then W.walkVertical(dt, hrp) end
+				if S.cling or S.skipVel or not S.lastSafe then
+					S.lastSafe = S.pos
+				else
+					local dl = S.pos - S.lastSafe
+					local ln = dl.Magnitude
+					if ln > 1e-3 then
+						local hit = castSphere(S.lastSafe, dl / ln, ln)
+						if hit and hit.dist < ln - 0.05 * S.scale then
+							S.pos = S.lastSafe + (dl / ln) * math.max(hit.dist - 0.02, 0)
+							S.cvel = S.cvel * 0.5
+							if dl.Y > 0 and S.vy > 0 then S.vy = 0 end
+						end
+					end
+					S.lastSafe = S.pos
+				end
 			elseif Dr.ctrl then
 				S.far = false
 				controlStep(dt, hum, hrp)
@@ -5380,36 +5638,49 @@ do
 
 		local lookFlat = V3(-sin(S.yaw), 0, -cos(S.yaw))
 		local rightV = V3(cos(S.yaw), 0, -sin(S.yaw))
+		if not S.cling then
+			S.fwdV = S.fwdV:Lerp(lookFlat, clamp(dt * 12, 0, 1))
+			if S.fwdV.Magnitude < 1e-3 then S.fwdV = lookFlat end
+		end
+		if (S.up - S.upGoal).Magnitude < 0.002 then
+			S.up = S.upGoal
+		else
+			S.up = S.up:Lerp(S.upGoal, clamp(dt * 10, 0, 1))
+			if S.up.Magnitude < 1e-3 then S.up = S.upGoal end
+			S.up = S.up.Unit
+		end
 		local lat = S.vel:Dot(rightV)
 		local fwd = S.vel:Dot(lookFlat)
+		if S.cling then lat, fwd = 0, 0 end
 		S.roll = lerp(S.roll, clamp(-lat * 0.012, -0.45, 0.45), clamp(dt * 8, 0, 1))
 		S.tilt = lerp(S.tilt, clamp(-fwd * 0.006, -0.35, 0.35), clamp(dt * 8, 0, 1))
 
 		local sc = DC.Scale * S.scaleBase
 		S.scale = sc
-		local planted = DC.Walk and S.grounded == true and (
+		local planted = DC.Walk and (S.grounded == true or S.cling == true) and (
 			S.state == "active"
 			or (S.state == "emerge" and S.touched)
 			or (S.state == "retract" and S.rt < S.rAnt)
 		)
 		local bob, slope = 0, 0
 		if planted then
-			W.walkFeet(dt, sc, V3(S.vel.X, 0, S.vel.Z))
+			W.walkFeet(dt, sc, S.vel - S.up * S.vel:Dot(S.up))
 			slope = S.slopeP or 0
-			local still = 1 - clamp(S.speed / 6, 0, 1)
-			bob = sin(t * 13) * 0.045 * sc * clamp(S.speed / 22, 0, 1) + sin(t * 2.2) * 0.03 * sc * still
+			local still = 1 - clamp(S.speed / (6 * SCL), 0, 1)
+			bob = sin(t * 13) * 0.045 * sc * clamp(S.speed / (22 * SCL), 0, 1) + sin(t * 2.2) * 0.03 * sc * still
 		else
 			S.fi = false
 			S.slopeP = (S.slopeP or 0) * 0.9
 			slope = S.slopeP
 		end
-		local idleP = (planted and S.state == "active") and sin(t * 1.3) * 0.02 * (1 - clamp(S.speed / 6, 0, 1)) or 0
-		local idleR = (planted and S.state == "active") and sin(t * 1.7 + 1) * 0.015 * (1 - clamp(S.speed / 6, 0, 1)) or 0
-		local bodyCF = CFrame.new(S.pos + V3(0, bob + S.dy + S.aDy, 0))
-			* CFrame.fromEulerAnglesYXZ(S.pitch + S.tilt + slope + S.exP + S.pk + S.aP + idleP, S.yaw, S.roll + S.exR + S.rk + idleR)
+		local idleP = (planted and S.state == "active") and sin(t * 1.3) * 0.02 * (1 - clamp(S.speed / (6 * SCL), 0, 1)) or 0
+		local idleR = (planted and S.state == "active") and sin(t * 1.7 + 1) * 0.015 * (1 - clamp(S.speed / (6 * SCL), 0, 1)) or 0
+		local bodyCF = CFrame.new(S.pos + S.up * (bob + (S.dy + S.aDy) * SCL))
+			* W.baseRot()
+			* CFrame.fromEulerAnglesYXZ(S.pitch + S.tilt + slope + S.exP + S.pk + S.aP + idleP, 0, S.roll + S.exR + S.rk + idleR)
 		local frames = { [0] = bodyCF }
 		local lv = bodyCF:VectorToObjectSpace(S.vel)
-		local sp = clamp(S.speed / 28, 0, 1)
+		local sp = clamp(S.speed / (28 * SCL), 0, 1)
 		local trail = V3(clamp(-lv.X * 0.035, -0.9, 0.9), clamp(-lv.Y * 0.03, -0.9, 0.9), clamp(-lv.Z * 0.035, -0.9, 0.9))
 		local upRef = bodyCF.LookVector
 		if planted ~= S.wasPlanted then
@@ -5583,7 +5854,7 @@ do
 
 		if u < Dd then
 			S.pos = H + up * 0.1
-			S.scaleBase = 0.14 * (1 + 0.12 * sin(u * 38)) * (1 + 0.3 * dip)
+			S.scaleBase = SC0 * (1 + 0.12 * sin(u * 38)) * (1 + 0.3 * dip)
 			S.unfold = 0
 			S.exP = -HALF_PI * (1 - sm01((u - B) / (C - B)))
 			S.exR = 0
@@ -5599,7 +5870,7 @@ do
 			end
 			S.exP, S.exR = 0, 0
 			local g = clamp((u - Dd) / 0.26, 0, 1)
-			S.scaleBase = lerp(0.14, 1, easeOutBack(g))
+			S.scaleBase = lerp(SC0, 1, easeOutBack(g))
 			S.unfold = sm01((u - Dd - 0.02) / 0.3)
 			W.walkVertical(dt, hrp)
 		end
@@ -5692,6 +5963,12 @@ do
 		local cf = hrp.CFrame
 		local shP = predCF(Rig, chain.sh.Part0) * chain.sh.C0.Position
 		local errR = ((S.cerHraw or S.cerH) - shP).Magnitude - chain.reach * 0.93
+		-- v38: o braço ESQUERDO também entra no regulador (antes só o direito agachava/inclinava mais)
+		if (S.cerLW or 0) > 0.05 and S.cerLT and Rig.armL then
+			local shLp = predCF(Rig, Rig.armL.sh.Part0) * Rig.armL.sh.C0.Position
+			local errL = (S.cerLT + V3(0, 0.34, 0) - shLp).Magnitude - Rig.armL.reach * 0.93
+			errR = math.max(errR, errL)
+		end
 		S.cerExt = clamp((S.cerExt or 0) + clamp(errR, -0.5, 1.2) * 5 * hStep, 0, 1)
 		S.cerSh, S.cerRch = shP, chain.reach
 		local sh, el = solveArm(chain, predCF(Rig, chain.sh.Part0), S.cerH, 1, cf.RightVector, cf.UpVector, -cf.LookVector)
@@ -5708,6 +5985,40 @@ do
 			if shL then armL.sh.Transform = armL.sh.Transform:Lerp(shL, kk) end
 			if elL and armL.elbow then armL.elbow.Transform = armL.elbow.Transform:Lerp(elL, kk) end
 		end
+	end
+
+	-- v38: ACHA ATÉ ONDE O DRONE PODE SER COLOCADO SEM PASSAR DO ALCANCE DOS BRAÇOS
+	-- simula a postura agachada (mesma conta do cerPose, com folga) e escolhe a maior distância
+	-- à frente em que o braço direito (segura) e o esquerdo (click) ainda alcançam o drone.
+	Dr.cerFitPlace = function(R, pf, fMax, fMin)
+		local J, hum = R.J, R.hum
+		local cS = 1.13
+		local hasKnee = J.rkn ~= nil and J.lkn ~= nil
+		local legH = (R.isR15 and hum.HipHeight > 0.5) and hum.HipHeight or 2
+		local hipDeg = hasKnee and (64 * cS) or 0
+		local drop = hasKnee and (legH - 0.2) * (1 - cos(rad(hipDeg))) * 0.97 or 0
+		local leanDeg = 28 * cS
+		local waistFwd = 10 * cS + 6 + 17
+		local jr, jw = J.root, J.waist
+		local oldR, oldW = jr.Transform, jw and jw.Transform
+		local okS, shR, shL = pcall(function()
+			jr.Transform = jr.Transform * jointRot(jr, CFrame.new(0, -drop, 0) * angs(-leanDeg, 0, 0))
+			if jw then jw.Transform = jointRot(jw, angs(-waistFwd, 0, 0)) end
+			return predCF(R, R.armR.sh.Part0) * R.armR.sh.C0.Position, predCF(R, R.armL.sh.Part0) * R.armL.sh.C0.Position
+		end)
+		jr.Transform = oldR
+		if jw and oldW then jw.Transform = oldW end
+		if not okS or not shR then return fMax end
+		local f = fMax
+		while f >= fMin do
+			local P = pf(f)
+			if (P + V3(0, 0.2, 0) - shR).Magnitude <= R.armR.reach * 0.9
+				and (P + V3(0, 0.54, 0) - shL).Magnitude <= R.armL.reach * 0.9 then
+				return f
+			end
+			f = f - 0.05
+		end
+		return fMin
 	end
 
 	Dr.launch = function()
@@ -5744,9 +6055,19 @@ do
 			local rt = V3(hrp.CFrame.RightVector.X, 0, hrp.CFrame.RightVector.Z).Unit
 			-- drone colocado BEM NA FRENTE (na linha da cabeça), longe das pernas; ajuste PLACE_FWD pra aproximar/afastar
 			local PLACE_FWD = 2.3
-			local base = hrp.Position + fl * PLACE_FWD + rt * 0.2
-			local r = Workspace:Raycast(V3(base.X, hrp.Position.Y, base.Z), V3(0, -12, 0), D.rp)
-			S.placeP = r and r.Position or (base - V3(0, 3, 0))
+			local PLACE_MIN = 1.2 -- nunca mais perto que isso (senão encosta nas pernas)
+			local function placeAt(f)
+				local base = hrp.Position + fl * f + rt * 0.2
+				local r = Workspace:Raycast(V3(base.X, hrp.Position.Y, base.Z), V3(0, -12, 0), D.rp)
+				return r and r.Position or (base - V3(0, 3, 0))
+			end
+			-- v38: ajusta a distância ao ALCANCE REAL dos braços (antes ficava fora do alcance e o braço ficava no torso)
+			if not Rig or Rig.ch ~= ch or not Rig.hrp.Parent then Rig = buildRig(ch) end
+			if Rig and Rig.armR and Rig.armL and Rig.J.root then
+				local okF, fOut = pcall(Dr.cerFitPlace, Rig, placeAt, PLACE_FWD, PLACE_MIN)
+				if okF and fOut then PLACE_FWD = fOut end
+			end
+			S.placeP = placeAt(PLACE_FWD)
 			if D.beam then
 				D.beam:Destroy()
 				D.beam = nil
@@ -5853,6 +6174,7 @@ do
 		hrp.AssemblyLinearVelocity = V3(0, 0, 0)
 		hrp.Anchored = true
 		S.cyaw, S.cpitch = S.yaw, clamp(S.pitch, -1.2, 1.2)
+		S.camSurf = false
 		S.cvel = S.vel * 0.5
 		S.camPos = nil
 		S.ctrlT = 0
@@ -5947,13 +6269,26 @@ do
 		end
 	end))
 
+	local touchLook = {}
+
+	track(UIS.InputBegan:Connect(function(input, gp)
+		if input.UserInputType ~= Enum.UserInputType.Touch then return end
+		local cam = Workspace.CurrentCamera
+		local vp = cam and cam.ViewportSize or Vector2.new(1280, 720)
+		touchLook[input] = (not gp) and input.Position.X > vp.X * 0.5
+	end))
+
+	track(UIS.InputEnded:Connect(function(input)
+		touchLook[input] = nil
+	end))
+
 	track(UIS.InputChanged:Connect(function(input, gp)
 		if not Dr.ctrl or gp then return end
 		if input.UserInputType == Enum.UserInputType.MouseWheel then
 			if viewMode == 3 then
-				S.camDist = clamp(S.camDist - input.Position.Z * 1.5, DC.CamMin, DC.CamMax)
+				S.camDist = clamp(S.camDist - input.Position.Z * 1.5 * SCL, DC.CamMin * SCL, DC.CamMax * SCL)
 			end
-		elseif input.UserInputType == Enum.UserInputType.Touch then
+		elseif input.UserInputType == Enum.UserInputType.Touch and touchLook[input] then
 			S.tdx = S.tdx + input.Delta.X
 			S.tdy = S.tdy + input.Delta.Y
 		end

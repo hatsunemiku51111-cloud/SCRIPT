@@ -103,6 +103,8 @@ local Config = {
 	DualMaxSpeed = 210,
 	DualAccel = 320,
 	DualEndHop = 32,
+	DualAirGround = 3.5,
+	DualAirSpin = 1,
 
 	SoundShoot = "rbxassetid://125810333784296",
 	SoundShootVol = 0.8,
@@ -121,7 +123,7 @@ local Config = {
 	},
 
 	Drone = {
-		Scale = 0.5, -- TAMANHO FINAL do drone (v39). Velocidade, pulo, passos e câmera acompanham.
+		Scale = 0.5, -- TAMANHO FINAL do mini bot (v39). Velocidade, pulo, passos e câmera acompanham.
 		Radius = 0.9,
 		Range = 320,
 		Speed = 46,
@@ -137,11 +139,11 @@ local Config = {
 		HoverBack = 0.4,
 
 		-- ===== MODO CAMINHADA =====
-		-- Walk = true  -> o mini drone ANDA no chão com as pernas (padrão)
+		-- Walk = true  -> o mini bot ANDA no chão com as pernas (padrão)
 		-- Walk = false -> volta ao comportamento antigo (voando)
 		Walk = true,
 		BodyHeight = 1.75,   -- altura do corpo em relação ao chão
-		WalkSpeed = 24,      -- velocidade controlando o drone
+		WalkSpeed = 24,      -- velocidade controlando o mini bot
 		WalkTurbo = 1.8,     -- multiplicador do SHIFT (correr)
 		WalkAccel = 9,
 		WalkFollow = 30,     -- velocidade seguindo você
@@ -165,7 +167,7 @@ local Config = {
 		Sens = 0.0042,
 		LaunchKey = Enum.KeyCode.Y,
 		TargetKey = Enum.KeyCode.U,
-		ClearKey = Enum.KeyCode.X,   -- desmarca o alvo do drone
+		ClearKey = Enum.KeyCode.X,   -- desmarca o alvo do mini bot
 		VisionKey = Enum.KeyCode.B,  -- alterna visão: normal / noturna / térmica (no controle)
 		MapKey = Enum.KeyCode.N,     -- liga/desliga o mapa de reconhecimento
 		Map = { Cells = 32, Range = 110, Size = 170, Budget = 48, Refresh = 6 },
@@ -844,6 +846,10 @@ Z.fire = function()
 	local res = Z.target(hrp)
 	if not res then return end
 	if not engage() then return end
+
+	local legH = (Rig and Rig.isR15) and hum.HipHeight or 2
+	local floorHit = Workspace:Raycast(hrp.Position, V3(0, -(hrp.Size.Y / 2 + legH + Config.DualAirGround), 0), raycastParams())
+	Z.air = hum.FloorMaterial == Enum.Material.Air and floorHit == nil
 
 	local d = res.Position - hrp.Position
 	P.yaw = atan2(-d.X, -d.Z)
@@ -1681,6 +1687,18 @@ local function poseStep(dt)
 		leg[-1].h = V3(10 - 14 * f, 0, -10)
 		leg[-1].k = -60 + 25 * f
 		leg[-1].a = -8
+		if Z.air then
+			pitch = -0.5 * sin(f * math.pi) + 0.18 * f
+			roll = sin(f * math.pi) * 0.16 * S1
+			waistX = -8 * (1 - f)
+			waistY = 22 * sin(f * math.pi)
+			leg[1].h = V3(62 - 18 * f, 0, 10)
+			leg[1].k = -105 + 30 * f
+			leg[1].a = 22
+			leg[-1].h = V3(34 - 10 * f, 0, -12)
+			leg[-1].k = -88 + 24 * f
+			leg[-1].a = -12
+		end
 
 	elseif ph == "zpull" then
 		useIK, dualIK, springy = true, true, true
@@ -1697,6 +1715,18 @@ local function poseStep(dt)
 		leg[-1].h = V3(-6 + 16 * f, 0, -9 - 6 * f)
 		leg[-1].k = -35 - 72 * f
 		leg[-1].a = -10 - 18 * f
+		if Z.air then
+			pitch = 0.06 + 1.1 * f + strain * 0.03
+			roll = sin(P.t * 7) * 0.2 * (1 - f)
+			waistX = 22 * f + strain * 2.5
+			waistY = sin(P.t * 6) * 16 * (1 - f)
+			leg[1].h = V3(48 + 52 * f, 0, 12 + 6 * f)
+			leg[1].k = -75 - 50 * f + strain * 3
+			leg[1].a = 16 + 14 * f
+			leg[-1].h = V3(30 + 56 * f, 0, -12 - 8 * f)
+			leg[-1].k = -70 - 58 * f
+			leg[-1].a = -14 - 14 * f
+		end
 
 	elseif ph == "zip" then
 		springy = true
@@ -1710,13 +1740,22 @@ local function poseStep(dt)
 		roll = sway * (0.3 * decay + 0.07) * (1 - near)
 		waistX = -18 * (1 - launch) + 10 * (1 - near) * launch
 		waistY = sin(P.t * 8.5 - 0.9) * 14 * (1 - near)
-		if (Z.total or 0) > 70 then
+		if Z.air then
+			if (Z.total or 0) > 25 then
+				twist = sm01((P.t - 0.05) / 0.5) * math.pi * 2 * Config.DualAirSpin * S1
+			end
+		elseif (Z.total or 0) > 70 then
 			twist = sm01((P.t - 0.1) / 0.55) * math.pi * 2
 		end
 		for _, sd in ipairs({ 1, -1 }) do
 			local open = near
-			arm[sd].s = V3(70 * (1 - launch) - 42 * launch + flutter * sd * 4 + 30 * open, 0, sd * (14 + 14 * (1 - launch) + sway * sd * 7 + 45 * open))
-			arm[sd].e = 45 * (1 - launch) + 8 + 18 * open
+			if Z.air then
+				arm[sd].s = V3(70 * (1 - launch) + 150 * launch * (1 - near) + 20 * open, 0, sd * (10 + 10 * (1 - launch) + sway * sd * 3 + 50 * open))
+				arm[sd].e = 45 * (1 - launch) + 4 + 14 * open
+			else
+				arm[sd].s = V3(70 * (1 - launch) - 42 * launch + flutter * sd * 4 + 30 * open, 0, sd * (14 + 14 * (1 - launch) + sway * sd * 7 + 45 * open))
+				arm[sd].e = 45 * (1 - launch) + 8 + 18 * open
+			end
 		end
 		leg[1].h = V3(-8 + 40 * (1 - launch) + flutter * 6 + 62 * near, 0, 4 + 6 * near)
 		leg[1].k = -14 - 45 * (1 - launch) - flutter * 7 - 30 * near
@@ -3878,7 +3917,7 @@ do
 			end
 		end
 
-		-- contorno preto em volta do drone (efeito 2D / cartoon)
+		-- contorno preto em volta do mini bot (efeito 2D / cartoon)
 		local outline = mk("Highlight", {
 			Name = "SpiderDroneOutline_JXz",
 			Adornee = model,
@@ -4510,7 +4549,7 @@ do
 		local sc = S.scale
 		local tp = tgPos()
 		if Tg and not tp then
-			dbg("Alvo perdido. Drone voltou pra você.")
+			dbg("Alvo perdido. Mini bot voltou pra você.")
 			clearTarget()
 		end
 		local owner = hrp.Position
@@ -4667,13 +4706,13 @@ do
 
 	Dr.cycleVision = function()
 		if not Dr.ctrl then
-			dbg("Entre no controle do drone (I) para usar a visão.")
+			dbg("Entre no controle do mini bot (I) para usar a visão.")
 			return
 		end
 		visMode = visMode % 3 + 1
 		visApply()
 		ui.sig = nil
-		dbg("Visão do drone: " .. VIS_NAMES[visMode])
+		dbg("Visão do mini bot: " .. VIS_NAMES[visMode])
 	end
 
 	local function mapKey(ix, iz)
@@ -4828,7 +4867,7 @@ do
 		local fx, fz = math.floor(px), math.floor(pz)
 		local ix0, iz0 = fx - N / 2, fz - N / 2
 		local vs = map.vs
-		-- rolagem suave: o drone fica sempre no centro do mapa
+		-- rolagem suave: o mini bot fica sempre no centro do mapa
 		map.view.Position = UDim2.fromScale(0.5 - (0.5 + (px - fx) / N) * vs, 0.5 - (0.5 + (pz - fz) / N) * vs)
 
 		if not map.rp then
@@ -4852,7 +4891,7 @@ do
 			map.cur = 0
 		end
 
-		-- varredura: cria/atualiza as células mais próximas do drone primeiro
+		-- varredura: cria/atualiza as células mais próximas do mini bot primeiro
 		local now = os.clock()
 		local budget, steps, ord = MC.Budget, 0, map.order
 		while budget > 0 and steps < 300 do
@@ -4927,6 +4966,7 @@ do
 			hudGui.SafeAreaCompatibility = Enum.SafeAreaCompatibility.None
 		end)
 		local root = mk("Frame", { Name = "Root", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1 }, hudGui)
+		hud.root = root
 		hud.tint = mk("Frame", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = C_CTL, BackgroundTransparency = 0.94, BorderSizePixel = 0 }, root)
 		local function edge(anchor, pos, size, rot)
 			local f = mk("Frame", { AnchorPoint = anchor, Position = pos, Size = size, BackgroundColor3 = Color3.new(0, 0, 0), BorderSizePixel = 0 }, root)
@@ -4987,7 +5027,7 @@ do
 			TextSize = 15,
 			TextXAlignment = Enum.TextXAlignment.Left,
 			TextColor3 = Color3.fromRGB(235, 242, 255),
-			Text = "REC 00:00  DRONE-ARANHA 01",
+			Text = "REC 00:00  MINI BOT-ARANHA 01",
 		}, root)
 		hud.tele = mk("TextLabel", {
 			AnchorPoint = Vector2.new(1, 0),
@@ -5024,6 +5064,30 @@ do
 			Text = DC.Walk and "WASD andar   ESPACO pular   CTRL agachar   SHIFT correr   V camera   B visao   U alvo   X desmarcar   I sair" or "WASD mover   ESPACO subir   CTRL descer   SHIFT turbo   V camera   B visao   U alvo   X desmarcar   I sair",
 			Visible = UIS.KeyboardEnabled,
 		}, root)
+
+		local fxf = mk("Frame", { Name = "SignalFx", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, ZIndex = 5, Visible = false }, root)
+		local fx = { frame = fxf, level = 0, t = 0, tick = 0, burst = false, burstT = 0.6, vig = {}, bars = {}, blocks = {} }
+		local function vEdge(anchor, pos, size, rot)
+			local f = mk("Frame", { AnchorPoint = anchor, Position = pos, Size = size, BackgroundColor3 = Color3.fromRGB(255, 50, 40), BackgroundTransparency = 1, BorderSizePixel = 0 }, fxf)
+			mk("UIGradient", {
+				Rotation = rot,
+				Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0), NumberSequenceKeypoint.new(1, 1) }),
+			}, f)
+			fx.vig[#fx.vig + 1] = f
+		end
+		vEdge(Vector2.new(0, 0), UDim2.fromScale(0, 0), UDim2.fromScale(0.2, 1), 0)
+		vEdge(Vector2.new(1, 0), UDim2.fromScale(1, 0), UDim2.fromScale(0.2, 1), 180)
+		vEdge(Vector2.new(0, 0), UDim2.fromScale(0, 0), UDim2.fromScale(1, 0.26), 90)
+		vEdge(Vector2.new(0, 1), UDim2.fromScale(0, 1), UDim2.fromScale(1, 0.26), 270)
+		for i = 1, 14 do
+			fx.bars[i] = mk("Frame", { Size = UDim2.new(1, 0, 0, 2), BackgroundTransparency = 1, BorderSizePixel = 0 }, fxf)
+		end
+		for i = 1, 16 do
+			fx.blocks[i] = mk("Frame", { Size = UDim2.fromOffset(12, 4), BackgroundTransparency = 1, BorderSizePixel = 0 }, fxf)
+		end
+		fx.flash = mk("Frame", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.new(1, 1, 1), BackgroundTransparency = 1, BorderSizePixel = 0 }, fxf)
+		hud.fx = fx
+		hud.warn.ZIndex = 8
 
 		if UIS.TouchEnabled then
 			local function hold(text, y, key)
@@ -5123,7 +5187,7 @@ do
 		local cam = Workspace.CurrentCamera
 		if cam then sc.Scale = math.min(1, (cam.ViewportSize.Y * 0.58) / 372) end
 		local defs = {
-			{ id = "launch", name = "DroneLancar", label = "DRONE", key = "Y", fn = "toggleLaunch" },
+			{ id = "launch", name = "DroneLancar", label = "MINI BOT", key = "Y", fn = "toggleLaunch" },
 			{ id = "target", name = "DroneAlvo", label = "ALVO", key = "U", fn = "targetButton", icon = iconTarget },
 			{ id = "control", name = "DroneControle", label = "CONTROLE", key = "I", fn = "toggleControl", icon = iconPad },
 			{ id = "view", name = "DroneVisao", label = "VISÃO", key = "V", fn = "toggleView", icon = iconEye },
@@ -5368,7 +5432,78 @@ do
 		cam.CFrame = target
 	end
 
+	local FX_COLS = {
+		Color3.fromRGB(255, 255, 255),
+		Color3.fromRGB(110, 255, 255),
+		Color3.fromRGB(255, 70, 70),
+		Color3.fromRGB(170, 190, 255),
+	}
+
+	local function resetSignalFx()
+		local fx = hud.fx
+		if not fx then return end
+		fx.level, fx.burst, fx.burstT, fx.tick = 0, false, 0.6, 0
+		fx.frame.Visible = false
+		if hud.root then hud.root.Position = UDim2.fromOffset(0, 0) end
+		if hud.warn then hud.warn.TextTransparency = 0 end
+	end
+
+	local function updateSignalFx(dt, hrp)
+		local fx = hud.fx
+		if not fx then return end
+		local ratio = (S.pos - hrp.Position).Magnitude / DC.Range
+		local target = clamp((ratio - 0.85) / 0.15, 0, 1)
+		fx.level = fx.level + (target - fx.level) * clamp(dt * (target > fx.level and 6 or 2.5), 0, 1)
+		local lv = fx.level
+		if lv < 0.02 then
+			if fx.frame.Visible then resetSignalFx() end
+			return
+		end
+		fx.frame.Visible = true
+		fx.t = fx.t + dt
+		local rnd = math.random
+		fx.burstT = fx.burstT - dt
+		if fx.burstT <= 0 then
+			fx.burst = not fx.burst
+			fx.burstT = fx.burst and (0.08 + rnd() * 0.18 * lv) or (0.25 + rnd() * 1.1 * (1.2 - lv))
+		end
+		local burst = fx.burst
+		local pulse = 0.5 + 0.5 * sin(fx.t * 7)
+		local va = lv * (0.3 + 0.35 * pulse) + (burst and 0.2 * lv or 0)
+		for _, f in ipairs(fx.vig) do f.BackgroundTransparency = 1 - clamp(va, 0, 0.85) end
+		hud.warn.TextTransparency = (math.floor(fx.t * 4) % 2 == 0 and 0 or 0.4) * lv
+		fx.tick = fx.tick - dt
+		if fx.tick > 0 then return end
+		fx.tick = burst and 0.035 or 0.08
+		local chanceBar = lv * (burst and 0.9 or 0.35)
+		for _, b in ipairs(fx.bars) do
+			if rnd() < chanceBar then
+				b.Position = UDim2.new(rnd() * 0.4, 0, rnd(), 0)
+				b.Size = UDim2.new(0.3 + rnd() * 0.6, 0, 0, rnd(1, burst and 18 or 7))
+				b.BackgroundColor3 = FX_COLS[rnd(1, #FX_COLS)]
+				b.BackgroundTransparency = 0.6 + rnd() * 0.3 - (burst and 0.15 or 0)
+			else
+				b.BackgroundTransparency = 1
+			end
+		end
+		local chanceBlk = lv * (burst and 0.8 or 0.3)
+		for _, b in ipairs(fx.blocks) do
+			if rnd() < chanceBlk then
+				b.Position = UDim2.fromScale(rnd(), rnd())
+				b.Size = UDim2.fromOffset(rnd(4, 38), rnd(2, 9))
+				b.BackgroundColor3 = FX_COLS[rnd(1, #FX_COLS)]
+				b.BackgroundTransparency = 0.5 + rnd() * 0.4
+			else
+				b.BackgroundTransparency = 1
+			end
+		end
+		fx.flash.BackgroundTransparency = (burst and rnd() < 0.3 * lv) and (0.86 + rnd() * 0.06) or 1
+		local amp = lv * (burst and 5 or 1.2)
+		hud.root.Position = UDim2.fromOffset((rnd() * 2 - 1) * amp, (rnd() * 2 - 1) * amp)
+	end
+
 	local function updateHud(dt, hrp)
+		updateSignalFx(dt, hrp)
 		hud.rec.BackgroundTransparency = (math.floor(S.t * 2) % 2 == 0) and 0 or 0.75
 		S.hudT = S.hudT - dt
 		if S.hudT > 0 then return end
@@ -5376,7 +5511,7 @@ do
 		local ownerDist = (S.pos - hrp.Position).Magnitude
 		local sigN = math.floor(clamp(1 - ownerDist / DC.Range, 0, 1) * 5 + 0.5)
 		local mm, ss = math.floor(S.ctrlT / 60), math.floor(S.ctrlT % 60)
-		hud.recTxt.Text = string.format("REC %02d:%02d  DRONE-ARANHA 01", mm, ss)
+		hud.recTxt.Text = string.format("REC %02d:%02d  MINI BOT-ARANHA 01", mm, ss)
 		hud.tele.Text = string.format(
 			"ALT %d\nVEL %d\nDIST %d / %d\nSINAL [%s%s]\nCAM %s\nVIS %s\nALVO %s",
 			math.floor(S.pos.Y + 0.5),
@@ -5561,7 +5696,7 @@ do
 			else
 				local tp = tgPos()
 				if Tg and not tp then
-					dbg("Alvo perdido. Drone voltou pra você.")
+					dbg("Alvo perdido. Mini bot voltou pra você.")
 					clearTarget()
 				end
 				if Tg and tp then
@@ -5813,7 +5948,7 @@ do
 			local k = fl2((u - C) / (E - C))
 			H, cr = over:Lerp(P0 + up * 0.2, k), 1
 		elseif u < Dd then
-			-- segura o drone rente ao chão enquanto a mão esquerda dá o click
+			-- segura o mini bot rente ao chão enquanto a mão esquerda dá o click
 			H, cr = P0 + up * 0.2, 1
 		else
 			local k = sm01((u - Dd) / 0.22)
@@ -5822,7 +5957,7 @@ do
 		end
 
 		-- FIX DO BRAÇO PARANDO NO MEIO: guarda o alvo "puro" (o regulador do agachamento usa ele)
-		-- e, se mesmo agachado o braço não alcançar, o drone fica preso na mão (nunca separa do braço)
+		-- e, se mesmo agachado o braço não alcançar, o mini bot fica preso na mão (nunca separa do braço)
 		S.cerHraw = H
 		if u < Dd and S.cerSh and S.cerRch then
 			local off = H - S.cerSh
@@ -5833,7 +5968,7 @@ do
 		S.cerH, S.cerC, S.cerU = H, cr, u
 		if u < Dd then S.cerLT = H end -- ponto onde o dedo esquerdo vai clicar
 
-		-- BRAÇO ESQUERDO: chega por cima do drone, aperta (click) e recua antes de soltar
+		-- BRAÇO ESQUERDO: chega por cima do mini bot, aperta (click) e recua antes de soltar
 		local lw = 0
 		if u > 0.50 then
 			if u < 0.58 then
@@ -5907,7 +6042,7 @@ do
 		-- AGACHAMENTO SEM AFUNDAR NO CHAO (pes plantados abaixo do quadril: joelho = 2 x quadril)
 		-- a mola faz o corpo descer com peso, passar um pouquinho e assentar; levantar tem o mesmo balanço
 		local cS = math.max(spr("c", c, 80, 10), 0)
-		-- regulador de alcance: se o braço não chega no drone, agacha e inclina um pouco mais
+		-- regulador de alcance: se o braço não chega no mini bot, agacha e inclina um pouco mais
 		local ext = clamp(S.cerExt or 0, 0, 1)
 		cS = cS * (1 + 0.27 * ext)
 		local hasKnee = J.rkn ~= nil and J.lkn ~= nil
@@ -5917,7 +6052,7 @@ do
 		local leanDeg = 28 * cS
 
 		-- ===== CABECA OLHA PRA MAO =====
-		-- calcula a direção cabeça -> mão (drone) no referencial do personagem
+		-- calcula a direção cabeça -> mão (mini bot) no referencial do personagem
 		local head = ch:FindFirstChild("Head")
 		local yawGoal, dGoal = 0, 20
 		if head then
@@ -5958,7 +6093,7 @@ do
 		if J.lsh then set(J.lsh, jointRot(J.lsh, angs(lsX, 0, lsZ))) end
 		if J.lel then set(J.lel, jointRot(J.lel, angs(lelX, 0, 0))) end
 
-		-- SO O BRACO DIREITO pega o drone do peito e leva ate o chao
+		-- SO O BRACO DIREITO pega o mini bot do peito e leva ate o chao
 		local chain = Rig.armR
 		local cf = hrp.CFrame
 		local shP = predCF(Rig, chain.sh.Part0) * chain.sh.C0.Position
@@ -5975,7 +6110,7 @@ do
 		set(chain.sh, sh)
 		set(chain.elbow, el)
 
-		-- braço esquerdo: vai até o drone, aperta e volta (mistura com o contrapeso)
+		-- braço esquerdo: vai até o mini bot, aperta e volta (mistura com o contrapeso)
 		local lw = S.cerLW or 0
 		local armL = Rig.armL
 		if lw > 0.001 and armL and S.cerLT then
@@ -5987,9 +6122,9 @@ do
 		end
 	end
 
-	-- v38: ACHA ATÉ ONDE O DRONE PODE SER COLOCADO SEM PASSAR DO ALCANCE DOS BRAÇOS
+	-- v38: ACHA ATÉ ONDE O MINI BOT PODE SER COLOCADO SEM PASSAR DO ALCANCE DOS BRAÇOS
 	-- simula a postura agachada (mesma conta do cerPose, com folga) e escolhe a maior distância
-	-- à frente em que o braço direito (segura) e o esquerdo (click) ainda alcançam o drone.
+	-- à frente em que o braço direito (segura) e o esquerdo (click) ainda alcançam o mini bot.
 	Dr.cerFitPlace = function(R, pf, fMax, fMin)
 		local J, hum = R.J, R.hum
 		local cS = 1.13
@@ -6053,7 +6188,7 @@ do
 			S.cerLW, S.cerDip, S.cerLT, S.cerClicked = 0, 0, nil, false
 			local fl = V3(hrp.CFrame.LookVector.X, 0, hrp.CFrame.LookVector.Z).Unit
 			local rt = V3(hrp.CFrame.RightVector.X, 0, hrp.CFrame.RightVector.Z).Unit
-			-- drone colocado BEM NA FRENTE (na linha da cabeça), longe das pernas; ajuste PLACE_FWD pra aproximar/afastar
+			-- mini bot colocado BEM NA FRENTE (na linha da cabeça), longe das pernas; ajuste PLACE_FWD pra aproximar/afastar
 			local PLACE_FWD = 2.3
 			local PLACE_MIN = 1.2 -- nunca mais perto que isso (senão encosta nas pernas)
 			local function placeAt(f)
@@ -6110,7 +6245,7 @@ do
 
 	Dr.targetKey = function()
 		if not D or S.state == "retract" then
-			dbg("Lance o drone primeiro (Y).")
+			dbg("Lance o mini bot primeiro (Y).")
 			return
 		end
 		local info = pickTarget()
@@ -6134,7 +6269,7 @@ do
 	Dr.untarget = function()
 		if Tg then
 			clearTarget()
-			dbg("Alvo desmarcado. Drone voltou pra você.")
+			dbg("Alvo desmarcado. Mini bot voltou pra você.")
 		end
 	end
 
@@ -6158,14 +6293,14 @@ do
 		end
 		if S.state == "retract" then return end
 		if Cl.isOn() then
-			dbg("Saia da parede para controlar o drone.")
+			dbg("Saia da parede para controlar o mini bot.")
 			return
 		end
 		if Sw.on then releaseWeb(true) end
 		if Z.drop then Z.drop() end
 		disengage()
 		if hum.FloorMaterial == Enum.Material.Air and not hum.Sit then
-			dbg("Pouse no chão para controlar o drone.")
+			dbg("Pouse no chão para controlar o mini bot.")
 			return
 		end
 		local cam = Workspace.CurrentCamera
@@ -6183,13 +6318,14 @@ do
 		S.lastHp = hum.Health
 		S.hpConn = hum.HealthChanged:Connect(function(h)
 			if h < (S.lastHp or h) - 0.01 then
-				dbg("Dano recebido: conexão com o drone cortada.")
+				dbg("Dano recebido: conexão com o mini bot cortada.")
 				Dr.exitControl()
 			end
 			S.lastHp = h
 		end)
 		UIS.MouseIconEnabled = false
 		bar.Visible = false
+		resetSignalFx()
 		hudGui.Enabled = true
 		applyView()
 		visApply()
@@ -6221,6 +6357,7 @@ do
 		UIS.MouseIconEnabled = sv.mouseIcon ~= false
 		bar.Visible = true
 		if hudGui then hudGui.Enabled = false end
+		resetSignalFx()
 		applyView()
 		visApply()
 	end
@@ -6301,7 +6438,7 @@ do
 		local ok, e = pcall(Dr.step, dt)
 		if not ok then
 			errN = errN + 1
-			dbg("erro drone: " .. tostring(e))
+			dbg("erro mini bot: " .. tostring(e))
 			if errN > 8 then
 				errN = 0
 				pcall(Dr.reset)
@@ -6416,7 +6553,7 @@ end
 pcall(function()
 	game:GetService("StarterGui"):SetCore("SendNotification", {
 		Title = "Homem-Aranha",
-		Text = "Pronto! E = teia, R = dupla, T = puxar, G = sensor, F = esquivar, Q = escalar, Shift = sprint, Y = drone, U = alvo, I = controlar drone, V = camera 1a/3a.",
+		Text = "Pronto! E = teia, R = dupla, T = puxar, G = sensor, F = esquivar, Q = escalar, Shift = sprint, Y = mini bot, U = alvo, I = controlar mini bot, V = camera 1a/3a.",
 		Duration = 5,
 	})
 end)

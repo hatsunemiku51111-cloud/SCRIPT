@@ -1,4 +1,3 @@
--- AVISO: NÃO ADICIONAR COMENTÁRIOS NESTE CÓDIGO.
 local ok0, err0 = xpcall(function()
 
 local Players = game:GetService("Players")

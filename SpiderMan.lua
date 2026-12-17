@@ -800,6 +800,7 @@ local function onWebArrive()
 	local flat = V3(look.X, 0, look.Z)
 	flat = flat.Magnitude > 0.01 and flat.Unit or V3(0, 0, -1)
 	local imp = toA * m * Config.PullImpulse + flat * m * Config.ForwardImpulse
+	if Z.venom and Z.venom.on then imp = imp * 1.35 end
 	local grounded = hum.FloorMaterial ~= Enum.Material.Air
 	if grounded then imp = imp + V3(0, m * Config.GroundHop, 0) end
 	hrp:ApplyImpulse(imp)
@@ -3681,6 +3682,11 @@ do
 	btn.st.Text = "DESLIGADO"
 	Instance.new("UIScale", btn.face.Parent).Scale = 0.6
 	M.slot = btn.face.Parent
+	M.load, M.fit, M.hideHead, M.showHead = load, fit, hideHead, showHead
+	M.paintState = function()
+		Z.paint(btn, M.on)
+		btn.st.Text = M.on and "VESTIDA" or "DESLIGADO"
+	end
 	M.slot.Visible = false
 
 	track(UIS.InputBegan:Connect(function(input, gp)
@@ -3756,7 +3762,10 @@ do
 	end
 
 	local function onMsg(msg)
-		if msg:lower():match("^%s*;spider%s*$") then safeCall(O.toggle) end
+		if msg:lower():match("^%s*;spider%s*$") then
+			if Z.venom and Z.venom.on then safeCall(function() Z.venom.set(false) end) end
+			safeCall(O.toggle)
+		end
 	end
 	track(player.Chatted:Connect(onMsg))
 	pcall(function()
@@ -3768,6 +3777,911 @@ do
 		task.wait(2) -- espera o avatar terminar de carregar
 		if player.Character == ch then safeCall(O.apply) end
 	end))
+end
+
+do
+	local V = { on = false, k = 0, dir = 0, last = 0, fury = 50, open = 0, burst = 0, roar = 0, weak = 0, t = 0 }
+	Z.venom = V
+	local BLACK = Color3.fromRGB(10, 10, 13)
+	local WHITE = Color3.fromRGB(232, 234, 240)
+	local GUM = Color3.fromRGB(95, 8, 22)
+	local TIME = 1.2
+	local KEY = Enum.KeyCode.K
+	local webColor, sprint = Config.WebColor, Config.SprintSpeed
+	local folder, cc, hum0, hp
+	local body, other, details, jaw, tents, rope, spikes = {}, {}, {}, {}, {}, {}, {}
+	local scan, fire = 0, 0
+
+	local panel = Instance.new("Frame")
+	panel.AnchorPoint = Vector2.new(0.5, 0)
+	panel.Position = UDim2.new(0.5, 0, 0, 8)
+	panel.Size = UDim2.fromOffset(230, 46)
+	panel.BackgroundColor3 = BLACK
+	panel.Visible = false
+	panel.Parent = gui
+	Instance.new("UICorner", panel).CornerRadius = UDim.new(0, 12)
+	Instance.new("UIStroke", panel).Color = WHITE
+
+	local title = Instance.new("TextButton")
+	title.BackgroundTransparency = 1
+	title.Size = UDim2.new(1, 0, 0, 28)
+	title.Font = Enum.Font.GothamBlack
+	title.TextSize = 13
+	title.TextColor3 = WHITE
+	title.Parent = panel
+
+	local back = Instance.new("Frame")
+	back.Position = UDim2.new(0, 12, 1, -14)
+	back.Size = UDim2.new(1, -24, 0, 6)
+	back.BackgroundColor3 = Color3.fromRGB(48, 48, 56)
+	back.BorderSizePixel = 0
+	back.Parent = panel
+	local fill = Instance.new("Frame")
+	fill.BackgroundColor3 = WHITE
+	fill.BorderSizePixel = 0
+	fill.Parent = back
+
+	local function part(class, size, color, mat)
+		local p = Instance.new(class or "Part")
+		p.Size = size
+		p.Color = color
+		p.Material = mat or Enum.Material.SmoothPlastic
+		p.CanCollide, p.CanTouch, p.CanQuery, p.Massless, p.CastShadow = false, false, false, true, false
+		p.TopSurface, p.BottomSurface = Enum.SurfaceType.Smooth, Enum.SurfaceType.Smooth
+		return p
+	end
+
+	local function stick(base, p, c0, list)
+		local w = Instance.new("Weld")
+		w.Part0, w.Part1, w.C0 = base, p, c0
+		w.Parent = p
+		p.Transparency = 1
+		p.Parent = folder
+		details[#details + 1] = p
+		if list then list[#list + 1] = { w = w, c = c0 } end
+		return p
+	end
+
+	local function ball(base, size, color, c0, mat)
+		local p = part("Part", size, color, mat)
+		Instance.new("SpecialMesh", p).MeshType = Enum.MeshType.Sphere
+		return stick(base, p, c0)
+	end
+
+	local function chain(n, list)
+		local c = {}
+		for i = 1, n do
+			local p = part("Part", Vector3.new(1, 0.2, 0.2), BLACK, Enum.Material.Glass)
+			p.Shape = Enum.PartType.Cylinder
+			p.Reflectance = 0.04
+			p.Anchored = true
+			p.Transparency = 1
+			p.Parent = folder
+			c[i] = p
+		end
+		if list then list[#list + 1] = c end
+		return c
+	end
+
+	local function hide(c)
+		for _, p in ipairs(c) do p.Transparency = 1 end
+	end
+
+	local function curve(c, p0, p1, p2, p3, d0, d1, grow)
+		local n, prev = #c, p0
+		for i = 1, n do
+			local t = i / n * grow
+			local u = 1 - t
+			local pt = p0 * (u * u * u) + p1 * (3 * u * u * t) + p2 * (3 * u * t * t) + p3 * (t * t * t)
+			local len = (pt - prev).Magnitude
+			local p = c[i]
+			if len > 0.01 then
+				local d = d0 + (d1 - d0) * (i / n)
+				p.Size = Vector3.new(len + d * 0.6, d, d)
+				p.CFrame = CFrame.lookAt((pt + prev) / 2, pt) * CFrame.Angles(0, math.pi / 2, 0)
+				p.Transparency = 0
+			else
+				p.Transparency = 1
+			end
+			prev = pt
+		end
+	end
+
+	local function restoreBody()
+		for _, e in ipairs(body) do
+			local p = e.p
+			p.Color, p.Material = e.color, e.mat
+			if e.tex then p.TextureID = e.tex end
+			if e.mesh then e.mesh.TextureId = e.meshTex end
+			for _, s in ipairs(e.looks) do pcall(function() s[1].Parent = s[2] end) end
+		end
+		for _, e in ipairs(other) do
+			if e.tr then
+				e.o.Transparency = e.tr
+			else
+				pcall(function() e.o.Parent = e.parent end)
+			end
+		end
+		body, other = {}, {}
+	end
+
+	local function clear()
+		restoreBody()
+		if folder then folder:Destroy() end
+		folder = nil
+		details, jaw, tents, rope, spikes = {}, {}, {}, {}, {}
+		if cc then cc:Destroy() cc = nil end
+		Config.WebColor, Config.SprintSpeed = webColor, sprint
+		panel.Visible = false
+		V.k, V.dir, V.burst, V.open = 0, 0, 0, 0
+	end
+
+	local function build(ch)
+		local head = ch:FindFirstChild("Head")
+		local torso = ch:FindFirstChild("UpperTorso") or ch:FindFirstChild("Torso")
+		local root = ch:FindFirstChild("HumanoidRootPart")
+		if not (head and torso and root) then return false end
+		folder = Instance.new("Folder")
+		folder.Name = "Venom_JXz"
+		folder.Parent = newFolder()
+
+		for _ = 1, 4 do chain(22, tents) end
+		rope = chain(18)
+		for _ = 1, 12 do chain(6, spikes) end
+		return true
+	end
+
+	local function paint(k)
+		for _, e in ipairs(body) do
+			local a = clamp((k - e.at) / 0.25, 0, 1)
+			local p = e.p
+			p.Color = e.color:Lerp(BLACK, a)
+			local on = a > 0.35
+			if on ~= e.done then
+				e.done = on
+				p.Material = on and Enum.Material.Glass or e.mat
+				if e.tex then p.TextureID = on and "" or e.tex end
+				if e.mesh then e.mesh.TextureId = on and "" or e.meshTex end
+				if on then
+					for _, c in ipairs(p:GetChildren()) do
+						if c:IsA("SurfaceAppearance") then
+							e.looks[#e.looks + 1] = { c, p }
+							c.Parent = nil
+						end
+					end
+				else
+					for _, s in ipairs(e.looks) do s[1].Parent = s[2] end
+					e.looks = {}
+				end
+			end
+		end
+		for _, e in ipairs(other) do
+			if e.tr then
+				e.o.Transparency = k > 0.5 and 1 or e.tr
+			else
+				e.o.Parent = (k <= 0.3) and e.parent or nil
+			end
+		end
+		local alpha = 1 - clamp((k - 0.7) / 0.3, 0, 1)
+		for _, p in ipairs(details) do p.Transparency = alpha end
+	end
+
+	V.set = function(on)
+		if on == V.on and V.dir == 0 then return end
+		local ch = player.Character
+		if not ch then return end
+		if on then
+			if Z.outfit.on then
+				Z.outfit.last = 0
+				Z.outfit.toggle()
+			end
+			Z.mask.destroy()
+			clear()
+			if not build(ch) then clear() return end
+			Config.WebColor, Config.SprintSpeed = BLACK, 54
+			V.on, V.dir, V.roar = true, 1, 1.6
+			panel.Visible = true
+			cc = Instance.new("ColorCorrectionEffect")
+			cc.Parent = game:GetService("Lighting")
+			playSound(Config.SoundPull, 1, 0.45)
+		else
+			V.on, V.dir = false, -1
+			panel.Visible = false
+			playSound(Config.SoundPull, 0.7, 0.65)
+		end
+	end
+
+	V.destroy = function()
+		V.on = false
+		clear()
+	end
+
+	V.blast = function()
+		local ch, _, hrp = charParts()
+		if not (V.on and ch) or V.fury < 100 then return end
+		V.fury, V.burst, V.roar = 0, 0.6, 1
+		playSound(Config.SoundPull, 1, 0.35)
+		playSound(Config.SoundShoot, 1, 0.5)
+		local op = OverlapParams.new()
+		op.FilterType = Enum.RaycastFilterType.Exclude
+		op.FilterDescendantsInstances = { ch, Sw.folder }
+		for _, p in ipairs(Workspace:GetPartBoundsInRadius(hrp.Position, 26, op)) do
+			local m = p:FindFirstAncestorWhichIsA("Model")
+			if not p.Anchored and not (m and m:FindFirstChildWhichIsA("Humanoid")) then
+				local d = p.Position - hrp.Position
+				if d.Magnitude > 0.1 then p.AssemblyLinearVelocity = d.Unit * 90 + Vector3.new(0, 45, 0) end
+			end
+		end
+	end
+
+	local function darken(o)
+		if o:IsA("Beam") or o:IsA("Trail") then
+			o.LightEmission, o.LightInfluence = 0, 0
+			o.Color = ColorSequence.new(BLACK)
+			if o:IsA("Beam") and not o:GetAttribute("Venom") then
+				o:SetAttribute("Venom", true)
+				o.Width0, o.Width1 = o.Width0 * 2.2, o.Width1 * 2.2
+			end
+		end
+	end
+
+	local function onFire(hrp)
+		local op = OverlapParams.new()
+		op.FilterType = Enum.RaycastFilterType.Exclude
+		op.FilterDescendantsInstances = { player.Character, Sw.folder }
+		for _, p in ipairs(Workspace:GetPartBoundsInRadius(hrp.Position, 7, op)) do
+			if p:FindFirstChildWhichIsA("Fire") then return true end
+		end
+		return false
+	end
+
+	local function step(dt)
+		if Z.tbtn then Z.tbtn.face.Parent.Visible = V.on end
+		if not V.on and V.dir == 0 then return end
+		local ch, hum, hrp = charParts()
+		if not ch or not folder or not folder.Parent then return end
+		local torso = ch:FindFirstChild("UpperTorso") or ch:FindFirstChild("Torso")
+		if not torso then return end
+		V.t += dt
+		V.k = clamp(V.k + dt / TIME * V.dir, 0, 1)
+		paint(V.k)
+		if V.dir > 0 and V.k >= 1 then V.dir = 0 end
+		if V.dir < 0 and V.k <= 0 then clear() return end
+
+		if hum ~= hum0 then hum0, hp = hum, hum.Health end
+		if hum.Health < hp then V.fury += (hp - hum.Health) * 1.5 end
+		hp = hum.Health
+		local vel = hrp.AssemblyLinearVelocity
+		local speed = Vector3.new(vel.X, 0, vel.Z).Magnitude
+		local running = speed > 25 and hum.FloorMaterial ~= Enum.Material.Air
+		if Sw.on or Cl.isOn() then
+			V.fury += dt * 7
+		elseif running then
+			V.fury += dt * 4
+		else
+			V.fury -= dt * 0.6
+		end
+		scan -= dt
+		if scan <= 0 then
+			scan = 0.5
+			fire = onFire(hrp) and 1 or 0
+		end
+		if fire == 1 then V.fury -= dt * 30 end
+		V.fury = clamp(V.fury, 0, 100)
+		fill.Size = UDim2.fromScale(V.fury / 100, 1)
+		title.Text = fire == 1 and "VENOM  •  FOGO!" or (V.fury >= 100 and "EXPLOSÃO PRONTA  [K]" or (V.fury < 15 and "VENOM  •  COM FOME" or "VENOM"))
+		if cc then
+			local hungry = V.fury < 15
+			cc.Brightness = hungry and -0.06 or 0
+			cc.Saturation = hungry and -0.35 or 0
+			cc.Contrast = hungry and 0.12 or 0
+		end
+		if fire == 1 and math.random() < 0.25 then
+			for _, p in ipairs(details) do p.Transparency = 1 end
+		end
+
+		V.roar = math.max(V.roar - dt, 0)
+		local want = (V.roar > 0 or running or Sw.on) and 1 or 0
+		V.open += (want - V.open) * math.min(dt * 9, 1)
+		for _, j in ipairs(jaw) do j.w.C0 = CFrame.new(0, -V.open * 0.16, 0) * j.c end
+
+		local cf = torso.CFrame
+		local grow = sm01((V.k - 0.45) / 0.55)
+		-- recolher/soltar suave (0.5s)
+		V.ret = clamp((V.ret or 0) + (Z.tentHide and dt or -dt) / 0.5, 0, 1)
+		grow *= 1 - sm01(V.ret)
+		-- TENTÁCULOS: física de mola (peso/atraso), passos apoiados e balanço
+		local h = math.min(dt, 1 / 30)
+		local climbing, grabbing = Cl.isOn(), Z.g and Z.g.part and Z.g.part.Parent and Z.g.part
+		local upv = climbing and Cl.up() or Vector3.yAxis
+		local rootPos = hrp.Position
+		local carry = V.lastPos and (rootPos - V.lastPos) or Vector3.zero
+		if carry.Magnitude > 30 then carry = Vector3.zero end
+		V.lastPos = rootPos
+		V.sv = (V.sv or Vector3.zero):Lerp(vel, 1 - math.exp(-6 * h))
+		local drag = -V.sv * 0.045
+		if drag.Magnitude > 4 then drag = drag.Unit * 4 end
+		local rp = RaycastParams.new()
+		rp.FilterType = Enum.RaycastFilterType.Exclude
+		rp.FilterDescendantsInstances = { ch, folder }
+
+		for i, c in ipairs(tents) do
+			local s = (i % 2 == 0) and 1 or -1
+			local up = (i <= 2) and 1 or -1
+			local group = (i == 1 or i == 4) and 1 or 2
+			local ph = V.t * 1.6 + i * 1.9
+			local right, top, back = cf.RightVector, cf.UpVector, -cf.LookVector
+			local p0 = cf * Vector3.new(s * 0.4, up * 0.35, torso.Size.Z / 2)
+			-- pose parada: respiração lenta e cada tentáculo no seu ritmo
+			local p1 = p0 + right * s * 1.8 + top * up * 1.6 + back * 2.4
+			local p2 = p0 + right * s * (4.2 + math.sin(ph) * 0.6) + top * (up * 2.6 + math.cos(ph * 0.7) * 0.7) + back * 1.6
+			local p3 = p0 + right * s * (4 + math.cos(ph * 0.9) * 0.9) + top * (up * 1.8 + math.sin(ph * 1.3)) - back * (0.4 + math.sin(ph * 0.6))
+			local hold, planted = 0, false
+
+			if grabbing then
+				local r = math.min(grabbing.Size.Magnitude * 0.3, 3)
+				p3 = grabbing.Position + right * s * r + top * up * r * 0.6
+				local d = p3 - p0
+				p1 = p0 + d * 0.2 + right * s * 3.5 + top * up * 2.5
+				p2 = p0 + d * 0.7 + right * s * 3 + top * up * 2
+				hold = 1
+			elseif Sw.on then
+				-- balançando na teia: arrastam atrás e chicoteiam
+				local sway = math.sin(V.t * 5 + i * 1.4)
+				p2 = p2 + drag * 1.3 + right * sway * 0.8
+				p3 = p3 + drag * 2.2 + top * sway * 1.2
+			elseif climbing or (running and up < 0) then
+				local ahead = vel * 0.12
+				if ahead.Magnitude > 3 then ahead = ahead.Unit * 3 end
+				local from = cf.Position + right * s * 4.5 + (climbing and top * up * 3.2 or Vector3.zero) + ahead + upv * 2
+				local hit = Workspace:Raycast(from, -upv * 12, rp)
+				if hit then
+					local goal = hit.Position
+					if not c.foot then c.foot, c.from, c.to, c.tp = c.node and c.node[#c] or goal, nil, nil, 1 end
+					local other = false
+					for j, o in ipairs(tents) do
+						local g = (j == 1 or j == 4) and 1 or 2
+						if g ~= group and o.foot and (o.tp or 1) < 1 then other = true end
+					end
+					local far = (goal - c.foot).Magnitude
+					if (c.tp or 1) >= 1 and far > 1.8 and (not other or far > 6) then c.from, c.to, c.tp = c.foot, goal, 0 end
+					if (c.tp or 1) < 1 then
+						c.tp = math.min(c.tp + h / math.clamp(0.26 - speed * 0.002, 0.12, 0.26), 1)
+						local e = c.tp * c.tp * (3 - 2 * c.tp)
+						c.foot = c.from:Lerp(c.to, e) + upv * math.sin(c.tp * math.pi) * 1.8
+						if c.tp >= 1 then c.foot = c.to end
+					end
+					p3 = c.foot
+					p1 = p0 + right * s * 2.5 + upv * 2 + top * up
+					p2 = p3 + upv * 3.5 + right * s * 1.2
+					planted = true
+				end
+			end
+			if not planted then c.foot, c.tp = nil, 1 end
+
+			local n = #c
+			if grow <= 0.02 then
+				c.node = nil
+				hide(c)
+			else
+				if not c.node then
+					c.node, c.v = {}, {}
+					for k = 1, n do c.node[k], c.v[k] = p0, Vector3.zero end
+				end
+				local prev = p0
+				for k = 1, n do
+					local t = k / n * grow
+					local u = 1 - t
+					local goal = p0 * (u * u * u) + p1 * (3 * u * u * t) + p2 * (3 * u * t * t) + p3 * (t * t * t)
+					-- onda orgânica que viaja da raiz até a ponta
+					local amp = math.sin(t * math.pi) * (1 - hold) * (planted and 0.15 or 0.55)
+					goal += (right * math.sin(V.t * 3 - t * 6 + i) + top * math.cos(V.t * 2.4 - t * 5 + i * 2)) * amp
+					goal += drag * t * t * (planted and 0.1 or 1)
+					local stiff = 260 - 190 * t + hold * 200
+					if planted then stiff = 200 + 300 * t end
+					local pos, v = c.node[k] + carry, c.v[k]
+					for _ = 1, 2 do
+						v += ((goal - pos) * stiff - v * (1.1 * math.sqrt(stiff))) * (h / 2)
+						pos += v * (h / 2)
+					end
+					if planted and k == n then pos, v = goal, Vector3.zero end
+					c.node[k], c.v[k] = pos, v
+
+					local len = (pos - prev).Magnitude
+					local p = c[k]
+					if len > 0.01 then
+						local d = 0.55 - 0.47 * (k / n) ^ 0.8
+						p.Size = Vector3.new(len + d * 0.6, d, d)
+						p.CFrame = CFrame.lookAt((pos + prev) / 2, pos) * CFrame.Angles(0, math.pi / 2, 0)
+						p.Transparency = 0
+					else
+						p.Transparency = 1
+					end
+					prev = pos
+				end
+			end
+		end
+
+		local a0, a = Sw.handAtt, Sw.anchor
+		if Sw.on and a0 and a0.Parent and a then
+			if Sw.beam then Sw.beam.Transparency = NumberSequence.new(1) end
+			local p0, p3 = a0.WorldPosition, a.Position
+			local d = p3 - p0
+			local wob = cf.RightVector * math.sin(V.t * 11) * (Sw.flying and 2.2 or 0.35)
+			curve(rope, p0, p0 + d * 0.33 + wob, p0 + d * 0.66 - wob, p3, 0.5, 0.2, 1)
+		else
+			hide(rope)
+		end
+
+		if V.burst > 0 then
+			V.burst = math.max(V.burst - dt, 0)
+			local g = math.sin((1 - V.burst / 0.6) * math.pi)
+			local o = cf.Position
+			for i, c in ipairs(spikes) do
+				local ang = i / #spikes * math.pi * 2
+				local dir = Vector3.new(math.cos(ang), (i % 3 - 0.6) * 0.45, math.sin(ang)).Unit
+				local side = dir:Cross(Vector3.yAxis) * 2.5
+				curve(c, o, o + dir * 4 + side, o + dir * 9 - side, o + dir * 14, 0.8, 0.05, math.max(g, 0.05))
+			end
+		else
+			for _, c in ipairs(spikes) do hide(c) end
+		end
+
+		if V.on then
+			if Sw.folder then
+				for _, o in ipairs(Sw.folder:GetDescendants()) do darken(o) end
+			end
+			local gl = Workspace:FindFirstChild("SpiderGlide_JXz")
+			if gl then
+				for _, o in ipairs(gl:GetDescendants()) do darken(o) end
+			end
+			for _, o in ipairs(ch:GetDescendants()) do darken(o) end
+		end
+	end
+
+	local function onMsg(msg)
+		if not msg:lower():match("^%s*;venom%s*$") then return end
+		if os.clock() - V.last < 1.3 then return end
+		V.last = os.clock()
+		safeCall(function() V.set(not V.on) end)
+	end
+
+	track(player.Chatted:Connect(onMsg))
+	pcall(function()
+		track(game:GetService("TextChatService").SendingMessage:Connect(function(m) onMsg(m.Text) end))
+	end)
+	track(title.Activated:Connect(function() safeCall(V.blast) end))
+	track(UIS.InputBegan:Connect(function(input, gp)
+		if not gp and input.KeyCode == KEY then safeCall(V.blast) end
+	end))
+	track(RunService.RenderStepped:Connect(function(dt)
+		local ok, err = pcall(step, math.min(dt, 1 / 20))
+		if not ok then dbg("erro venom: " .. tostring(err)) end
+	end))
+	track(player.CharacterAdded:Connect(function(ch)
+		local was = V.on
+		V.on = false
+		clear()
+		if not was then return end
+		task.wait(2)
+		if player.Character == ch then safeCall(function() V.set(true) end) end
+	end))
+end
+
+-- ===== OUTFIT DO MODO VENOM (mesmo método do ;spider, com ids próprios) =====
+do
+	local V = Z.venom
+	local VO = { added = {}, token = 0, cache = {} }
+	Z.venomOutfit = VO
+	-- Shirt / Pants / acessório de cabeça usados enquanto o ;venom estiver ligado
+	local ITEMS = {
+		{ "Shirt", 14182225063 },
+		{ "Pants", 14182240659 },
+	}
+	local VENOM_MASK = 109875267299440 -- máscara/acessório de cabeça (mesma animação de vestir do ;spider)
+
+	local function load(class, id)
+		if VO.cache[class] then return VO.cache[class]:Clone() end
+		local ok, objs = pcall(function() return game:GetObjects("rbxassetid://" .. id) end)
+		local a = ok and objs and objs[1]
+		local item = a and (a:IsA(class) and a or a:FindFirstChildWhichIsA(class, true))
+		if not item then dbg("venom: não consegui carregar " .. class) return nil end
+		VO.cache[class] = item
+		return item:Clone()
+	end
+
+	local CLOTH_TYPE = { TShirt = true, Shirt = true, Pants = true, Jacket = true, Sweater = true, Shorts = true, DressSkirt = true }
+	VO.saved, VO.layered = {}, {}
+
+	VO.remove = function()
+		VO.token += 1
+		for _, o in ipairs(VO.added) do pcall(function() o:Destroy() end) end
+		VO.added = {}
+		for _, e in ipairs(VO.saved) do
+			if e[2].Parent then pcall(function() e[1].Parent = e[2] end) end
+		end
+		for h, tr in pairs(VO.layered) do pcall(function() h.Transparency = tr end) end
+		VO.saved, VO.layered = {}, {}
+	end
+
+	VO.apply = function()
+		VO.token += 1
+		local my = VO.token
+		local ch = player.Character
+		if not ch then return end
+		local new = {}
+		for _, it in ipairs(ITEMS) do
+			local o = load(it[1], it[2])
+			if o then new[#new + 1] = o end
+		end
+		-- o jogador pode ter desligado o venom / trocado de personagem durante o carregamento
+		if my ~= VO.token or not V.on or ch ~= player.Character then
+			for _, o in ipairs(new) do o:Destroy() end
+			return
+		end
+		VO.remove()
+		VO.token = my
+		for _, o in ipairs(ch:GetChildren()) do
+			if o:IsA("Shirt") or o:IsA("Pants") or o:IsA("ShirtGraphic") then
+				VO.saved[#VO.saved + 1] = { o, ch }
+				o.Parent = nil
+			elseif o:IsA("Accessory") and CLOTH_TYPE[o.AccessoryType.Name] then
+				local h = o:FindFirstChild("Handle")
+				if h then
+					VO.layered[h] = h.Transparency
+					h.Transparency = 1
+				end
+			end
+		end
+		for _, o in ipairs(new) do
+			o.Parent = ch
+			VO.added[#VO.added + 1] = o
+		end
+	end
+
+	-- liga junto com o ;venom (depois do build, assim o traje novo não é pintado de preto)
+	local origSet = V.set
+	V.set = function(on)
+		local was = V.on
+		origSet(on)
+		if on and V.on and not was then
+			task.spawn(safeCall, function()
+				VO.apply()
+				-- máscara: mesmo módulo do ;spider (botão M + animação de vestir), só com outro id
+				local M = Z.mask
+				if V.on and M then
+					VO.defaultMask = VO.defaultMask or M.id
+					M.id, M.enabled, VO.maskOn = VENOM_MASK, true, true
+					M.slot.Visible = true
+					task.wait(0.5)
+					if V.on and not M.on then safeCall(M.toggle) end
+				end
+			end)
+		end
+	end
+
+	VO.dropMask = function()
+		local M = Z.mask
+		if not (VO.maskOn and M) then return end
+		VO.maskOn = false
+		M.destroy()
+		if not Z.outfit.on then -- se o ;spider ligou logo depois, o botão M continua para ele
+			M.enabled = false
+			M.slot.Visible = false
+		end
+		if VO.defaultMask then M.id = VO.defaultMask end
+	end
+
+	-- desliga junto com o ;venom e devolve a roupa original
+	local origDestroy = V.destroy
+	V.destroy = function()
+		VO.remove()
+		VO.dropMask()
+		origDestroy()
+	end
+	track(RunService.Heartbeat:Connect(function()
+		if (#VO.added > 0 or #VO.saved > 0 or VO.maskOn) and not V.on then
+			VO.remove()
+			VO.dropMask()
+		end
+	end))
+end
+
+do
+	local M, VO = Z.mask, Z.venomOutfit
+	local baseToggle, baseStep, baseDestroy = M.toggle, M.step, M.destroy
+	local BLACK = Color3.fromRGB(10, 10, 13)
+	local WHITE = Color3.fromRGB(232, 234, 240)
+	local EXP = 2.6
+	local RINGS = { -1.3, -1.05, -0.8, -0.55, -0.3, -0.05, 0.2, 0.45, 0.7, 0.95, 1.2, 1.4 }
+	local fx
+
+	local function seg(t, a, b) return sm01((t - a) / (b - a)) end
+
+	local function make(folder, class, color, mat)
+		local p = Instance.new(class)
+		p.Anchored, p.CanCollide, p.CanTouch, p.CanQuery, p.CastShadow = true, false, false, false, false
+		p.Color, p.Material, p.Transparency = color, mat or Enum.Material.SmoothPlastic, 1
+		p.TopSurface, p.BottomSurface = Enum.SurfaceType.Smooth, Enum.SurfaceType.Smooth
+		p.Parent = folder
+		return p
+	end
+
+	local function ball(folder, color, mat)
+		local p = make(folder, "Part", color, mat)
+		Instance.new("SpecialMesh", p).MeshType = Enum.MeshType.Sphere
+		return p
+	end
+
+	local function headShape(head, h)
+		local sz = head.Size
+		local vis = sz
+		local sm = head:FindFirstChildOfClass("SpecialMesh")
+		if sm and not head:IsA("MeshPart") then
+			vis = V3(math.min(sz.X, sz.Z), sz.Y, sz.Z) * sm.Scale
+		end
+		local lo, hi = -vis / 2, vis / 2
+		if h and h:IsA("MeshPart") then
+			local px, py, pz, r00, r01, r02, r10, r11, r12, r20, r21, r22 = head.CFrame:ToObjectSpace(h.CFrame):GetComponents()
+			local hs = h.Size / 2
+			local ex = math.abs(r00) * hs.X + math.abs(r01) * hs.Y + math.abs(r02) * hs.Z
+			local ey = math.abs(r10) * hs.X + math.abs(r11) * hs.Y + math.abs(r12) * hs.Z
+			local ez = math.abs(r20) * hs.X + math.abs(r21) * hs.Y + math.abs(r22) * hs.Z
+			local lim = vis * 0.75
+			lo = V3(
+				math.max(math.min(lo.X, px - ex), -lim.X),
+				math.max(math.min(lo.Y, py - ey), -lim.Y),
+				math.max(math.min(lo.Z, pz - ez), -lim.Z)
+			)
+			hi = V3(
+				math.min(math.max(hi.X, px + ex), lim.X),
+				math.min(math.max(hi.Y, py + ey), lim.Y),
+				math.min(math.max(hi.Z, pz + ez), lim.Z)
+			)
+		end
+		return { lo = lo, hi = hi, ctr = (lo + hi) / 2, half = (hi - lo) / 2, s = vis.Y }
+	end
+
+	local function surf(shape, d)
+		local hf = shape.half
+		local tp = 1 - 0.14 * clamp(-d.Y, 0, 1)
+		local hx, hy, hz = hf.X * tp, hf.Y, hf.Z * tp
+		local ax, ay, az = math.abs(d.X) / hx, math.abs(d.Y) / hy, math.abs(d.Z) / hz
+		local r = (ax ^ EXP + ay ^ EXP + az ^ EXP) ^ (-1 / EXP)
+		local q = d * r
+		local g = V3(
+			math.sign(q.X) * (math.abs(q.X) / hx) ^ (EXP - 1) / hx,
+			math.sign(q.Y) * (math.abs(q.Y) / hy) ^ (EXP - 1) / hy,
+			math.sign(q.Z) * (math.abs(q.Z) / hz) ^ (EXP - 1) / hz
+		)
+		local n = g.Magnitude > 1e-4 and g.Unit or d
+		return shape.ctr + q, n
+	end
+
+	local function newShell(folder, shape)
+		local s = shape.s
+		local list = {}
+		local idx = 0
+		local function add(d)
+			idx += 1
+			local lp, ln = surf(shape, d)
+			local side = ln:Cross(V3(0, 1, 0))
+			side = side.Magnitude > 0.05 and side.Unit or V3(1, 0, 0)
+			local j = (idx * 0.618034) % 1
+			list[#list + 1] = {
+				p = ball(folder, BLACK, Enum.Material.Glass),
+				lp = lp + ln * (0.03 * s),
+				ln = ln,
+				side = side,
+				hn = clamp((lp.Y - shape.lo.Y) / (shape.hi.Y - shape.lo.Y), 0, 1),
+				j = j,
+				ph = j * 6.28,
+				n0 = V3(lp.X * 0.38, shape.lo.Y - 0.12 * s, lp.Z * 0.38),
+			}
+		end
+		for ri, pitch in ipairs(RINGS) do
+			local cp = math.cos(pitch)
+			local n = math.max(5, math.floor(2 * math.pi * cp / 0.33 + 0.5))
+			for i = 0, n - 1 do
+				local yaw = (i + 0.5 * (ri % 2)) / n * math.pi * 2 - math.pi
+				add(V3(math.sin(yaw) * cp, math.sin(pitch), -math.cos(yaw) * cp))
+			end
+		end
+		add(V3(0, 1, 0))
+		add(V3(0, -1, 0))
+		for _, sg in ipairs({ -1, 1 }) do
+			local yaw, pitch = sg * 0.45, 0.14
+			local d = V3(math.sin(yaw) * math.cos(pitch), math.sin(pitch), -math.cos(yaw) * math.cos(pitch))
+			local lp, ln = surf(shape, d)
+			list[#list + 1] = { p = ball(folder, WHITE, Enum.Material.Neon), lp = lp + ln * (0.05 * s), ln = ln, eye = sg }
+		end
+		return list
+	end
+
+	local function newPool(folder)
+		local list = {}
+		for i = 0, 8 do
+			list[#list + 1] = { p = ball(folder, BLACK, Enum.Material.Glass), a = i / 9 * math.pi * 2 }
+		end
+		return list
+	end
+
+	local function flow(e, s, u)
+		local sw = math.sin(u * math.pi)
+		local pos = e.n0:Lerp(e.lp, sm01(u))
+		return pos + e.ln * (sw * s * 0.26) + e.side * (math.sin(u * 5 + e.ph) * (1 - u) * sw * s * 0.4)
+	end
+
+	local function bead(e, head, s, u, vis, grow)
+		local sw = math.sin(u * math.pi)
+		local k = math.max((0.3 + 0.7 * sm01(u)) * grow, 0.02)
+		local w = 0.3 * s * k
+		e.p.Size = V3(w, w * (1 + 0.9 * sw), 0.17 * s * k)
+		e.p.CFrame = head.CFrame * CFrame.new(flow(e, s, u)) * CFrame.lookAt(V3(), e.ln)
+		e.p.Transparency = 1 - clamp(vis, 0, 1)
+	end
+
+	local function eye(e, head, s, a, vis)
+		e.p.Size = V3(0.36, 0.15, 0.08) * s * math.max(a, 0.02)
+		e.p.CFrame = head.CFrame * CFrame.new(e.lp) * CFrame.lookAt(V3(), e.ln) * CFrame.Angles(0, 0, e.eye * 0.45)
+		e.p.Transparency = 1 - clamp(vis, 0, 1)
+	end
+
+	local function stepPool(head, amt, t)
+		local shape = fx.shape
+		local s = shape.s
+		local y = shape.lo.Y - 0.12 * s
+		for i, e in ipairs(fx.pool) do
+			local wob = 1 + 0.2 * math.sin(t * 9 + i * 1.7)
+			local pos = V3(math.sin(e.a) * 0.3 * s, y + 0.05 * s * math.sin(t * 7 + i), -math.cos(e.a) * 0.3 * s)
+			e.p.Size = V3(0.36, 0.26, 0.36) * s * math.max(amt, 0.02) * wob
+			e.p.CFrame = head.CFrame * CFrame.new(pos)
+			e.p.Transparency = 1 - clamp(amt * 6, 0, 1)
+		end
+	end
+
+	local function stepCover(head, t)
+		local s = fx.shape.s
+		local fade = seg(t, 1.45, 1.8)
+		local grow = 1 - 0.35 * fade
+		for _, e in ipairs(fx.shell) do
+			if e.eye then
+				local a = seg(t, 1.0, 1.12) * (1 + 0.45 * (1 - seg(t, 1.12, 1.4)))
+				eye(e, head, s, a, seg(t, 1.0, 1.06) * (1 - fade))
+			else
+				local t0 = 0.05 + e.hn ^ 0.9 * 0.62 + e.j * 0.14
+				local u = clamp((t - t0) / 0.5, 0, 1)
+				local settle = 1
+				if u >= 1 then
+					local dt = t - t0 - 0.5
+					settle = 1 + 0.12 * math.sin(dt * 16) * math.exp(-dt * 5)
+				end
+				bead(e, head, s, u, seg(u, 0, 0.12) * (1 - fade), grow * settle)
+			end
+		end
+		stepPool(head, seg(t, 0, 0.2) * (1 - seg(t, 0.85, 1.35)), t)
+	end
+
+	local function stepReveal(head, t)
+		local s = fx.shape.s
+		local show = seg(t, 0, 0.12)
+		for _, e in ipairs(fx.shell) do
+			if e.eye then
+				local a = (1 + 0.3 * (1 - seg(t, 0, 0.25))) * (1 - seg(t, 0.3, 0.55))
+				eye(e, head, s, a, show * (1 - seg(t, 0.5, 0.56)))
+			else
+				local tr = 0.3 + (1 - e.hn) * 0.7 + e.j * 0.1
+				local ul = clamp((t - tr) / 0.5, 0, 1)
+				bead(e, head, s, 1 - ul, show * (1 - seg(ul, 0.85, 1)), 1)
+			end
+		end
+		stepPool(head, seg(t, 0.45, 0.9) * (1 - seg(t, 1.5, 1.85)), t)
+	end
+
+	local function stop()
+		if not fx then return end
+		fx.folder:Destroy()
+		fx = nil
+	end
+
+	local function startFx(mode, head, h)
+		local folder = Instance.new("Folder")
+		folder.Name = "VenomMaskFX"
+		folder.Parent = newFolder()
+		local shape = headShape(head, h)
+		fx = { folder = folder, t = 0, mode = mode, shape = shape, shell = newShell(folder, shape), pool = newPool(folder) }
+	end
+
+	local function label()
+		M.paintState()
+	end
+
+	M.destroy = function()
+		stop()
+		baseDestroy()
+	end
+
+	M.toggle = function()
+		if not VO.maskOn then return baseToggle() end
+		local ch, hum = charParts()
+		if not M.enabled or not ch or M.dir ~= 0 then return end
+		if P.engaged or Z.g or Cl.isOn() or hum.Sit then
+			dbg("Pouse no chão para mexer na máscara")
+			return
+		end
+		local head = ch:FindFirstChild("Head")
+		if not head then return end
+		if not M.on then
+			local h = M.load()
+			if not h then dbg("não consegui carregar a máscara") return end
+			h.Transparency = 1
+			h.Parent = ch
+			local c0, c1 = M.fit(head, h)
+			h.CFrame = head.CFrame * c0 * c1:Inverse()
+			M.part = h
+			startFx("cover", head, h)
+			M.dir = 1
+			playSound(Config.SoundPull, 1, 0.45)
+		else
+			if not M.part then return end
+			local weld = M.part:FindFirstChild("MaskWeld")
+			if weld then weld:Destroy() end
+			M.part.Anchored = true
+			startFx("reveal", head, M.part)
+			M.dir = -1
+			playSound(Config.SoundPull, 0.8, 0.7)
+		end
+		M.on = not M.on
+		label()
+	end
+
+	M.step = function(dt)
+		if not fx then return baseStep(dt) end
+		local ch = charParts()
+		local head = ch and ch:FindFirstChild("Head")
+		local h = M.part
+		if not (head and h and h.Parent) then M.destroy() return end
+		local old = fx.t
+		fx.t += dt
+		local t = fx.t
+		local c0, c1 = M.fit(head, h)
+		h.CFrame = head.CFrame * c0 * c1:Inverse()
+
+		local nx = 0
+		if fx.mode == "cover" then
+			nx = 12 * seg(t, 0.1, 0.5) * (1 - seg(t, 1.2, 1.7))
+		else
+			nx = 12 * seg(t, 0.8, 1.1) * (1 - seg(t, 1.5, 1.9))
+		end
+		if not Rig or Rig.ch ~= ch then Rig = buildRig(ch) end
+		if Rig and Rig.J.neck then
+			local j = Rig.J.neck
+			j.Transform = j.Transform:Lerp(jointRot(j, angs(nx, 0, 0)), 0.85)
+		end
+
+		if fx.mode == "cover" then
+			stepCover(head, t)
+			h.Transparency = 1 - seg(t, 1.3, 1.5)
+			if old < 1.15 and t >= 1.15 then playSound("rbxasset://sounds/swordslash.wav", 0.4, 0.5) end
+			if t >= 0.95 then
+				M.worn = true
+				M.hideHead(ch)
+			end
+			if t >= 1.85 then
+				local weld = Instance.new("Weld")
+				weld.Name, weld.Part0, weld.Part1, weld.C0, weld.C1 = "MaskWeld", head, h, c0, c1
+				weld.Parent = h
+				h.Anchored, h.Transparency = false, 0
+				M.dir = 0
+				stop()
+			end
+		else
+			stepReveal(head, t)
+			h.Transparency = seg(t, 0.05, 0.25)
+			if t < 0.6 then M.hideHead(ch) elseif old < 0.6 then M.showHead() end
+			if t >= 1.9 then M.destroy() end
+		end
+	end
 end
 
 do
@@ -6436,6 +7350,7 @@ do
 	track(UIS.InputBegan:Connect(function(input, gp)
 		if gp then return end
 		local k = input.KeyCode
+		if Z.venom and Z.venom.on then return end -- Venom não tem mini bot
 		if k == DC.LaunchKey then
 			safeCall(Dr.toggleLaunch)
 		elseif k == DC.TargetKey then
@@ -6482,6 +7397,10 @@ do
 	buildPanel()
 
 	RunService:BindToRenderStep("SpiderDroneJXz", Enum.RenderPriority.Camera.Value + 2, function(dt)
+		-- modo Venom: esconde os botões e recolhe o mini bot
+		local venom = Z.venom ~= nil and Z.venom.on
+		if panel then panel.Visible = not venom end
+		if venom and D then pcall(Dr.reset) end
 		local ok, e = pcall(Dr.step, dt)
 		if not ok then
 			errN = errN + 1
@@ -6767,6 +7686,27 @@ do
 	g.btn.st.Text = "DESLIGADO"
 	Instance.new("UIScale", g.btn.face.Parent).Scale = 0.6
 
+	-- botão TENTÁCULOS (J): recolhe atrás das costas / solta de novo
+	Z.tentToggle = function()
+		if not (Z.venom and Z.venom.on) then return end
+		Z.tentHide = not Z.tentHide
+		Z.tbtn.st.Text = Z.tentHide and "GUARDADOS" or "SOLTOS"
+		Z.paint(Z.tbtn, not Z.tentHide)
+		playSound(Config.SoundShoot, 0.6, Z.tentHide and 0.45 or 0.6)
+	end
+	Z.tbtn = makeAbilityButton({
+		name = "Tentaculos",
+		label = "TENTÁCULOS",
+		key = "J",
+		x = -81,
+		y = -18,
+		onDown = function() safeCall(Z.tentToggle) end,
+	})
+	Z.tbtn.st.Text = "SOLTOS"
+	Z.paint(Z.tbtn, true)
+	Instance.new("UIScale", Z.tbtn.face.Parent).Scale = 0.6
+	Z.tbtn.face.Parent.Visible = false
+
 	do
 		local holder = g.btn.face:FindFirstChild("Icone")
 		local parts = {}
@@ -7014,6 +7954,7 @@ track(UIS.InputBegan:Connect(function(input, gp)
 	if input.KeyCode == Config.ClimbKey then safeCall(climbToggle) end
 	if input.KeyCode == Config.SprintKey then safeCall(sprintToggle) end
 	if input.KeyCode == Config.GlideKey then safeCall(Z.gl.toggle) end
+	if input.KeyCode == Enum.KeyCode.J then safeCall(Z.tentToggle) end
 end))
 track(UIS.InputEnded:Connect(function(input)
 	if input.KeyCode == Config.Key then swingRelease() end
@@ -7114,13 +8055,14 @@ _G.__SPIDER_JXZ_CLEANUP = function()
 	pcall(function() Z.sn.full:Destroy() end)
 	pcall(Z.mask.destroy)
 	pcall(Z.outfit.restore)
+	pcall(function() Z.venom.destroy() end)
 	_G.__SPIDER_JXZ_CLEANUP = nil
 end
 
 pcall(function()
 	game:GetService("StarterGui"):SetCore("SendNotification", {
 		Title = "Homem-Aranha",
-		Text = "Pronto! E = teia, R = dupla, T = puxar, G = sensor, F = esquivar, Q = escalar, P = planador de teia, Shift = sprint, Y = mini bot, U = alvo, I = controlar mini bot, V = camera 1a/3a.",
+		Text = "Pronto! E = teia, R = dupla, T = puxar, G = sensor, F = esquivar, Q = escalar, P = planador de teia, Shift = sprint, Y = mini bot, U = alvo, I = controlar mini bot, V = camera 1a/3a, ;venom = simbionte.",
 		Duration = 5,
 	})
 end)

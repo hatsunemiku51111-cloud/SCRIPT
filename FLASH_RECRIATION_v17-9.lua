@@ -1,9 +1,4 @@
--- =========================================================
--- FLASH UNIFICADO v18.0 (v98 - vibração: borrão, som com fade, 10 clones, vibração lenta na Speed Force)
--- Animações de corrida em 4 níveis + Velocímetro + Trails +
--- Efeitos de câmera
--- =========================================================
--- Se o script for executado de novo, desliga a versão anterior
+-- AVISO: NÃO ADICIONAR COMENTÁRIOS NO CÓDIGO DESTE SCRIPT.
 if shared.FlashUnload then pcall(shared.FlashUnload) end
 
 local ID_CONFIG = {
@@ -17,154 +12,140 @@ local ID_CONFIG = {
     JumpStanding = "rbxassetid://131814798893284",
     CrouchIdle  = "rbxassetid://104930844061263",
     CrouchWalk  = "rbxassetid://99452665172764",
-    ChargePose  = "rbxassetid://104930844061263", -- Postura Apex (espera do arranque)
+    ChargePose  = "rbxassetid://104930844061263",
     IdleVariant = "rbxassetid://82199315861193",
     Fall        = "rbxassetid://122194794537519",
 }
 
 local SETTINGS = {
-    -- Velocidade (controle do Flash)
     DefaultSpeed       = 16,
     MaxSpeed           = 1000,
     SpeedIncrement     = 10,
-    FlashStartSpeed    = 40,     -- velocidade ao ligar o modo Flash
-    BurstSpeed         = 250,    -- velocidade do arranque
-    TurboResetaVelocidade = false, -- false = quando o turbo desativa a velocidade PERMANECE (250); true = volta pra FlashStartSpeed (40)
-    ShockSoundId       = "rbxassetid://74149238738530",   -- som da onda de choque
-    DashSoundId        = "rbxassetid://126172750038425",  -- som do arranque
-    ShakeDuration      = 0.8,    -- tremor no arranque (s)
-    ShakePower         = 1,      -- força do tremor (1 = normal)
-    DebrisAmount       = 30,     -- detritos do arranque (reduza se travar)
+    FlashStartSpeed    = 40,
+    BurstSpeed         = 250,
+    TurboResetaVelocidade = false,
+    ShockSoundId       = "rbxassetid://74149238738530",
+    DashSoundId        = "rbxassetid://126172750038425",
+    ShakeDuration      = 0.8,
+    ShakePower         = 1,
+    DebrisAmount       = 30,
     BoomVolume         = 2,
     HoldInterval       = 0.12,
-    ResetTime          = 1.5,    -- Tempo para desacelerar ao desequipar
-    KeepSpeedOnUnequip = false,  -- true = continua rápido ao trocar de ferramenta
-    CrouchMaxSpeed     = 16,     -- Velocidade máxima agachado
-    AntiSlide          = true,   -- Para na hora ao soltar o controle
-    -- Controle total de velocidade (acaba com o deslize em velocidade alta)
-    ControleDe         = 20,         -- liga o controle quando a velocidade passa disso
-    RespostaAcel       = 30,         -- aceleração / curvas: maior = mais preso ao comando (math.huge = instantâneo)
-    RespostaFreio      = math.huge,  -- frenagem ao soltar o controle: math.huge = para na hora; ~15 = desliza um pouco
-    ControleNoAr       = 0,          -- 0 = mantém a inércia no ar; ~4 = permite curvar no ar
+    ResetTime          = 1.5,
+    KeepSpeedOnUnequip = false,
+    CrouchMaxSpeed     = 16,
+    AntiSlide          = true,
+    ControleDe         = 20,
+    RespostaAcel       = 30,
+    RespostaFreio      = math.huge,
+    ControleNoAr       = 0,
 
-    -- Animações (do mais rápido para o mais lento)
     RunAnimSpeed = 1.0,
-    -- SSRun fica mais rápido conforme a velocidade passa de AnimBoostDe (vale na Speed Force também)
-    AnimBoostDe    = 250,   -- a partir daqui a animação começa a acelerar
-    AnimBoostFator = 1.0,   -- 1.0 = proporcional (500 de velocidade = 2x mais rápida que a 250); 0.5 = metade disso
-    AnimBoostMax   = 4,     -- limite do multiplicador (4 = no máximo 4x a velocidade base do SSRun)
-    DebugAnim    = false,   -- true = imprime no output a animação de corrida e a velocidade real da track
+    AnimBoostDe    = 250,
+    AnimBoostFator = 1.0,
+    AnimBoostMax   = 4,
+    DebugAnim    = false,
     Tiers = {
-        { Name = "SSRun", Above = 80, AnimSpeed = 4.0, Loop = true, Boost = true },   -- 4x normal; na Speed Force vira 2x (SFAnimEscala = 0.5)
+        { Name = "SSRun", Above = 80, AnimSpeed = 4.0, Loop = true, Boost = true },
         { Name = "SRun",  Above = 45, AnimSpeed = 1.8, Restart = 0.9 },
         { Name = "MRun",  Above = 18, AnimSpeed = 1.3, Restart = 0.7 },
     },
 
-    -- Trails
-    TrailStart = 80,   -- = início do SSRun (antes 86: ficava um trecho com SSRun e sem trail)
+    TrailStart = 80,
     TrailFull  = 90,
     TrailAlpha = 0.5,
 
-    -- Câmera
-    FOVDinamico = true,                            -- FOV sobe com a velocidade (só no modo Flash)
-    FOVPontos   = { {18, 0}, {80, 15}, {250, 30} }, -- {velocidade, FOV extra}; interpola entre os pontos
-    RollMax     = 5,                               -- graus de inclinação nas curvas (0 desliga, negativo inverte)
+    FOVDinamico = true,
+    FOVPontos   = { {18, 0}, {80, 15}, {250, 30} },
+    RollMax     = 5,
 
-    -- Speed Force (tecla B / botão ⏳): câmera lenta só no cliente
-    SFEscala    = 0.2,    -- velocidade do mundo (0.2 = 20%)
-    SFMax       = 12,     -- segundos máximos de câmera lenta (o replay precisa de memória); depois volta sozinho
-    SFRetorno   = 4,      -- velocidade do replay ao voltar ao normal (x)
-    SFRaio      = 200,    -- alcance (studs) de personagens/objetos afetados
-    SFMaxPartes = 160,    -- limite de partes com replay (reduza se o celular travar)
-    SFFov       = 8,      -- FOV extra durante a Speed Force
-    SFVantagem  = 1.5,    -- quanto você fica mais rápido que o mundo, conforme sua velocidade (0 = igual ao mundo)
-    SFMeusEscala = 0.2,   -- sons, partículas, raios, trails e efeitos do arranque SEUS na Speed Force (0.2 = igual ao mundo)
-    SFAnimEscala = 0.5,   -- animação de corrida, sons e efeitos SEUS na Speed Force (0.5 = a animação 2x vira 1x)
-    SFVelRef    = 250,    -- velocidade em que a vantagem é total (com 250 e 1.5: você a 50% enquanto o mundo está a 20%)
+    SFEscala    = 0.2,
+    SFMax       = 12,
+    SFRetorno   = 4,
+    SFRaio      = 200,
+    SFMaxPartes = 160,
+    SFFov       = 8,
+    SFVantagem  = 1.5,
+    SFMeusEscala = 0.2,
+    SFAnimEscala = 0.5,
+    SFVelRef    = 250,
 
-    -- Dimensão da Speed Force (fenda no tecido temporal)
     DimAtiva     = true,
-    DimBotao     = 850,    -- a partir desta velocidade aparece o botão ABRIR SPEED FORCE DIMENSION
-    DimBotaoFica = 2,      -- segundos que o botão continua na tela se a velocidade cair
-    DimAbrir     = 0.7,    -- duração da fenda se rasgando depois de tocar no botão (s)
-    DimDistancia = 90,     -- distância da fenda à sua frente enquanto ela abre (studs)
-    DimDistLock  = 200,    -- ao rasgar, a fenda salta pra esta distância e fica fixa (você corre até ela)
-    DimTimeout   = 2,      -- segundos esperando você ENTRAR na fenda; passou disso sem entrar, ela fecha (s)
-    DimVidro     = false,  -- quebra de vidro na tela ao atravessar (desligada)
-    DimContorno  = false,  -- contorno em volta da fenda (bordas, rachaduras, raios, luzes correndo). false = só o espelho/interior
-    DimSomAbrir  = "rbxassetid://122252210397654",   -- som da fenda abrindo
-    DimFechar    = 0.9,    -- duração da fenda se fechando: as duas bordas costuram até o meio (s)
-    DimFendaTam  = 0.4,    -- tamanho da fenda (0.4 = 32 studs de altura; 0.25 = 20). Maior também ajuda a não sumir em gráfico baixo
-    DimFendaEstilo = "aleatorio", -- "aleatorio" | "rasgo" (Rasgo temporal) | "x" (Corte em X)
-    DimFendaTipo = "aleatoria", -- "aleatoria" | "de_pe" | "deitada" | "diagonal_esq" | "diagonal_dir" | "inclinada_esq" | "inclinada_dir"
-    DimFendaLuz  = false,  -- true = a fenda ilumina o chão e as paredes em volta
-    DimFendaVida = 1,      -- animação do interior (névoa girando, brilho pulsando). 0 = parado, 2 = bem forte
-    -- Quebra da realidade: a fenda estilhaça o mundo e, ao fechar, os pedaços se remontam
-    DimQuebraRealidade = true,  -- true = cacos viram pedaços do mundo e se remontam ao fechar; false = vidro azul que some (v87)
-    DimRemontagem      = 1.5,   -- duração do fechamento com remontagem (s); sem a quebra de realidade vale DimFechar
-    DimHitStop         = 0.1,   -- pausa de impacto antes dos cacos explodirem (s)
-    DimCacosCorMundo   = true,  -- cada caco pega a cor/material do que está atrás dele (false = vidro azul)
-    DimCacosSolda      = true,  -- ao encaixar, o caco pisca branco e solta faíscas
-    DimTrincas         = "breve", -- trincas em teia (a "grade"): "breve" = só no rasgo e somem logo após o estouro | "sempre" | "nunca"
-    DimAltura    = 7000,   -- altura (Y) onde a dimensão é montada (longe de tudo)
-    DimRaio      = 1100,    -- alcance dos riscos de velocidade da dimensão
-    DimStreaks   = 60,     -- riscos finos de velocidade (reduza se o celular travar)
-    DimNuvens    = 90,     -- nuvens do Big Bang (reduza para 60 se o celular travar)
-    DimEstrelas  = 5000,   -- estrelas do céu da dimensão (máx. 5000)
-    DimFluxo     = 120,    -- a Speed Force "corre" pra trás mesmo com você parado (studs/s)
-    DimRecentrar = 12000,  -- recentra o mundo da dimensão se você correr tão longe (evita perda de precisão)
+    DimBotao     = 850,
+    DimBotaoFica = 2,
+    DimAbrir     = 0.7,
+    DimDistancia = 90,
+    DimDistLock  = 200,
+    DimTimeout   = 2,
+    DimVidro     = false,
+    DimContorno  = false,
+    DimSomAbrir  = "rbxassetid://122252210397654",
+    DimFechar    = 0.9,
+    DimFendaTam  = 0.4,
+    DimFendaEstilo = "aleatorio",
+    DimFendaTipo = "aleatoria",
+    DimFendaLuz  = false,
+    DimFendaVida = 1,
+    DimQuebraRealidade = true,
+    DimRemontagem      = 1.5,
+    DimHitStop         = 0.1,
+    DimCacosCorMundo   = true,
+    DimCacosSolda      = true,
+    DimTrincas         = "breve",
+    DimAltura    = 7000,
+    DimRaio      = 1100,
+    DimStreaks   = 60,
+    DimNuvens    = 90,
+    DimEstrelas  = 5000,
+    DimFluxo     = 120,
+    DimRecentrar = 12000,
     DimTecla     = Enum.KeyCode.N,
-    DimAtalho    = true,   -- tecla N abre a fenda na hora (entrar / sair), mesmo sem velocidade
-    DimPrevia      = true, -- dentro da dimensão, a fenda de saída mostra uma prévia de onde você vai sair
-    DimPreviaRaio  = 170,  -- raio (studs) do mapa copiado em volta do ponto de saída
-    DimPreviaPecas = 300,  -- máximo de peças copiadas pra prévia (reduza se o celular travar)
-    DimTempestade  = false, -- tempestade de raios gigantes no céu da dimensão (DESLIGADA; true = volta a aparecer)
-    DimTempestadeRaios = 6,    -- raios ao mesmo tempo (reduza se o celular travar)
-    DimTempestadeForca = 1,    -- espessura dos raios (1 = padrão; 0.5 = mais finos)
-    DimCorrida     = true, -- fantasma com vida própria na dimensão
-    DimCorridaRaiosAzuis = true, -- true = raios de velocidade do fantasma azuis (combinam com ele); false = mesma cor dos seus
-    DimCorridaVel  = 40,   -- acima disso o fantasma considera que você está correndo
-    -- Aparição rara do fantasma
-    DimFantasmaVel       = 600,  -- surge a partir desta velocidade e fica até você cair abaixo dela
-    DimFantasmaChance    = 0.15, -- chance em cada sorteio (0.15 = 15%)
-    DimFantasmaSorteio   = 4,    -- segundos em alta velocidade entre um sorteio e outro
-    DimFantasmaDescanso  = 25,   -- depois que some, não volta antes disso (s)
-    DimFantasmaSumir     = 0.6,  -- duração do desaparecimento (s)
-    DimPreviaAoVivo = true, -- a saída na fenda é AO VIVO (jogadores, NPCs, carros, portas...). false = foto parada
-    DimPreviaFPS    = 30,   -- atualizações por segundo do ao vivo (20 se o celular travar)
-    DimPreviaFatias = 48,  -- faixas do espelho (mais = acompanha melhor cada curva; menos = mais leve. 24 se travar)
-    DimJanela       = true, -- a fenda de ENTRADA mostra a dimensão lá dentro (ViewportFrame)
-    DimJanelaFatias = 32,   -- faixas da janela de entrada (20 se o celular travar)
-    DimFaixaPreta   = 0.14, -- largura do contorno preto da fenda (studs). 0 = sem contorno
+    DimAtalho    = true,
+    DimPrevia      = true,
+    DimPreviaRaio  = 170,
+    DimPreviaPecas = 300,
+    DimTempestade  = true,
+    DimTempestadeRaios = 3,
+    DimTempestadeForca = 1,
+    DimCorrida     = true,
+    DimCorridaRaiosAzuis = true,
+    DimCorridaVel  = 40,
+    DimFantasmaVel       = 600,
+    DimFantasmaChance    = 0.15,
+    DimFantasmaSorteio   = 4,
+    DimFantasmaDescanso  = 25,
+    DimFantasmaSumir     = 0.6,
+    DimPreviaAoVivo = true,
+    DimPreviaFPS    = 30,
+    DimPreviaFatias = 48,
+    DimJanela       = true,
+    DimJanelaFatias = 32,
+    DimFaixaPreta   = 0.14,
 
-    -- Fendas aleatórias DENTRO da dimensão: surgem sozinhas e te levam a algum lugar do mapa
     DimFendasAtiva     = true,
-    DimFendasPrimeira  = 3,                 -- segundos até a 1ª fenda depois de entrar
-    DimFendasIntervalo = { 35, 50 },        -- sorteia o tempo (s) entre uma fenda e a próxima
-    DimFendasTempo     = 12,                -- segundos que cada fenda fica aberta esperando você (a normal é DimTimeout)
-    DimFendasDistMin   = 110,               -- a fenda aparece em QUALQUER direção (360°) a partir de você, nesta faixa de distância (studs)
+    DimFendasPrimeira  = 3,
+    DimFendasIntervalo = { 35, 50 },
+    DimFendasTempo     = 12,
+    DimFendasDistMin   = 110,
     DimFendasDistMax   = 260,
-    DimFendasSeta      = true,              -- triângulo Flash nas bordas da tela apontando pra fenda quando ela está fora da sua visão
-    DimFendasDestinos  = { "jogador", "lugar", "aleatorio" },  -- tipos de destino: "jogador" | "lugar" (ilhas/plataformas) | "aleatorio" (ponto qualquer)
-    DimFendasRaio      = 2500,              -- raio (studs) do sorteio de pontos aleatórios, a partir de onde você entrou
-    DimFendasTopo      = 2000,              -- altura (Y) de onde se procura o chão
-    DimFendasAreaMin   = 1500,              -- área mínima (X*Z) para uma peça contar como "lugar/ilha"
-    DimFendasAviso     = true,              -- notificação com o destino da fenda
-    DimFendasTecla     = Enum.KeyCode.M,    -- DENTRO da dimensão, força uma fenda aleatória na hora (teste)
-    DimFendasDebug     = true,              -- avisa no Output (F9) e na tela o que aconteceu com cada fenda
+    DimFendasSeta      = true,
+    DimFendasDestinos  = { "jogador", "lugar", "aleatorio" },
+    DimFendasRaio      = 2500,
+    DimFendasTopo      = 2000,
+    DimFendasAreaMin   = 1500,
+    DimFendasTecla     = Enum.KeyCode.M,
+    DimFendasDebug     = true,
 
-    -- Shiftlock (botão 🔒 ao lado dos outros, ou tecla L)
-    ShiftLockSuavidade   = 25,    -- velocidade com que o boneco gira até a câmera (0 = instantâneo)
-    ShiftLockTravarMouse = true,  -- PC: trava o mouse no centro enquanto ligado (false = só o boneco gira)
-    ShiftLockOffsetX     = 1.8,   -- câmera de ombro: desloca pro lado (+ direita, - esquerda, 0 = centralizada)
-    ShiftLockOffsetY     = 0.5,   -- altura extra da câmera no shiftlock
-    ShiftLockTransicao   = 4,     -- suavidade ao entrar/sair do shiftlock (menor = mais lento e suave)
-    ShiftLockSway        = 1,     -- intensidade do balanço realista (0 = desliga, 1 = normal, 2 = exagerado)
+    ShiftLockSuavidade   = 25,
+    ShiftLockTravarMouse = true,
+    ShiftLockOffsetX     = 1.8,
+    ShiftLockOffsetY     = 0.5,
+    ShiftLockTransicao   = 4,
+    ShiftLockSway        = 1,
 
-    -- Outros
     JumpPower         = 50,
     Enabled           = true,
-    FlashMode         = false,  -- começa com as animações normais
+    FlashMode         = false,
     CrouchEnabled     = false,
 }
 
@@ -175,9 +156,6 @@ local TRAIL_COLOR = ColorSequence.new({
     ColorSequenceKeypoint.new(1, Color3.fromRGB(255, 170, 0)),
 })
 
--- =========================================================
--- SERVIÇOS E ESTADO
--- =========================================================
 local Players = game:GetService("Players")
 local TweenService = game:GetService("TweenService")
 local RunService = game:GetService("RunService")
@@ -193,23 +171,21 @@ local Character, Humanoid, Animator
 local originalIDs = {}
 local originalFOV = 70
 local fovBonus, fovPunch, fovAplicado, rollAtual = 0, 0, false, 0
-local fovSF = 0          -- FOV extra da Speed Force
-local fovDim, shakeDim = 0, 0   -- FOV e tremor extras da fenda da dimensão
-local fovZoom, rolDimAlvo, rolDimAtual = 0, 0, 0   -- zoom elástico do rasgo e giro (roll) da câmera ao cruzar a fenda
-local SpeedForce         -- definido mais abaixo
+local fovSF = 0
+local fovDim, shakeDim = 0, 0
+local fovZoom, rolDimAlvo, rolDimAtual = 0, 0, 0
+local SpeedForce
 local baseSpeed = SETTINGS.DefaultSpeed
 
--- velocidade
 local speedValue = SETTINGS.DefaultSpeed
 local speedEquipped = false
-local rampRate = 0           -- > 0 enquanto desacelera
+local rampRate = 0
 local lastApplied = nil
-local horizSpeed = 0         -- leitura única usada por TODO o script
+local horizSpeed = 0
 local shownSpeed = 0
 local holdDirection = 0
 local holdTimer = 0
 
--- animações / ações
 local trackCache = {}
 local Arrancada = { turbo = false, armada = false, parado = false, ocupado = false, pose = nil, tremorAte = 0 }
 local activeTier = nil
@@ -219,13 +195,12 @@ local idleToken = 0
 local isIdle = false
 local activeJumpTrack = nil
 
--- efeitos
 local trailAlpha = 0
 local trails = {}
 local alive = true
 
-local connections = {}       -- duram o script inteiro
-local charConnections = {}   -- duram um personagem
+local connections = {}
+local charConnections = {}
 local function keep(connection, list)
     table.insert(list or connections, connection)
     return connection
@@ -236,9 +211,6 @@ local function disconnectAll(list)
 end
 
 
--- =========================================================
--- ANIMAÇÕES (tracks carregadas uma vez por personagem)
--- =========================================================
 local function loadAnim(animationId)
     if not Animator then return nil end
     if not trackCache[animationId] then
@@ -304,7 +276,6 @@ local function updateRunAnimation()
     local tier = nil
     if SETTINGS.Enabled and SETTINGS.FlashMode and not SETTINGS.CrouchEnabled and not Arrancada.armada then
         for _, t in ipairs(SETTINGS.Tiers) do
-            -- histerese: o nível atual só cai 4 abaixo do limite (evita piscar Stop/Play perto de 80)
             local limit = (t == activeTier) and (t.Above - 4) or t.Above
             if horizSpeed > limit then tier = t break end
         end
@@ -321,8 +292,6 @@ local function updateRunAnimation()
         if not track then return end
         track.Looped = tier.Loop == true
         track.Priority = Enum.AnimationPriority.Movement
-        -- com Loop a animação nunca é reiniciada no meio (sem corte)
-        -- Speed Force: a animação toca na escala da Speed Force (2x normal -> 1x)
         local kAnim = SpeedForce and SpeedForce.escalaAnim() or 1
         local boost = 1
         if tier.Boost and shownSpeed > SETTINGS.AnimBoostDe then
@@ -330,18 +299,15 @@ local function updateRunAnimation()
                 SETTINGS.AnimBoostMax)
         end
         local alvo = tier.AnimSpeed * boost * kAnim
-        if SpeedForce then SpeedForce.reservadas[track] = true end   -- o animarJogador não mexe nesta track
+        if SpeedForce then SpeedForce.reservadas[track] = true end
         if not track.IsPlaying or (not tier.Loop and os.clock() - lastTierPlay >= tier.Restart) then
             if track.IsPlaying then track:Stop(0) end
             track:Play(0.1, 1, alvo)
             lastTierPlay = os.clock()
         end
-        -- garante a velocidade (4x no SSRun) mesmo se a track já estava tocando/fading
         if math.abs(track.Speed - alvo) > 0.01 then
             track:AdjustSpeed(alvo)
         end
-        -- o Animate do Roblox toca Run/Walk ao mesmo tempo (e acelera pela velocidade): isso se mistura
-        -- com o SSRun e esconde o 2x. Enquanto o nível está ativo, essas tracks ficam com peso 0.
         if Animator then
             for _, outra in ipairs(Animator:GetPlayingAnimationTracks()) do
                 if outra ~= track and outra.Animation then
@@ -364,7 +330,6 @@ local function updateRunAnimation()
             end
         end
     elseif Animator then
-        -- corrida normal (tocada pelo Animate do Roblox)
         local kAnim = SpeedForce and SpeedForce.escalaAnim() or 1
         for _, track in ipairs(Animator:GetPlayingAnimationTracks()) do
             local aid = track.Animation and track.Animation.AnimationId
@@ -373,29 +338,23 @@ local function updateRunAnimation()
                 track:AdjustSpeed(SETTINGS.RunAnimSpeed * kAnim)
             end
             if (aid == ID_CONFIG.Run or aid == ID_CONFIG.Walk) and track.WeightTarget < 1 then
-                track:AdjustWeight(1, 0.1)   -- saiu do nível: devolve o peso que o SSRun tirou
+                track:AdjustWeight(1, 0.1)
             end
         end
     end
 end
 
--- =========================================================
--- VELOCIDADE: um único lugar decide o WalkSpeed
--- =========================================================
 local function targetSpeed()
-    if Arrancada.armada then return 0 end   -- carregando o arranque: o boneco fica parado na pose
+    if Arrancada.armada then return 0 end
     local speed = speedValue
     if SETTINGS.CrouchEnabled then speed = math.min(speed, SETTINGS.CrouchMaxSpeed) end
-    if SpeedForce then speed *= SpeedForce.escalaJogador() end   -- Speed Force: você também fica lento
+    if SpeedForce then speed *= SpeedForce.escalaJogador() end
     return speed
 end
 
 local function updateMovementStats(force)
     if not Humanoid then return end
     local speed = targetSpeed()
-    -- escreve quando o alvo muda OU quando o jogo/outro script mexeu no WalkSpeed
-    -- (antes só comparava com lastApplied: se o jogo resetasse o WalkSpeed, a velocidade
-    --  ficava baixa até você mudar o valor manualmente -> sem trail e sem SSRun)
     if force or speed ~= lastApplied or math.abs(Humanoid.WalkSpeed - speed) > 0.01 then
         Humanoid.WalkSpeed = speed
         lastApplied = speed
@@ -422,7 +381,6 @@ local function preventSliding(root, dt)
         taxa = SETTINGS.ControleNoAr
     end
     if taxa <= 0 then return end
-    -- a velocidade horizontal segue o comando (direção x WalkSpeed); o Y (pulo/queda/rampa) fica intocado
     local v = root.AssemblyLinearVelocity
     local atual = Vector3.new(v.X, 0, v.Z)
     local alvo = movendo and dir * Humanoid.WalkSpeed or Vector3.zero
@@ -431,15 +389,11 @@ local function preventSliding(root, dt)
     root.AssemblyLinearVelocity = Vector3.new(nova.X, v.Y, nova.Z)
 end
 
--- =========================================================
--- TRAILS
--- =========================================================
-local trailK = 0   -- 0 = força reaplicar o Lifetime na próxima atualização
+local trailK = 0
 local function setupTrails(char)
     trailK = 0
     table.clear(trails)
     trailAlpha = 0
-    -- remove sobras de uma montagem anterior (evita trails duplicados)
     for _, d in ipairs(char:GetDescendants()) do
         if d.Name:match("^SpeedTrail") or d.Name:match("^FlashTrailAtt") then d:Destroy() end
     end
@@ -472,7 +426,6 @@ end
 
 local trailCheck = 0
 local function updateTrails(dt)
-    -- se os membros ainda não existiam no spawn (ou o avatar foi recarregado), refaz os trails
     trailCheck += dt
     if trailCheck >= 1 then
         trailCheck = 0
@@ -481,7 +434,6 @@ local function updateTrails(dt)
             setupTrails(Character)
         end
     end
-    -- Speed Force: o rastro dura mais (o tempo dele passa mais devagar)
     local kEf = math.max(SpeedForce and SpeedForce.escalaMeus() or 1, 0.05)
     if kEf ~= trailK then
         trailK = kEf
@@ -501,9 +453,6 @@ local function updateTrails(dt)
     for _, trail in ipairs(trails) do trail.Transparency = sequence end
 end
 
--- =========================================================
--- ANIMATE
--- =========================================================
 local function safeSet(animate, path, id)
     local obj = animate
     for i, key in ipairs(path) do
@@ -555,7 +504,6 @@ local function setAnims()
             Walk = ID_CONFIG.Walk, Run = ID_CONFIG.Run,
             Fall = ID_CONFIG.Fall
         }
-        -- fora do modo Flash: animações do boneco (só o idle continua)
         if not SETTINGS.FlashMode then
             ids.Walk, ids.Run = originalIDs.Walk, originalIDs.Run
             ids.Fall = originalIDs.Fall
@@ -577,9 +525,6 @@ local function setAnims()
     updateMovementStats()
 end
 
--- =========================================================
--- RAIOS (só ligam no modo Flash)
--- =========================================================
 if shared.RaiosBeamStop then pcall(shared.RaiosBeamStop) shared.RaiosBeamStop = nil end
 
 local Raios = (function()
@@ -589,37 +534,34 @@ local Raios = (function()
 	local CFG = {
 		Cor = Color3.fromRGB(255, 190, 40),
 		Nucleo = Color3.fromRGB(255, 255, 220),
-		VelAparecer = 70,    -- acima disso só os raios de movimento; abaixo, os parados continuam
-		VelMistura = 45,     -- a partir daqui os raios de movimento começam a sair (junto com os parados)
-		Raios = 16,          -- total na reserva; reduza se o celular travar
-		Pontos = 13,         -- quebras do zigue-zague
-		VelMin = 12,         -- velocidade pra frente que ativa o modo ambiente
-		RaiosParado = 3,     -- quantos raios parado
-		PausaParado = 0.5,   -- pausa máxima entre raios parado (s)
-		RaiosPorMembro = 2,  -- máximo de raios por braço/perna/torso em movimento
+		VelAparecer = 70,
+		VelMistura = 45,
+		Raios = 16,
+		Pontos = 13,
+		VelMin = 12,
+		RaiosParado = 3,
+		PausaParado = 0.5,
+		RaiosPorMembro = 2,
 		PausaMembroMin = 0.08,
 		PausaMembroMax = 0.3,
-		FadeSaida = 0.45,    -- fade ao diminuir a velocidade (s)
-		VelParar = 8,        -- abaixo disso volta pro modo parado
-		Transicao = 0.7,     -- tempo da transição (s)
+		FadeSaida = 0.45,
+		VelParar = 8,
+		Transicao = 0.7,
 		FadeEntrada = 0.15,
-		AberturaAlta = 3,    -- abertura do arco só em alta velocidade
-		VelAlta = 30,        -- a partir daqui estica, espalha e dura mais
-		Alcance = 28,        -- busca de superfícies
-		Esticar = 45,        -- acima disso o raio apaga
-		-- RAIOS DENTRO DO SPEEDTRAIL (ligam junto com o trail, TrailStart)
+		AberturaAlta = 3,
+		VelAlta = 30,
+		Alcance = 28,
+		Esticar = 45,
 		NoTrail = true,
-		TrailChance = 0.65,  -- fração dos raios dos braços/pernas que vai pro trail (o resto toca o ambiente)
-		TrailTremor = 0.6,   -- quanto o raio treme dentro da fita (studs)
-		-- CONTATO COM O AMBIENTE
-		Rastejo = true,      -- arco que corre pela parede/chão/teto a partir do contato
-		Faiscas = true,      -- faíscas e clarão no contato
-		LuzNoMapa = false,   -- true = o raio ilumina o cenário (PointLight); false = só o brilho do próprio raio
-		-- EFEITO DE CORDA: o meio do raio fica preso ao corpo por uma mola e arrasta/balança nas curvas (igual Trail)
-		Corda = true,        -- liga/desliga o efeito de corda
-		CordaRigidez = 600,  -- mais alto = corda mais dura (acompanha rápido); mais baixo = mais solta e arrastada
-		CordaAmort = 50,     -- mais baixo = balança mais depois da curva (chicote); mais alto = para seco
-		CordaMax = 3,        -- o quanto (studs) o meio do raio pode ficar pra trás do caminho reto
+		TrailChance = 0.65,
+		TrailTremor = 0.6,
+		Rastejo = true,
+		Faiscas = true,
+		LuzNoMapa = false,
+		Corda = true,
+		CordaRigidez = 600,
+		CordaAmort = 50,
+		CordaMax = 3,
 	}
 
 	local rng = Random.new()
@@ -629,10 +571,8 @@ local Raios = (function()
 	local veloz = false
 	local proxNasc = 0
 	local modoCorrendo, tModo = false, 0
-	local taAtual = 0   -- intensidade do rastro usada pelos raios (do jogador ou do fantasma)
+	local taAtual = 0
 
-	-- cada membro é um emissor próprio em movimento
-	-- lado: -1 esquerda, 1 direita, 0 sorteia | cima: faixa vertical da direção do raio
 	local MEMBROS = {
 		{ nome = "BracoE", lado = -1, cima = { -1, 0.35 }, prox = 0 },
 		{ nome = "BracoD", lado = 1, cima = { -1, 0.35 }, prox = 0 },
@@ -672,7 +612,6 @@ local Raios = (function()
 			bolt.core[s] = novoBeam(bolt.atts[s], bolt.atts[s + 1], CFG.Nucleo, 1)
 			bolt.core[s].ZOffset = 0.05
 		end
-		-- rastejo na superfície
 		bolt.ratts, bolt.rbeams = {}, {}
 		for p = 1, 6 do
 			local a = Instance.new("Attachment")
@@ -683,7 +622,6 @@ local Raios = (function()
 		for s = 1, 5 do
 			bolt.rbeams[s] = novoBeam(bolt.ratts[s], bolt.ratts[s + 1], CFG.Nucleo, 1)
 		end
-		-- clarão e faíscas no contato (ficam na última ponta do raio)
 		local ponta = bolt.atts[CFG.Pontos]
 		local luz = Instance.new("PointLight")
 		luz.Color, luz.Range, luz.Shadows, luz.Enabled = CFG.Cor, 12, false, false
@@ -716,7 +654,6 @@ local Raios = (function()
 		return nil
 	end
 
-	-- devolve todas as partes e também separadas por membro (R6 e R15)
 	local function partesCorpo(char)
 		local t, grupos = {}, {}
 		for _, p in ipairs(char:GetChildren()) do
@@ -732,7 +669,6 @@ local Raios = (function()
 		return t, grupos
 	end
 
-	-- ponto aleatório na superfície de uma parte (offset local)
 	local function naPele(part)
 		local h = part.Size / 2
 		local v = Vector3.new(rand(-h.X, h.X), rand(-h.Y, h.Y), rand(-h.Z, h.Z))
@@ -744,7 +680,6 @@ local Raios = (function()
 		return v
 	end
 
-	-- "radar": quais superfícies existem em volta agora (chão, teto, parede esquerda/direita)
 	local radar, proxRadar = {}, 0
 	local PESOS = {
 		Braco = { chao = 1, teto = 2, parede = 6 },
@@ -771,7 +706,6 @@ local Raios = (function()
 		end
 	end
 
-	-- escolhe uma superfície pro membro e devolve o ponto de contato (um pouco atrás do corpo)
 	local function contato(origem, root, params, membro, lado)
 		local peso = PESOS[membro:sub(1, 5)]
 		local opcoes, total = {}, 0
@@ -801,7 +735,6 @@ local Raios = (function()
 		return nil
 	end
 
-	-- histórico de posições dos braços/pernas: é o mesmo caminho que o SpeedTrail desenha
 	local hist = {}
 	local function gravar(grupos, agora)
 		for nome, lista in pairs(grupos) do
@@ -821,7 +754,7 @@ local Raios = (function()
 		b.p0 = partes[rng:NextInteger(1, #partes)]
 		b.p1, b.o1, b.mundo, b.normal = nil, nil, nil, nil
 		b.atras, b.rapido, b.membro = true, true, membro.nome
-		b.f = rand(0.15, 0.85)   -- altura dentro da fita (0 = base, 1 = topo)
+		b.f = rand(0.15, 0.85)
 		b.abertura = 0
 		b.corda, b.cordaV = nil, nil
 		b.luz.Enabled = false
@@ -842,7 +775,6 @@ local Raios = (function()
 				b.zig[i] = { randVec() * CFG.TrailTremor * (i == 1 and 0.3 or 1), rand(-0.3, 0.3) }
 			end
 		end
-		-- quanto da fita o raio percorre: cresce com a velocidade
 		local cobre = 0.4 * (0.4 + 0.55 * math.clamp((vel - SETTINGS.TrailStart) / 150, 0, 1))
 		local j = 1
 		for i = 1, n do
@@ -875,7 +807,7 @@ local Raios = (function()
 		b.p0 = partes[rng:NextInteger(1, #partes)]
 		b.o0 = naPele(b.p0)
 		b.atras = correndo
-		b.look = root.CFrame.LookVector    -- direção do corpo no nascimento (o raio não gira junto nas curvas)
+		b.look = root.CFrame.LookVector
 		b.right = root.CFrame.RightVector
 		b.rapido = rapido
 		local abre = rapido and 1.2 or 1
@@ -900,7 +832,6 @@ local Raios = (function()
 			b.mundo, b.normal = contato(origem, root, params, b.membro, b.lado)
 		end
 
-		-- Dimensão da Speed Force: o chão é invisível e não há superfícies, então cria o ponto de impacto
 		if correndo and not b.mundo and root.Position.Y > SETTINGS.DimAltura - 200 then
 			local origem = b.p0.CFrame:PointToWorldSpace(b.o0)
 			local cf = root.CFrame
@@ -910,12 +841,12 @@ local Raios = (function()
 			b.mundo = Vector3.new(alvo.X, math.max(alvo.Y, SETTINGS.DimAltura + 0.1), alvo.Z)
 		end
 
-		if correndo and not b.mundo then -- em movimento só liga no ambiente
+		if correndo and not b.mundo then
 			b.vida = 0
 			return
 		end
 
-		if not b.mundo then -- parado: liga corpo a corpo
+		if not b.mundo then
 			b.p1 = partes[rng:NextInteger(1, #partes)]
 			b.o1 = naPele(b.p1)
 			if correndo then
@@ -943,7 +874,7 @@ local Raios = (function()
 		b.vida = 0
 		for _, beam in ipairs(b.rbeams) do beam.Enabled = false end
 		b.luz.Enabled = false
-		b.corda, b.cordaV = nil, nil   -- a corda recomeça do zero no próximo raio
+		b.corda, b.cordaV = nil, nil
 	end
 
 	local function desenhar(b, root, agora, chao)
@@ -969,12 +900,10 @@ local Raios = (function()
 		end
 
 		local n = CFG.Pontos
-		-- sorteia um novo formato quebrado várias vezes por segundo
 		if agora >= b.prox then
 			b.prox = agora + rand(0.04, 0.08)
 			b.zig = {}
 			b.zig[1], b.zig[n] = Vector3.zero, Vector3.zero
-			-- quebra grande no meio e cada vez menor nas divisões (raio fractal)
 			local function quebrar(i, j, amp)
 				if j - i < 2 then return end
 				local m = (i + j) // 2
@@ -982,7 +911,6 @@ local Raios = (function()
 				quebrar(i, m, amp * 0.75)
 				quebrar(m, j, amp * 0.75)
 			end
-			-- rastejo: caminho quebrado colado na superfície, correndo pra trás
 			if CFG.Rastejo and b.normal then
 				local nrm = b.normal
 				local tang = -b.look - nrm * (-b.look):Dot(nrm)
@@ -998,7 +926,6 @@ local Raios = (function()
 			quebrar(1, n, b.mundo and math.clamp(dist * 0.09, 0.4, 3.5) or 0.4)
 		end
 
-		-- caminho base (curva suave, sem zigue-zague)
 		local base = {}
 		for i = 1, n do
 			local t = (i - 1) / (n - 1)
@@ -1006,8 +933,6 @@ local Raios = (function()
 			base[i] = A * u^3 + C1 * 3 * u * u * t + C2 * 3 * u * t * t + B * t^3
 		end
 
-		-- EFEITO DE CORDA: cada ponto do meio é uma mola presa ao caminho base.
-		-- As pontas ficam fixas (corpo e alvo); o meio fica pra trás e balança quando você curva.
 		local corda = base
 		if CFG.Corda then
 			if not b.corda then
@@ -1027,7 +952,6 @@ local Raios = (function()
 			v[1], v[n] = Vector3.zero, Vector3.zero
 			for _ = 1, sub do
 				for i = 2, n - 1 do
-					-- perto das pontas a corda é mais dura; no meio é mais solta (arrasta mais)
 					local t = (i - 1) / (n - 1)
 					local solta = 1 - 0.55 * math.sin(math.pi * t)
 					local k = CFG.CordaRigidez * solta
@@ -1035,7 +959,6 @@ local Raios = (function()
 					x[i] += v[i] * h
 				end
 			end
-			-- limita o desvio pra corda nunca ficar muito longe do caminho
 			for i = 2, n - 1 do
 				local off = x[i] - base[i]
 				if off.Magnitude > maxDesvio then
@@ -1051,7 +974,6 @@ local Raios = (function()
 			if i > 1 and i < n then
 				p += b.zig[i]
 				if b.atras then
-					-- espelha pontos que ficariam na frente, usando o plano do nascimento (só acompanha a posição)
 					local z = (p - centro):Dot(b.look)
 					if z > 0 then p = p - b.look * (2 * z) end
 				end
@@ -1089,7 +1011,7 @@ local Raios = (function()
 			end
 		end
 		if CFG.Faiscas then
-			if CFG.LuzNoMapa then   -- luz que o raio acende no cenário (desligada); os raios continuam brilhantes
+			if CFG.LuzNoMapa then
 				b.luz.Brightness = 2.5 * fade
 				b.luz.Enabled = true
 			end
@@ -1102,30 +1024,27 @@ local Raios = (function()
 		end
 	end
 
-	-- ---------- SOM DOS RAIOS EM MOVIMENTO ----------
-	-- toca enquanto os raios de movimento estão ativos: uma passada normal, outra "invertida", e assim por diante,
-	-- com crossfade (a próxima começa enquanto a atual some) e fade geral ao ligar/desligar
 	local SOM = {
-		id = "rbxassetid://9116273112",   -- Lightning Flashes Quick Electrical Bursts 19
-		idInvertido = nil,   -- se você tiver o MESMO som já revertido (rbxassetid://...), coloque aqui: toca o áudio de verdade ao contrário
+		id = "rbxassetid://9116273112",
+		idInvertido = nil,
 		vol = 0.04,
-		tom = 1.4,           -- tonalidade (pitch): 1 = original, menor = mais grave, maior = mais agudo
-		xfade = 0.35,        -- duração da transição entre uma passada e outra (s)
-		fadeEntrada = 0.15,  -- fade ao começar a correr (s)
-		fadeSaida = 0.45,    -- fade ao parar de correr (s)
+		tom = 1.4,
+		xfade = 0.35,
+		fadeEntrada = 0.15,
+		fadeSaida = 0.45,
 	}
 	local somRaios = { faixas = {}, geral = 0, ligado = false, n = 0, t = os.clock() }
 
 	local function iniciarFaixa(root)
 		somRaios.n += 1
-		local inv = somRaios.n % 2 == 0   -- 1ª normal, 2ª invertida, 3ª normal...
+		local inv = somRaios.n % 2 == 0
 		local snd = Instance.new("Sound")
 		snd.Name = "FlashRaioSom"
 		snd.SoundId = (inv and SOM.idInvertido) or SOM.id
 		snd.Volume = 0
 		snd.RollOffMaxDistance = 300
 		local pitch = Instance.new("PitchShiftSoundEffect")
-		pitch.Octave = SOM.tom   -- muda só o tom, sem mudar a duração
+		pitch.Octave = SOM.tom
 		pitch.Parent = snd
 		snd.Parent = root
 		snd:Play()
@@ -1161,25 +1080,22 @@ local Raios = (function()
 			local snd = f.s
 			local len = snd.TimeLength > 0 and snd.TimeLength or 3
 			local pos = snd.TimePosition
-			local xf = math.min(SOM.xfade, len * 0.4)   -- som curto: a transição nunca passa de 40% da duração
+			local xf = math.min(SOM.xfade, len * 0.4)
 			local acabou = (t - f.t0 > 0.5 and not snd.IsPlaying) or (t - f.t0 > len + 3)
 			if acabou or not snd.Parent then
 				snd:Destroy()
 				table.remove(faixas, i)
 			else
-				-- crossfade: entra rápido, sai nos últimos xfade segundos
 				local ent = math.clamp(pos / xf, 0, 1)
 				local sai = math.clamp((len - pos) / xf, 0, 1)
 				local env = math.min(ent, sai)
 				if f.inv and not f.real then
-					-- sem asset revertido: imita o "reverse" com swell crescente + afinação subindo
 					local k = math.clamp(pos / len, 0, 1)
 					env = math.min(env * (0.2 + 0.8 * k * k), 1)
 					snd.PlaybackSpeed = 0.8 + 0.3 * k
 				end
 				snd.Volume = SOM.vol * env * somRaios.geral
 
-				-- a próxima passada (normal/invertida) começa durante a saída desta
 				if not f.proximo and querTocar and root and pos >= len - xf then
 					f.proximo = true
 					iniciarFaixa(root)
@@ -1188,9 +1104,7 @@ local Raios = (function()
 		end
 	end
 
-	local relogio = os.clock()   -- relógio dos raios: anda mais devagar na Speed Force
-	-- um "passo" do sistema de raios. char = boneco (o seu ou o clone do fantasma).
-	-- ext (só fantasma) = { vel, frente, ta }: o clone é ancorado, então a velocidade e o rastro vêm da gravação.
+	local relogio = os.clock()
 	local function passo(dt, char, ext)
 		if not ext then dt = dt * math.max(SpeedForce and SpeedForce.escalaMeus() or 1, 0.05) end
 		relogio += dt
@@ -1198,8 +1112,7 @@ local Raios = (function()
 		local hum = char and char:FindFirstChildOfClass("Humanoid")
 		local partes, grupos = {}, {}
 		if char then partes, grupos = partesCorpo(char) end
-		-- margem pequena pra não piscar quando a velocidade oscila perto de 70
-		local kJog = ext and 1 or math.max(SpeedForce and SpeedForce.escalaJogador() or 1, 0.05)   -- Speed Force: velocidade nominal
+		local kJog = ext and 1 or math.max(SpeedForce and SpeedForce.escalaJogador() or 1, 0.05)
 		local vel = ext and ext.vel or (root and (root.AssemblyLinearVelocity * Vector3.new(1, 0, 1)).Magnitude / kJog or 0)
 		veloz = vel >= CFG.VelAparecer - (veloz and 5 or 1)
 
@@ -1221,13 +1134,10 @@ local Raios = (function()
 
 		local frente = ext and ext.frente or (root.AssemblyLinearVelocity:Dot(root.CFrame.LookVector) / kJog)
 		local agora = relogio
-		-- folga entre ligar e desligar pra não ficar piscando entre os modos
-		-- modo movimento: liga ao chegar perto de 70 (VelMistura) e desliga 5 abaixo disso
 		local quer = frente > (modoCorrendo and CFG.VelMistura - 5 or CFG.VelMistura)
 		if quer ~= modoCorrendo then
 			modoCorrendo, tModo = quer, agora
 			proxNasc = agora
-			-- começo dessincronizado pra cada membro
 			for _, m in ipairs(MEMBROS) do m.prox = agora + rand(0, 0.3) end
 		end
 		local correndo = modoCorrendo
@@ -1246,15 +1156,12 @@ local Raios = (function()
 		if comTrail then gravar(grupos, agora) else table.clear(hist) end
 
 		local rapido = frente > CFG.VelAlta
-		-- 0 = começo da mistura, 1 = já em 70: controla quantos raios de movimento saem
 		local mistura = math.clamp((vel - CFG.VelMistura) / (CFG.VelAparecer - CFG.VelMistura), 0.15, 1)
 
 		local vivos, porMembro = 0, {}
 		for _, b in ipairs(bolts) do
 			if b.vida > 0 then
 				b.idade += dt
-				-- raio de movimento some quando sai do modo movimento;
-				-- raio parado some quando passa de VelAparecer (só movimento a partir daí)
 				local deveFicar
 				if b.atras then deveFicar = correndo else deveFicar = not veloz end
 				if not deveFicar and not b.saindo then
@@ -1265,7 +1172,7 @@ local Raios = (function()
 				if b.idade >= b.vida or (b.trilha and not comTrail) or not b.p0.Parent or (b.p1 and not b.p1.Parent) then
 					esconder(b)
 				elseif not b.saindo then
-					if not b.atras then vivos += 1 end   -- só conta os parados
+					if not b.atras then vivos += 1 end
 					if b.membro then porMembro[b.membro] = (porMembro[b.membro] or 0) + 1 end
 				end
 			end
@@ -1279,7 +1186,6 @@ local Raios = (function()
 		end
 
 		if correndo then
-			-- cada membro tem seu próprio relógio: podem soltar raios ao mesmo tempo
 			local maximo = math.max(1, math.ceil(CFG.RaiosPorMembro * rampa * mistura))
 			for _, m in ipairs(MEMBROS) do
 				local lista = grupos[m.nome]
@@ -1293,16 +1199,14 @@ local Raios = (function()
 					end
 					if b.vida > 0 then
 						b.abertura *= 0.3 + 0.7 * rampa
-						-- perto da faixa de mistura saem menos raios (pausa maior)
 						m.prox = agora + rand(CFG.PausaMembroMin, CFG.PausaMembroMax) * (1 + (1 - mistura) * 4)
 					else
-						m.prox = agora + 0.12 -- não achou superfície, tenta de novo
+						m.prox = agora + 0.12
 					end
 				end
 			end
 		end
 
-		-- raios parados: continuam mesmo em movimento, até passar de VelAparecer
 		if not veloz and agora >= proxNasc and vivos < CFG.RaiosParado then
 			local b = livre()
 			if b then
@@ -1338,7 +1242,7 @@ local Raios = (function()
 			b.fx.Color = ColorSequence.new(cor)
 		end
 	end
-	local ghosts = {}   -- contextos de fantasmas: acompanham a cor do traje
+	local ghosts = {}
 	local function setCor(cor, nucleo)
 		CFG.Cor, CFG.Nucleo = cor, nucleo
 		pintar(bolts, cor, nucleo)
@@ -1348,9 +1252,6 @@ local Raios = (function()
 	end
 	local function cores() return CFG.Cor, CFG.Nucleo end
 
-	-- ---------- RAIOS PARA OUTROS BONECOS (fantasma da corrida) ----------
-	-- Cada contexto tem a SUA reserva de raios e o SEU estado, mas roda o mesmo código dos seus raios:
-	-- raios dos membros, dentro do rastro, corda, contato, faíscas. Por isso ficam idênticos.
 	local function novoContexto(n, cor, nucleo)
 		local membros = {}
 		for i, m in ipairs(MEMBROS) do membros[i] = { nome = m.nome, lado = m.lado, cima = m.cima, prox = 0 } end
@@ -1366,7 +1267,6 @@ local Raios = (function()
 
 	local function passoExterno(c, char, dt, ext)
 		if not c or not char or not char.Parent then return end
-		-- guarda o estado dos SEUS raios, carrega o do fantasma, roda um passo e devolve tudo
 		local sb, sh, sr, sm, se, sv, sp, smc, st, spr, srl, sta =
 			bolts, hist, radar, MEMBROS, escondido, veloz, proxNasc, modoCorrendo, tModo, proxRadar, relogio, taAtual
 		bolts, hist, radar, MEMBROS = c.bolts, c.hist, c.radar, c.membros
@@ -1406,9 +1306,6 @@ local Raios = (function()
 	}
 end)()
 
--- =========================================================
--- INTERFACE
--- =========================================================
 local oldGui = GuiParent:FindFirstChild("CustomAnimGui")
 if oldGui then oldGui:Destroy() end
 
@@ -1429,7 +1326,6 @@ local function round(obj, radius)
     make("UICorner", { CornerRadius = UDim.new(0, radius) }, obj)
 end
 
--- Botões horizontais: Crouch e Flash
 local ButtonsFrame = make("Frame", {
     Size = UDim2.new(0, 280, 0, 70), Position = UDim2.new(1, -290, 0, 10), BackgroundTransparency = 1,
 }, MainGui)
@@ -1439,13 +1335,10 @@ make("UIListLayout", {
     VerticalAlignment = Enum.VerticalAlignment.Center,
 }, ButtonsFrame)
 
--- =========================================================
--- SKIN DOS BOTÕES: Dark Flat 3D + borda Red Dark + animação de clique
--- =========================================================
 local Skin = (function()
     local FACE_OFF, FACE_ON = Color3.fromRGB(26, 24, 28), Color3.fromRGB(58, 12, 18)
     local BORDA_OFF, BORDA_ON = Color3.fromRGB(120, 18, 28), Color3.fromRGB(235, 45, 60)
-    local PROF = 6   -- altura do relevo 3D (px)
+    local PROF = 6
     local lista = {}
 
     local function tween(obj, tempo, props, estilo)
@@ -1478,7 +1371,6 @@ local Skin = (function()
         local canto = button:FindFirstChildOfClass("UICorner")
         if canto then canto:Destroy() end
 
-        -- base: é a "lateral" do botão, que dá o volume 3D
         local base = make("Frame", {
             Size = UDim2.new(1, 0, 1, 0), Position = UDim2.new(0, 0, 0, PROF),
             BackgroundColor3 = Color3.fromRGB(62, 8, 15), BorderSizePixel = 0, ZIndex = 2,
@@ -1486,7 +1378,6 @@ local Skin = (function()
         round(base, 14)
         make("UIStroke", { Color = Color3.fromRGB(12, 4, 6), Thickness = 2 }, base)
 
-        -- face: a tampa que afunda no clique
         local face = make("Frame", {
             Size = UDim2.new(1, 0, 1, 0), BackgroundColor3 = FACE_OFF, BorderSizePixel = 0, ZIndex = 3,
         }, button)
@@ -1557,7 +1448,6 @@ local Skin = (function()
     function S.face(button) return lista[button].face end
     function S.animar(button, fn) lista[button].anim = fn end
 
-    -- estado ligado/desligado (atalho de teclado também anima o botão)
     function S.ligar(button, on)
         local info = lista[button]
         if not info then return end
@@ -1574,9 +1464,6 @@ local Skin = (function()
     return S
 end)()
 
--- =========================================================
--- ÍCONES DAS HABILIDADES: desenhados só com Frames (grade 40x40)
--- =========================================================
 local Icones = (function()
     local C = Color3.fromRGB
     local DADOS = {
@@ -1686,7 +1573,7 @@ local Icones = (function()
                 {"L",7,36,33,36,4,C(255,255,255),4},
             },
         },
-        fase = {   -- seta atravessando uma parede
+        fase = {
             {
                 {"L",20,4,20,13,6,C(150,20,34),1},
                 {"L",20,27,20,36,6,C(150,20,34),1},
@@ -1729,6 +1616,27 @@ local Icones = (function()
         },
     }
 
+    DADOS.subir = { {
+        {"L",9,19,20,8,5,C(255,255,255),2}, {"L",20,8,31,19,5,C(255,255,255),2},
+        {"L",9,32,20,21,5,C(60,150,255),2}, {"L",20,21,31,32,5,C(60,150,255),2},
+    } }
+    DADOS.fenda = { {
+        {"L",25,2,14,15,7,C(60,150,255),1}, {"L",14,15,25,21,7,C(60,150,255),1}, {"L",25,21,15,38,7,C(60,150,255),1},
+        {"L",25,2,14,15,2.6,C(255,255,255),2}, {"L",14,15,25,21,2.6,C(255,255,255),2}, {"L",25,21,15,38,2.6,C(255,255,255),2},
+        {"L",4,11,8,13,2,C(130,225,255),2}, {"L",32,9,37,6,2,C(130,225,255),2},
+        {"L",3,29,9,27,2,C(130,225,255),2}, {"L",32,29,37,32,2,C(130,225,255),2},
+    } }
+    DADOS.portal = {
+        {
+            {"D",20,20,36,C(30,60,170),1}, {"D",20,20,28,C(60,150,255),2},
+            {"D",20,20,22,C(8,14,45),3},
+        },
+        {
+            {"D",20,3,6,C(255,255,255),4}, {"D",34.7,28.5,4.5,C(150,95,255),4}, {"D",5.3,28.5,4.5,C(130,225,255),4},
+        },
+        { {"D",20,20,8,C(200,240,255),5} },
+    }
+
     local function bloco(pai, x, y, w, h, cor, z, rot, redondo)
         local f = make("Frame", {
             AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(x / 40, 0, y / 40, 0),
@@ -1739,13 +1647,13 @@ local Icones = (function()
     end
 
     local desenhar = {
-        L = function(pai, p)   -- linha com pontas redondas
+        L = function(pai, p)
             local dx, dy, w = p[4] - p[2], p[5] - p[3], p[6]
             bloco(pai, (p[2] + p[4]) / 2, (p[3] + p[5]) / 2, math.sqrt(dx * dx + dy * dy) + w, w,
                 p[7], p[8], math.deg(math.atan2(dy, dx)), true)
         end,
         D = function(pai, p) bloco(pai, p[2], p[3], p[4], p[4], p[5], p[6], 0, true) end,
-        P = function(pai, p)   -- polígono preenchido por faixas, com degradê vertical
+        P = function(pai, p)
             local pts, topo, fundo = p[2], 40, 0
             for _, v in ipairs(pts) do topo, fundo = math.min(topo, v[2]), math.max(fundo, v[2]) end
             local passo = 0.8
@@ -1775,6 +1683,18 @@ local Icones = (function()
 
     local I = {}
 
+    function I.desenhar(pai, nome)
+        local grupos = {}
+        for g, lista in ipairs(DADOS[nome]) do
+            grupos[g] = make("Frame", {
+                Size = UDim2.fromScale(1, 1), AnchorPoint = Vector2.new(0.5, 0.5),
+                Position = UDim2.fromScale(0.5, 0.5), BackgroundTransparency = 1, ZIndex = g,
+            }, pai)
+            for _, p in ipairs(lista) do desenhar[p[1]](grupos[g], p) end
+        end
+        return grupos
+    end
+
     function I.aplicar(button, nome)
         local tela = make("Frame", {
             Size = UDim2.new(0, 40, 0, 40), AnchorPoint = Vector2.new(0.5, 0.5),
@@ -1789,7 +1709,7 @@ local Icones = (function()
             }, tela)
             for _, p in ipairs(lista) do desenhar[p[1]](grupos[g], p) end
         end
-        if nome == "lock" then grupos[2].Position = UDim2.new(0.5, 0, 0.4, 0) end   -- cadeado aberto
+        if nome == "lock" then grupos[2].Position = UDim2.new(0.5, 0, 0.4, 0) end
 
         local loop = nil
         Skin.animar(button, function(on)
@@ -1825,7 +1745,6 @@ end
 
 local crouchButton = createActionButton("crouch", 2)
 
--- Botão do modo Flash
 local flashButton = make("TextButton", {
     Size = UDim2.new(0, 55, 0, 55), BackgroundColor3 = Color3.fromRGB(35, 35, 45),
     Text = "", TextSize = 28, Font = Enum.Font.GothamBold,
@@ -1834,17 +1753,15 @@ local flashButton = make("TextButton", {
 Skin.aplicar(flashButton)
 Icones.aplicar(flashButton, "flash")
 
--- Botão do arranque
 local burstButton = make("TextButton", {
     Size = UDim2.new(0, 55, 0, 55), BackgroundColor3 = Color3.fromRGB(35, 35, 45),
     Text = "", TextSize = 28, Font = Enum.Font.GothamBold,
     TextColor3 = Color3.new(1, 1, 1),
     AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 1, 12),
-}, crouchButton)  -- filho do botão: fica sempre logo abaixo dele
+}, crouchButton)
 Skin.aplicar(burstButton)
 Icones.aplicar(burstButton, "burst")
 
--- Botão da Speed Force (câmera lenta)
 local sfButton = make("TextButton", {
     Size = UDim2.new(0, 55, 0, 55), BackgroundColor3 = Color3.fromRGB(35, 35, 45),
     Text = "", TextSize = 28, Font = Enum.Font.GothamBold,
@@ -1868,9 +1785,6 @@ crouchButton.MouseButton1Click:Connect(function()
     updateButtonVisuals()
 end)
 
--- =========================================================
--- PAINEL DO VELOCÍMETRO
--- =========================================================
 local showSpeedPanel, updateSpeedPanel
 do
     local TRACOS = 31
@@ -1893,14 +1807,12 @@ do
         return f
     end
 
-    -- corpo 3D: sombra/lateral + face + miolo afundado
     disco(150, UDim2.new(0, 75, 0, 81), Color3.fromRGB(62, 8, 15), 1, root)
     local face = disco(150, UDim2.new(0, 75, 0, 75), Color3.fromRGB(24, 22, 26), 2, root)
     local borda = make("UIStroke", { Color = Color3.fromRGB(120, 18, 28), Thickness = 3 }, face)
     local miolo = disco(96, UDim2.new(0.5, 0, 0.5, 0), Color3.fromRGB(14, 12, 15), 2, face)
     make("UIStroke", { Color = Color3.fromRGB(70, 12, 20), Thickness = 2 }, miolo)
 
-    -- escala em arco de 270 graus
     local tracos = {}
     for n = 1, TRACOS do
         local ang = -135 + (n - 1) * 270 / (TRACOS - 1)
@@ -1916,7 +1828,6 @@ do
         round(tracos[n], 2)
     end
 
-    -- ponteiro: gira em volta do centro sem cobrir o número
     local ponteiro = make("Frame", {
         Size = UDim2.new(1, 0, 1, 0), BackgroundTransparency = 1, Rotation = -135, ZIndex = 4,
     }, face)
@@ -1997,7 +1908,6 @@ do
         marcha.Text = nome
         marcha.TextColor3 = cor
 
-        -- borda pulsa e o número treme em velocidade extrema
         local pulso = value >= 600 and (0.5 + 0.5 * math.sin(os.clock() * 14)) or 0
         borda.Color = Color3.fromRGB(120, 18, 28):Lerp(Color3.fromRGB(255, 70, 80), pulso)
         borda.Thickness = 3 + pulso * 1.5
@@ -2005,7 +1915,6 @@ do
     end
 end
 
--- Liga/desliga o modo Flash (animações + raios + speed painel)
 local function toggleFlashMode()
     if not Humanoid then return end
     local on = not SETTINGS.FlashMode
@@ -2029,9 +1938,6 @@ local function toggleFlashMode()
     setAnims()
 end
 
--- =========================================================
--- ARRANQUE: pose de espera -> primeiro passo -> 250 + estrondo
--- =========================================================
 function Arrancada.cancelar()
     Arrancada.armada, Arrancada.parado = false, false
     stopTrack(Arrancada.pose, 0.15)
@@ -2039,7 +1945,6 @@ function Arrancada.cancelar()
     updateButtonVisuals()
 end
 
--- Bolha de distorção do BubbleModule: malha de vidro + Highlight desligado
 local MALHA_ID = "rbxassetid://10691561431"
 task.spawn(function()
     local tentativas = {
@@ -2050,10 +1955,8 @@ task.spawn(function()
         { "arquivo BubbleModule.rbxm", function()
             if not (getcustomasset and isfile and writefile and readfile) then return nil end
             local NOME = "BubbleModule.rbxm"
-            -- .rbxm binário começa com "<roblox!"; qualquer outra coisa (HTML/JSON de erro) é inválida
             local function valido(dados) return type(dados) == "string" and dados:sub(1, 8) == "<roblox!" end
 
-            -- já está no workspace do executor? só carrega. Senão baixa uma vez e guarda.
             local okLer, atual = pcall(readfile, NOME)
             if not (isfile(NOME) and okLer and valido(atual)) then
                 local URLS = {
@@ -2096,9 +1999,8 @@ task.spawn(function()
     warn("[Flash] MeshPart da bolha não carregou; usando SpecialMesh")
 end)
 
--- mesmo comportamento do BubbleModule.CreateBubble
 function Arrancada.bolha(cf, inicio, fim, transparencia, tempo)
-    tempo = tempo / math.max(SpeedForce and SpeedForce.escalaMeus() or 1, 0.05)   -- Speed Force: o efeito dura mais
+    tempo = tempo / math.max(SpeedForce and SpeedForce.escalaMeus() or 1, 0.05)
     local info = TweenInfo.new(tempo, Enum.EasingStyle.Sine, Enum.EasingDirection.Out)
     local parte, malha
     if Arrancada.molde then
@@ -2106,7 +2008,7 @@ function Arrancada.bolha(cf, inicio, fim, transparencia, tempo)
         parte.Size = inicio
     else
         parte = make("Part", { Size = inicio }, nil)
-        malha = make("SpecialMesh", {   -- a malha original mede 2x2x2
+        malha = make("SpecialMesh", {
             MeshType = Enum.MeshType.FileMesh, MeshId = MALHA_ID, Scale = inicio / 2,
         }, parte)
     end
@@ -2125,7 +2027,6 @@ function Arrancada.bolha(cf, inicio, fim, transparencia, tempo)
     return parte
 end
 
--- pedaços arrancados do chão, com o mesmo material e cor
 function Arrancada.detritos(origem, direcao)
     local kEf = math.max(SpeedForce and SpeedForce.escalaMeus() or 1, 0.05)
     local params = RaycastParams.new()
@@ -2155,7 +2056,6 @@ function Arrancada.detritos(origem, direcao)
                 pcall(function() pedaco.MaterialVariant = chao.MaterialVariant end)
             end
             pedaco.Parent = Workspace
-            -- voa para trás, para cima e abrindo para os lados
             pedaco.AssemblyLinearVelocity = -direcao * math.random(30, 85)
                 + Vector3.yAxis * math.random(20, 55) + lado * math.random(-22, 22)
             pedaco.AssemblyAngularVelocity = Vector3.new(math.random(-15, 15), math.random(-15, 15), math.random(-15, 15))
@@ -2169,7 +2069,6 @@ function Arrancada.detritos(origem, direcao)
     end
 end
 
--- anel em pé, de frente para a direção da corrida
 function Arrancada.anel(cf, cor, raioInicial, raioFinal, tempo)
     tempo = tempo / math.max(SpeedForce and SpeedForce.escalaMeus() or 1, 0.05)
     local PARTES = 28
@@ -2204,40 +2103,34 @@ function Arrancada.estrondo(root, direcao)
         Debris:AddItem(som, 10)
     end
 
-    -- onda de choque ATRÁS do boneco: distorção + dois anéis em pé
     direcao = Vector3.new(direcao.X, 0, direcao.Z).Unit
     local origem = root.Position - direcao * 3.5
     local cf = CFrame.lookAt(origem, origem + direcao)
 
-    -- bolha que fica no ponto de partida
     Arrancada.bolha(cf, Vector3.one * 4, Vector3.one * 40, 0, 0.6)
 
-    -- segunda bolha, menor, junto da primeira (fica parada no ponto de partida)
     Arrancada.bolha(cf, Vector3.one * 5, Vector3.one * 22, 0.1, 0.55)
 
     Arrancada.detritos(origem, direcao)
     Arrancada.anel(cf, select(2, Raios.cores()), 2.5, 14, 0.45)
     Arrancada.anel(cf * CFrame.new(0, 0, 1.5), (Raios.cores()), 2, 19, 0.65)
 
-    -- clarão rápido na tela
     local clarao = make("ColorCorrectionEffect", {
         Brightness = 0.45, TintColor = Color3.fromRGB(255, 230, 170),
     }, Lighting)
     TweenService:Create(clarao, TweenInfo.new(0.4 / kEf), { Brightness = 0, TintColor = Color3.new(1, 1, 1) }):Play()
     Debris:AddItem(clarao, 0.5 / kEf)
 
-    -- soco de câmera
-    fovPunch = 30   -- decai sozinho no loop da câmera (somado ao FOV dinâmico)
+    fovPunch = 30
     Arrancada.tremorDur = SETTINGS.ShakeDuration / kEf
     Arrancada.tremorAte = os.clock() + Arrancada.tremorDur
 end
 
--- Termina o turbo sozinho ao parar de se mover; a velocidade permanece (V continua ligado)
 function Arrancada.encerrar()
     if not Arrancada.turbo then return end
     Arrancada.turbo = false
     rampRate = 0
-    if SETTINGS.TurboResetaVelocidade then speedValue = SETTINGS.FlashStartSpeed end   -- por padrão mantém a velocidade (250)
+    if SETTINGS.TurboResetaVelocidade then speedValue = SETTINGS.FlashStartSpeed end
     updateMovementStats(true)
     updateButtonVisuals()
 end
@@ -2248,7 +2141,6 @@ function Arrancada.disparar(root, direcao)
     updateButtonVisuals()
     speedValue, rampRate = SETTINGS.BurstSpeed, 0
     updateMovementStats(true)
-    -- já sai na velocidade cheia, sem aceleração
     local v = root.AssemblyLinearVelocity
     local impulso = direcao.Unit * SETTINGS.BurstSpeed * (SpeedForce and SpeedForce.escalaJogador() or 1)
     root.AssemblyLinearVelocity = Vector3.new(impulso.X, v.Y, impulso.Z)
@@ -2257,12 +2149,11 @@ end
 
 function Arrancada.alternar()
     if Arrancada.ocupado then return end
-    -- segundo toque: desliga o turbo e o modo Flash
     if Arrancada.armada or Arrancada.turbo then
         Arrancada.ocupado = true
         Arrancada.cancelar()
         Arrancada.turbo = false
-        speedValue, rampRate = baseSpeed, 0   -- volta ao normal na hora
+        speedValue, rampRate = baseSpeed, 0
         if SETTINGS.FlashMode then toggleFlashMode() end
         updateMovementStats(true)
         updateButtonVisuals()
@@ -2288,7 +2179,6 @@ function Arrancada.alternar()
     pose.Priority = Enum.AnimationPriority.Action4
     pose:Play(0.25)
     Arrancada.pose, Arrancada.armada, Arrancada.parado = pose, true, false
-    -- se estava em movimento: trava o WalkSpeed e zera a velocidade horizontal no mesmo frame
     updateMovementStats(true)
     local raiz = Humanoid and Humanoid.RootPart
     if raiz then
@@ -2299,7 +2189,6 @@ function Arrancada.alternar()
 end
 
 function Arrancada.atualizar(root)
-    -- depois de usar o arranque, o turbo desliga sozinho quando você para de se mover
     if Arrancada.turbo then
         if Humanoid.MoveDirection.Magnitude < 0.1 then Arrancada.encerrar() end
         return
@@ -2307,7 +2196,7 @@ function Arrancada.atualizar(root)
     if not Arrancada.armada then return end
     local direcao = Humanoid.MoveDirection
     if direcao.Magnitude < 0.1 then
-        Arrancada.parado = true          -- precisa ficar parado antes de disparar
+        Arrancada.parado = true
     elseif Arrancada.parado then
         Arrancada.disparar(root, direcao)
     end
@@ -2320,55 +2209,43 @@ keep(UIS.InputBegan:Connect(function(input, gameProcessed)
     if not gameProcessed and input.KeyCode == Enum.KeyCode.V then toggleFlashMode() end
 end))
 
--- =========================================================
--- SPEED FORCE: tudo em câmera lenta (só no seu cliente)
--- Técnica: o que você vê é um "replay atrasado" do mundo.
---  * personagens e objetos soltos viram clones (fantasmas) que tocam o histórico
---    gravado em velocidade reduzida; os reais ficam invisíveis só pra você
---  * partículas (TimeScale) e sons (PlaybackSpeed) ficam lentos/graves
---  * você continua em velocidade normal
--- =========================================================
 SpeedForce = (function()
     local ativo, voltando = false, false
     local escala, escalaAplicada = 1, 1
-    local lag = 0                         -- quanto o que você vê está atrás do tempo real (s)
-    local itens, ordem = {}, {}           -- [parte real] = item | lista de itens
-    local modelos = {}                    -- personagens já adotados
+    local lag = 0
+    local itens, ordem = {}, {}
+    local modelos = {}
     local humOrig = setmetatable({}, { __mode = "k" })
     local emissores = setmetatable({}, { __mode = "k" })
-    local sons = setmetatable({}, { __mode = "k" })       -- [som] = { base, ap }
-    local meus = setmetatable({}, { __mode = "k" })       -- [emissor/som] = true se é SEU (segue a escala da animação)
-    local reservadas = setmetatable({}, { __mode = "k" }) -- tracks de corrida: só o updateRunAnimation mexe na velocidade
+    local sons = setmetatable({}, { __mode = "k" })
+    local meus = setmetatable({}, { __mode = "k" })
+    local reservadas = setmetatable({}, { __mode = "k" })
     local ultSons = 0
     local ligacoes = {}
     local pasta, correcao, ligacao
     local varrendo = false
     local ultSync = 0
     local gravOrig = nil
-    local animBase = setmetatable({}, { __mode = "k" })   -- [track] = { base, ap }
+    local animBase = setmetatable({}, { __mode = "k" })
 
-    -- escala de tempo do SEU personagem: um pouco mais rápido que o mundo, conforme a velocidade
     local function escalaJogador()
         if not (ativo or voltando) and escala >= 0.999 then return 1 end
         local frac = math.clamp(speedValue / SETTINGS.SFVelRef, 0, 1)
         return math.clamp(escala * (1 + SETTINGS.SFVantagem * frac), escala, 1)
     end
 
-    -- escala da SUA animação de corrida/sons/efeitos: 1 -> SFAnimEscala, suave junto com a câmera lenta
     local function escalaAnim()
         if not (ativo or voltando) and escala >= 0.999 then return 1 end
         local k = math.clamp((1 - escala) / (1 - SETTINGS.SFEscala), 0, 1)
         return 1 - (1 - SETTINGS.SFAnimEscala) * k
     end
 
-    -- escala dos SEUS efeitos (sons, partículas, raios, trails, arranque): 1 -> SFMeusEscala
     local function escalaMeus()
         if not (ativo or voltando) and escala >= 0.999 then return 1 end
         local k = math.clamp((1 - escala) / (1 - SETTINGS.SFEscala), 0, 1)
         return 1 - (1 - SETTINGS.SFMeusEscala) * k
     end
 
-    -- som/partícula que pertence a você (personagem, mochila, câmera)
     local function meuEfeito(inst)
         if Character and inst:IsDescendantOf(Character) then return true end
         local cam = Workspace.CurrentCamera
@@ -2394,7 +2271,6 @@ SpeedForce = (function()
         return m ~= nil and m:FindFirstChildOfClass("Humanoid") ~= nil
     end
 
-    -- ---------- fantasmas ----------
     local function criarFantasma(real)
         local ok, g = pcall(function() return real:Clone() end)
         if not ok or not g then return nil end
@@ -2444,7 +2320,7 @@ SpeedForce = (function()
         if modelos[model] or model == Character then return end
         modelos[model] = true
         local h = model:FindFirstChildOfClass("Humanoid")
-        if h then   -- o nome/vida flutuante seguiria o corpo real, então some durante a habilidade
+        if h then
             humOrig[h] = h.DisplayDistanceType
             h.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None
         end
@@ -2453,7 +2329,6 @@ SpeedForce = (function()
         end
     end
 
-    -- ---------- partículas e sons ----------
     local function aplicarEmissor(e)
         if emissores[e] ~= nil then return end
         if pasta and e:IsDescendantOf(pasta) then return end
@@ -2474,7 +2349,6 @@ SpeedForce = (function()
         s.PlaybackSpeed = novo
     end
 
-    -- ---------- varredura inicial (em pedaços, pra não travar) ----------
     local function sincronizar(novo)
         local root = Character and Character:FindFirstChild("HumanoidRootPart")
         if not root then return end
@@ -2489,7 +2363,7 @@ SpeedForce = (function()
             if not m.Parent then
                 modelos[m] = nil
             else
-                for _, d in ipairs(m:GetDescendants()) do   -- acessórios/ferramentas novos
+                for _, d in ipairs(m:GetDescendants()) do
                     if d:IsA("BasePart") and not itens[d] then adicionar(d, true) end
                 end
             end
@@ -2543,7 +2417,6 @@ SpeedForce = (function()
         end)
     end
 
-    -- ---------- encerramento ----------
     local function encerrarTudo()
         for i = #ordem, 1, -1 do remover(ordem[i]) ordem[i] = nil end
         table.clear(itens)
@@ -2574,14 +2447,9 @@ SpeedForce = (function()
     local function ligar()
         if ativo or not Humanoid then return end
         if not SETTINGS.FlashMode then
-            pcall(function()
-                game:GetService("StarterGui"):SetCore("SendNotification", {
-                    Title = "⏳ Speed Force", Text = "Ative o modo Flash (V) primeiro.", Duration = 3,
-                })
-            end)
             return
         end
-        if voltando then   -- apertou de novo na volta: retoma a câmera lenta
+        if voltando then
             voltando, ativo = false, true
             updateButtonVisuals()
             return
@@ -2598,7 +2466,7 @@ SpeedForce = (function()
             elseif d:IsA("Sound") then
                 aplicarSom(d)
             elseif d:IsA("BasePart") then
-                task.defer(function()   -- espera Anchored/CFrame serem definidos
+                task.defer(function()
                     if not (ativo or voltando) or not d.Parent or itens[d] or d.Anchored or nosso(d) then return end
                     local root = Character and Character:FindFirstChild("HumanoidRootPart")
                     if root and (d.Position - root.Position).Magnitude > SETTINGS.SFRaio then return end
@@ -2623,7 +2491,6 @@ SpeedForce = (function()
         updateButtonVisuals()
     end
 
-    -- ---------- loop ----------
     local function visual()
         local k = math.clamp((1 - escala) / (1 - SETTINGS.SFEscala), 0, 1)
         if k > 0.001 and not correcao then
@@ -2645,12 +2512,12 @@ SpeedForce = (function()
         local agora = os.clock()
 
         escala += ((ativo and SETTINGS.SFEscala or 1) - escala) * math.min(dt * 6, 1)
-        if gravOrig then   -- tempo mais lento => aceleração ~ escala² (queda e pulo ficam coerentes)
+        if gravOrig then
             local own = escalaJogador()
             Workspace.Gravity = gravOrig * own * own
         end
         if voltando then
-            lag -= dt * (SETTINGS.SFRetorno - 1)      -- replay acelerado até alcançar o tempo real
+            lag -= dt * (SETTINGS.SFRetorno - 1)
         else
             lag += dt * (1 - escala)
         end
@@ -2665,7 +2532,7 @@ SpeedForce = (function()
         for k = #ordem, 1, -1 do
             local it = ordem[k]
             local real = it.real
-            if not it.fim and real.Parent == nil then it.fim = agora end   -- sumiu: some no replay também
+            if not it.fim and real.Parent == nil then it.fim = agora end
             if not it.fim then
                 local cf = real.CFrame
                 if cf ~= it.ult then
@@ -2682,7 +2549,6 @@ SpeedForce = (function()
                 remover(it)
                 table.remove(ordem, k)
             else
-                -- parte nova só aparece quando o replay chega ao momento em que ela nasceu
                 local mostrar = not (it.novo and td < it.t0)
                 if mostrar ~= it.visivel and pasta then
                     it.ghost.Parent = mostrar and pasta or nil
@@ -2696,7 +2562,7 @@ SpeedForce = (function()
                     if span > 0 then c = c:Lerp(cfs[i + 1], math.clamp((td - t[i]) / span, 0, 1)) end
                 end
                 if c ~= it.mostrado then it.ghost.CFrame = c it.mostrado = c end
-                if i > 48 then   -- descarta o que já passou
+                if i > 48 then
                     local keep = n - i + 1
                     table.move(t, i, n, 1) table.move(cfs, i, n, 1)
                     for j = keep + 1, n do t[j] = nil cfs[j] = nil end
@@ -2723,7 +2589,7 @@ SpeedForce = (function()
             for s, r in pairs(sons) do
                 if s.Parent then
                     local atual = s.PlaybackSpeed
-                    if math.abs(atual - r.ap) > 1e-3 then r.base = atual end   -- outro script mudou: vira a nova base
+                    if math.abs(atual - r.ap) > 1e-3 then r.base = atual end
                     local novo = math.max(r.base * (meus[s] and ea or escala), 0.05)
                     if math.abs(atual - novo) > 1e-3 then s.PlaybackSpeed = novo end
                     r.ap = novo
@@ -2739,14 +2605,12 @@ SpeedForce = (function()
 
     keep(RunService.Heartbeat:Connect(atualizar))
 
-    -- suas animações: multiplica a velocidade de cada track pela escala do jogador.
-    -- Se outro script (Animate, tiers) muda a velocidade, essa vira a nova base.
     local function animarJogador()
         if not Animator then return end
         local own = escalaJogador()
         if own >= 0.999 and next(animBase) == nil then return end
         for _, tr in ipairs(Animator:GetPlayingAnimationTracks()) do
-            if reservadas[tr] then   -- corrida: já escalada pelo updateRunAnimation
+            if reservadas[tr] then
                 animBase[tr] = nil
                 continue
             end
@@ -2785,56 +2649,42 @@ keep(UIS.InputBegan:Connect(function(input, gameProcessed)
     if not gameProcessed and input.KeyCode == Enum.KeyCode.B then SpeedForce.alternar() end
 end))
 
--- =========================================================
--- DIMENSÃO DA SPEED FORCE: fenda no tecido temporal
---  1) a partir de DimBotao de velocidade aparece o botão ABRIR SPEED FORCE DIMENSION
---  2) ao tocar, a fenda se rasga à sua frente, salta pra longe e fica fixa
---  3) ao atravessar: clarão branco -> você é levado pra dimensão (montada só no seu cliente)
---  4) dentro: vazio de Big Bang (nuvens em todas as direções), raios azuis
---  5) pra sair: corra de novo até o botão aparecer (ou aperte N); a fenda te devolve ao ponto de entrada
---     (a fenda de saída mostra uma PRÉVIA do lugar onde você vai sair, num ViewportFrame)
--- Tudo é local (só você vê a fenda e a dimensão). Peças com nome "Flash..." não entram no replay da Speed Force.
--- =========================================================
 local Dimensao = (function()
     local C3 = Color3.fromRGB
     local Debris = game:GetService("Debris")
     local rng = Random.new()
-    local TEX_FAISCA = "rbxassetid://241650885"   -- mesma textura do vento da câmera
+    local TEX_FAISCA = "rbxassetid://241650885"
 
-    local fase = "livre"            -- livre | abrindo | travada | fechando | transicao
+    local fase = "livre"
     local dentro = false
-    local token = 0                 -- invalida transições em andamento (morte/respawn/desligar)
-    local riftP, botaoAte = 0, 0    -- progresso da fenda se rasgando (0..1) e até quando o botão fica na tela
+    local token = 0
+    local riftP, botaoAte = 0, 0
     local dirV = Vector3.new(0, 0, -1)
-    local eixo = Vector3.new(0, 0, -1)   -- direção FIXA do fluxo da Speed Force (não gira com a câmera)
+    local eixo = Vector3.new(0, 0, -1)
     local cor, nucleoCor = C3(255, 190, 40), C3(255, 255, 220)
 
-    -- paleta da dimensão: espaço profundo, NÃO usa a cor do traje
     local ESP = {
         azul = C3(70, 140, 255), ciano = C3(130, 225, 255), branco = C3(235, 245, 255),
         roxo = C3(150, 95, 255), marinho = C3(4, 8, 26),
     }
 
     local pasta, fenda, mundo, hud, previa
-    local fenda2                -- segundo corte (só no Corte em X)
-    local ABRE_X = math.rad(35) -- abertura de cada corte do X em relação ao eixo
-    local guardado              -- Lighting original
-    local retorno               -- CFrame de onde você entrou
-    local lock                  -- { pos, dir, t0, escala }
-    local variante              -- formato da fenda atual (nome em VARIANTES)
-    local zoomX, zoomV = 0, 0   -- mola do zoom de rasgo (FOV)
-    local bangFlash = 0         -- clarão do estouro (luz + faíscas), decai sozinho
-    local fechaLin = 0          -- progresso LINEAR (0..1) do fechamento: os cacos voltam por ele
+    local fenda2
+    local ABRE_X = math.rad(35)
+    local guardado
+    local retorno
+    local lock
+    local variante
+    local zoomX, zoomV = 0, 0
+    local bangFlash = 0
+    local fechaLin = 0
     local ultVariante
 
-    -- formatos da fenda. roll = giro (graus) em volta do eixo de quem olha; tam = multiplicador do tamanho;
-    -- pe = base encostada no chão; senão o centro fica dy studs acima do HumanoidRootPart
-    -- perfil = silhueta do rasgo (largura ao longo da altura, u = -1 base .. 1 topo); cor = { borda, branco, arco de raio }
     local PERFIS = {
-        lente    = function(u) return math.max(1 - u * u, 0) ^ 0.8 end,                    -- clássico, fino nas pontas
-        olho     = function(u) return math.max(1 - u * u, 0) ^ 0.5 end,                    -- redondo, parece um portal
-        diamante = function(u) return math.max(1 - math.abs(u), 0) ^ 0.85 * 1.15 end,     -- pontudo, losango
-        lasca    = function(u) return math.max(1 - u * u, 0) ^ 0.8 * (1 - 0.4 * u) * 1.1 end, -- ferida: larga embaixo, afunila em cima
+        lente    = function(u) return math.max(1 - u * u, 0) ^ 0.8 end,
+        olho     = function(u) return math.max(1 - u * u, 0) ^ 0.5 end,
+        diamante = function(u) return math.max(1 - math.abs(u), 0) ^ 0.85 * 1.15 end,
+        lasca    = function(u) return math.max(1 - u * u, 0) ^ 0.8 * (1 - 0.4 * u) * 1.1 end,
     }
     local VARIANTES = {
         de_pe         = { roll = 0,   tam = 1,    pe = true, perfil = "lente",    cor = { C3(35, 100, 255), C3(220, 240, 255), C3(255, 215, 70) } },
@@ -2846,7 +2696,6 @@ local Dimensao = (function()
     }
     local LISTA_VAR = { "de_pe", "deitada", "diagonal_esq", "diagonal_dir", "inclinada_esq", "inclinada_dir" }
 
-    -- Corte em X: os mesmos ângulos, com dois rasgos cruzados e vermelhos
     for _, nome in ipairs(LISTA_VAR) do
         local v = table.clone(VARIANTES[nome])
         v.x, v.larg, v.perfil = true, 0.7, "lente"
@@ -2855,7 +2704,6 @@ local Dimensao = (function()
     end
 
     local function sortearVariante()
-        -- dentro da dimensão a saída usa o espelho (prévia), que só funciona com a fenda de pé
         if previa and SETTINGS.DimPrevia then return "de_pe" end
         local t = SETTINGS.DimFendaTipo
         local estilo = SETTINGS.DimFendaEstilo
@@ -2868,7 +2716,6 @@ local Dimensao = (function()
         return x and ("x_" .. n) or n
     end
 
-    -- altura (Y) do centro da fenda: de pé = base no chão; os outros formatos = centro no corpo
     local function centroY(yRoot, H, vd)
         if vd.pe then return yRoot - 3.5 + H * 0.5 end
         return yRoot + vd.dy
@@ -2902,7 +2749,6 @@ local Dimensao = (function()
         return p
     end
 
-    -- ---------- raios fractais (igual aos do boneco: quebram sozinhos, ramificam, piscam e deixam clarão no impacto) ----------
     local function novoCanal(ancora, pontos)
         local c = { n = pontos, atts = {}, glow = {}, core = {} }
         for i = 1, pontos do
@@ -2927,159 +2773,12 @@ local Dimensao = (function()
         return c
     end
 
-    -- nMain pontos no tronco; nRamos ramificações de nRamo pontos; pasta (opcional) = cria luz + faíscas no ponto de impacto
-    local function novoRaio(ancora, nMain, nRamos, nRamo, pasta)
-        local b = { canais = {}, ramos = {}, nRamos = nRamos or 0, vida = 0, idade = 0, larg = 1, prox = 0, semente = rng:NextNumber(1, 100) }
-        b.canais[1] = novoCanal(ancora, nMain)
-        for i = 1, b.nRamos do b.canais[i + 1] = novoCanal(ancora, nRamo) end
-        if pasta then
-            b.imp = peca("FlashDimImpact", Vector3.new(1, 1, 1), { Transparency = 1 }, pasta)
-            b.luz = make("PointLight", { Range = 50, Brightness = 0, Shadows = false, Color = cor }, b.imp)
-            b.fagulhas = make("ParticleEmitter", {
-                Texture = TEX_FAISCA, LightEmission = 1, Rate = 0, Lifetime = NumberRange.new(0.25, 0.7),
-                Speed = NumberRange.new(30, 120), SpreadAngle = Vector2.new(60, 60),
-                EmissionDirection = Enum.NormalId.Top, Acceleration = Vector3.new(0, -120, 0),
-                Color = ColorSequence.new(nucleoCor, cor),
-                Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1.4), NumberSequenceKeypoint.new(1, 0) }),
-                Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0), NumberSequenceKeypoint.new(1, 1) }),
-            }, b.imp)
-        end
-        return b
-    end
 
-    local function corRaio(b, c1, c2)
-        for _, c in ipairs(b.canais) do
-            for s = 1, c.n - 1 do
-                c.glow[s].Color = ColorSequence.new(c1)
-                c.core[s].Color = ColorSequence.new(c2)
-            end
-        end
-        if b.luz then b.luz.Color = c1 end
-    end
-
-    local function ligarRaio(b, on)
-        for ci, c in ipairs(b.canais) do
-            local usado = on and (ci == 1 or b.ramos[ci - 1] ~= nil)
-            for s = 1, c.n - 1 do
-                c.glow[s].Enabled = usado
-                c.core[s].Enabled = usado
-            end
-        end
-    end
-
-    -- deslocamentos fractais: grande no meio, cada vez menor nas divisões
-    local function fractal(n, amp, fator)
-        local z = {}
-        z[1], z[n] = Vector3.zero, Vector3.zero
-        local function q(i, j, a)
-            if j - i < 2 then return end
-            local m = (i + j) // 2
-            z[m] = z[i]:Lerp(z[j], 0.5) + rng:NextUnitVector() * a
-            q(i, m, a * fator)
-            q(m, j, a * fator)
-        end
-        q(1, n, amp)
-        return z
-    end
-
-    local function montarRaio(b)
-        local main = b.canais[1]
-        local d = b.B - b.A
-        local pts = {}
-        for i = 1, main.n do
-            local t = (i - 1) / (main.n - 1)
-            pts[i] = b.A + d * t + b.zig[i]
-            main.atts[i].WorldPosition = pts[i]
-        end
-        for i = 1, b.nRamos do
-            local r, c = b.ramos[i], b.canais[i + 1]
-            if r then
-                local ini = pts[r.idx]
-                for k = 1, c.n do
-                    local u = (k - 1) / (c.n - 1)
-                    c.atts[k].WorldPosition = ini + r.dir * r.len * u + r.zig[k]
-                end
-            end
-        end
-    end
-
-    local function dispararRaio(b, A, B, jag, larg, vida)
-        local d = B - A
-        local len = d.Magnitude
-        if len < 0.01 then return end
-        local main = b.canais[1]
-        b.A, b.B, b.jag, b.larg, b.vida, b.idade, b.prox = A, B, jag, larg, vida, 0, 0
-        b.zig = fractal(main.n, jag, 0.62)
-        local dir = d / len
-        for i = 1, b.nRamos do
-            local c = b.canais[i + 1]
-            local comp = len * rng:NextNumber(0.12, 0.3)
-            b.ramos[i] = {
-                idx = rng:NextInteger(3, math.max(main.n - 2, 3)),
-                dir = (dir * 0.55 + rng:NextUnitVector() * 0.9).Unit,
-                len = comp, zig = fractal(c.n, comp * 0.2, 0.6),
-            }
-        end
-        if b.imp then
-            b.imp.CFrame = CFrame.new(B)
-            b.fagulhas:Emit(28)
-        end
-        ligarRaio(b, true)
-        montarRaio(b)
-    end
-
-    local function envelhecerRaio(b, dt)
-        if b.vida <= 0 then return end
-        b.idade = b.idade + dt
-        if b.idade >= b.vida then
-            b.vida = 0
-            ligarRaio(b, false)
-            if b.luz then b.luz.Brightness = 0 end
-            return
-        end
-        -- o formato treme várias vezes por segundo (mistura o antigo com um novo: o raio "vive" sem trocar de lugar)
-        if relogio >= b.prox then
-            b.prox = relogio + rng:NextNumber(0.035, 0.07)
-            local novoZ = fractal(b.canais[1].n, b.jag, 0.62)
-            for i = 1, #b.zig do b.zig[i] = b.zig[i]:Lerp(novoZ[i], 0.45) end
-            for i = 1, b.nRamos do
-                local r = b.ramos[i]
-                if r then
-                    local nz = fractal(b.canais[i + 1].n, r.len * 0.2, 0.6)
-                    for k = 1, #r.zig do r.zig[k] = r.zig[k]:Lerp(nz[k], 0.45) end
-                end
-            end
-            montarRaio(b)
-        end
-        local f = math.min(b.idade / 0.03, 1) * math.clamp((b.vida - b.idade) / 0.14, 0, 1)
-        local golpe = b.idade < 0.06 and 1.8 or 1    -- "golpe de retorno": começa mais grosso e brilhante
-        local pisca = 0.75 + math.abs(math.noise(relogio * 30, b.semente)) * 0.6
-        local larg = b.larg * f * golpe * pisca
-        local trG, trC = 0.2 + 0.8 * (1 - f), 0.9 * (1 - f)
-        for ci, c in ipairs(b.canais) do
-            if ci == 1 or b.ramos[ci - 1] then
-                local mult = ci == 1 and 1 or 0.5
-                local fr = ci == 1 and 1 or math.clamp((b.vida * 0.8 - b.idade) / 0.08, 0, 1)
-                for s = 1, c.n - 1 do
-                    local w0 = larg * mult * fr * (1 - 0.65 * (s - 1) / (c.n - 1))
-                    local w1 = larg * mult * fr * (1 - 0.65 * s / (c.n - 1))
-                    local g, k = c.glow[s], c.core[s]
-                    g.Width0, g.Width1 = w0 * 2.6, w1 * 2.6
-                    k.Width0, k.Width1 = w0 * 0.9, w1 * 0.9
-                    g.Transparency = NumberSequence.new(trG)
-                    k.Transparency = NumberSequence.new(trC)
-                end
-            end
-        end
-        if b.luz then b.luz.Brightness = 9 * f * golpe end
-    end
-
-    -- ---------- som oco (eco) dentro da dimensão (só no seu cliente) ----------
     local efeitosSom, conexoesSom = {}, {}
 
     local function abafarSom(s)
         if not s:IsA("Sound") or s:FindFirstChild("FlashDimReverb") then return end
-        local rv = Instance.new("ReverbSoundEffect")         -- eco curto e fechado: oco
+        local rv = Instance.new("ReverbSoundEffect")
         rv.Name = "FlashDimReverb"
         rv.DecayTime, rv.Density, rv.Diffusion = 2.6, 1, 0.55
         rv.DryLevel, rv.WetLevel = 0, -5
@@ -3100,14 +2799,13 @@ local Dimensao = (function()
         end
     end
 
-    -- ---------- fonte, ícone e título ----------
     local function fonte(lbl, peso, italico)
         pcall(function()
             lbl.FontFace = Font.new("rbxasset://fonts/families/Michroma.json", peso, italico)
         end)
     end
 
-    local function barrinha(pai, x1, y1, x2, y2, esp, c, z)   -- linha feita de Frame (grade 40x40)
+    local function barrinha(pai, x1, y1, x2, y2, esp, c, z)
         local dx, dy = x2 - x1, y2 - y1
         local f = make("Frame", {
             AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale((x1 + x2) / 80, (y1 + y2) / 80),
@@ -3118,7 +2816,6 @@ local Dimensao = (function()
         return f
     end
 
-    -- portal: fenda oval com borda girando, raio no meio e faíscas em volta
     local function criarIcone(pai)
         local tela = make("Frame", {
             Size = UDim2.fromOffset(40, 40), Position = UDim2.new(0, 8, 0.5, -20), BackgroundTransparency = 1, ZIndex = 41,
@@ -3187,7 +2884,6 @@ local Dimensao = (function()
             BackgroundTransparency = 1, Text = SUB, TextSize = 14, Font = Enum.Font.Michroma,
             TextColor3 = C3(200, 235, 255), TextStrokeColor3 = C3(40, 90, 255), ZIndex = 62,
         }, raiz)
-        -- riscos de velocidade (linhas que afinam nas pontas)
         for i, d in ipairs({ { 6, 420, 3 }, { 15, 250, 1 }, { 74, 400, 3 }, { 104, 200, 1 } }) do
             local r = make("Frame", {
                 AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(220, d[1]), Size = UDim2.fromOffset(0, d[3]),
@@ -3243,14 +2939,10 @@ local Dimensao = (function()
         end)
     end
 
-    -- ---------- animação do botão ABRIR SPEED FORCE DIMENSION ----------
-    --  aparecer: sobe de baixo com "pulo" elástico + onda de energia + brilho
-    --  clicar:   aperta, estoura em ondas de luz e some
-    --  sumir:    encolhe, sobe e desaparece (fade)
-    local BOTAO_Y = 96   -- centro do botão (px do topo)
-    local botaoEstado = "oculto"     -- oculto | entrando | visivel | saindo | clicado
-    local botaoItens = {}            -- transparências originais de tudo que faz parte do botão
-    local botaoVis, botaoEsc         -- NumberValue (0 = invisível, 1 = visível) e UIScale
+    local BOTAO_Y = 96
+    local botaoEstado = "oculto"
+    local botaoItens = {}
+    local botaoVis, botaoEsc
     local botaoTw = {}
     local botaoVez = 0
 
@@ -3306,7 +2998,6 @@ local Dimensao = (function()
         botaoAplicarVis(0)
     end
 
-    -- anel de luz que se expande a partir do botão (e some)
     local function botaoOnda(cor, tamFinal, tempo, grossura, atraso)
         if not hud then return end
         task.delay(atraso or 0, function()
@@ -3352,7 +3043,6 @@ local Dimensao = (function()
         botaoTween(botaoVis, 0.25, { Value = 1 })
         botaoTween(botaoEsc, 0.5, { Scale = 1 }, Enum.EasingStyle.Back)
         botaoTween(hud.botao, 0.5, { Position = UDim2.new(0.5, 0, 0, BOTAO_Y) }, Enum.EasingStyle.Back)
-        -- brilho: a borda acende branca e esfria pro azul
         hud.brilho.Color = C3(235, 250, 255)
         botaoTween(hud.brilho, 0.7, { Color = C3(70, 140, 255) })
         botaoOnda(C3(110, 180, 255), 70, 0.7, 3, 0.08)
@@ -3384,12 +3074,10 @@ local Dimensao = (function()
         botaoEstado = "clicado"
         hud.botao.Visible = true
         botaoVis.Value = 1
-        -- 1) aperta
         botaoTween(botaoEsc, 0.07, { Scale = 0.86 }, Enum.EasingStyle.Quad)
         hud.brilho.Color = C3(255, 255, 255)
         task.delay(0.07, function()
             if vez ~= botaoVez or not hud then return end
-            -- 2) estoura: cresce, esmaece e solta ondas de luz
             botaoTween(botaoEsc, 0.3, { Scale = 1.35 }, Enum.EasingStyle.Quint)
             botaoTween(botaoVis, 0.3, { Value = 0 }, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
             botaoOnda(C3(255, 255, 255), 110, 0.45, 4, 0)
@@ -3404,7 +3092,6 @@ local Dimensao = (function()
         end)
     end
 
-    -- ---------- HUD (botão da fenda, clarão e título) ----------
     local function criarHud()
         if hud then return end
         local g = Instance.new("ScreenGui")
@@ -3449,14 +3136,8 @@ local Dimensao = (function()
         end)
     end
 
-    -- ---------- prévia da saída (espelho dentro da fenda) ----------
-    --  A fenda é um polígono irregular e o ViewportFrame só desenha retângulos. Por isso o espelho é feito de
-    --  FAIXAS horizontais finas: uma SurfaceGui + ViewportFrame por faixa. Cada faixa ocupa exatamente o pedaço
-    --  do rasgo naquela altura (acompanha cada curva da borda) e a câmera dela olha pro pedaço certo da imagem.
-    --  Cada peça do mapa só é copiada para as faixas que ela realmente atravessa (menos peso no celular).
-    --  Obs.: Terrain (terreno) não aparece em ViewportFrame, só peças (Part, MeshPart, União...).
     local VISUAIS_PREVIA = { SpecialMesh = true, Decal = true, Texture = true, SurfaceAppearance = true }
-    local TH_PREVIA = math.tan(math.rad(40))   -- meia altura da imagem inteira do espelho (plano a 1 stud da câmera)
+    local TH_PREVIA = math.tan(math.rad(40))
 
     local function destruirPrevia()
         if not previa then return end
@@ -3490,10 +3171,8 @@ local Dimensao = (function()
             pv.tiras[j] = { gui = gui, vp = vp, cam = cam, cw = 0, ch = 0 }
         end
 
-        -- ===== AO VIVO =====
         pv.objs, pv.chars, pv.ultimo, pv.busca = {}, {}, 0, 0
 
-        -- em que altura da imagem (y no plano a 1 stud da câmera) algo aparece: devolve menor, maior
         local function alturaNaImagem(cf, tam)
             local meio = tam * 0.5
             local lo, hi, frente, atras = math.huge, -math.huge, false, false
@@ -3524,7 +3203,6 @@ local Dimensao = (function()
                 and lo <= (-1 + 2 * j / N) * TH_PREVIA + margem
         end
 
-        -- põe a cópia da peça só nas faixas que ela atravessa agora
         local function posicionar(e)
             local lo, hi = alturaNaImagem(e.cf, e.tam)
             for j = 1, N do
@@ -3571,7 +3249,6 @@ local Dimensao = (function()
             return false
         end
 
-        -- jogadores e NPCs: uma cópia do boneco (com roupa) em cada faixa que ele ocupa
         local function copiarBoneco(e)
             local antes = {}
             local todos = e.m:GetDescendants()
@@ -3596,7 +3273,6 @@ local Dimensao = (function()
             return { m = copia, pares = pares }
         end
 
-        -- procura quem/o que entrou na área da saída
         local function procurar()
             local filtro = { obterPasta() }
             if Character then table.insert(filtro, Character) end
@@ -3628,7 +3304,6 @@ local Dimensao = (function()
                 procurar()
             end
 
-            -- peças do mapa: só mexe no que mudou
             for p, e in pairs(pv.objs) do
                 if p.Parent then
                     local cf, tam, cor, transp = p.CFrame, p.Size, p.Color, p.Transparency
@@ -3636,13 +3311,12 @@ local Dimensao = (function()
                         e.cf, e.tam, e.cor, e.transp = cf, tam, cor, transp
                         posicionar(e)
                     end
-                elseif e.solta then   -- sumiu: some do espelho (ancorada = só saiu do streaming, mantém)
+                elseif e.solta then
                     for _, c in pairs(e.c) do c:Destroy() end
                     pv.objs[p] = nil
                 end
             end
 
-            -- bonecos
             local criados = 0
             for m, e in pairs(pv.chars) do
                 if not m.Parent then
@@ -3675,7 +3349,6 @@ local Dimensao = (function()
             end
         end
 
-        -- copia o mapa aos poucos (espera um frame a cada ~120 cópias, pra não dar soluço no celular)
         task.spawn(function()
             local filtro = {}
             if Character then table.insert(filtro, Character) end
@@ -3689,14 +3362,13 @@ local Dimensao = (function()
                 if not p:IsA("Terrain") and p.Transparency < 0.95 and p.Size.Magnitude > 0.8
                     and not (cam and p:IsDescendantOf(cam)) then
                     local ok, a = true, p
-                    for _ = 1, 8 do   -- ignora efeitos do próprio Flash
+                    for _ = 1, 8 do
                         if not a or a == Workspace then break end
                         if a.Name:sub(1, 5) == "Flash" or a.Name:sub(1, 3) == "Tze" then ok = false break end
                         a = a.Parent
                     end
                     local modelo = p:FindFirstAncestorOfClass("Model")
                     if ok and not (modelo and modelo:FindFirstChildOfClass("Humanoid")) then
-                        -- prioridade: peças perto do ponto de saída e peças grandes (chão, prédios)
                         lista[#lista + 1] = { p = p, s = (p.Position - origem).Magnitude - p.Size.Magnitude * 0.5 }
                     end
                 end
@@ -3704,7 +3376,7 @@ local Dimensao = (function()
             table.sort(lista, function(a, b) return a.s < b.s end)
 
             local n, maximo = 0, math.max(SETTINGS.DimPreviaPecas, 20)
-            local tFrame = os.clock()   -- copia o máximo que der em ~12 ms por frame
+            local tFrame = os.clock()
             for _, it in ipairs(lista) do
                 if not pv.vivo then return end
                 local p = it.p
@@ -3725,16 +3397,11 @@ local Dimensao = (function()
         end)
     end
 
-    -- ---------- a fenda: um RASGO no espaço-tempo ----------
-    --  p 0.00-0.35: uma rachadura fina rasga do centro pra cima e pra baixo
-    --  p 0.25-1.00: as bordas se abrem e mostram a Speed Force lá dentro
-    --  junto: rachaduras no ar, estilhaços sendo sugados para dentro
     local FATIAS, QUEBRAS, NCACOS = 22, 20, 28
     local COR_VAZIO = C3(10, 8, 40)
     local TEX_FUMO = "rbxasset://textures/particles/smoke_main.dds"
     local AZUL_BORDA, AZUL_BRANCO = C3(35, 100, 255), C3(220, 240, 255)
 
-    -- ---------- o céu da dimensão (UMA lista só: a janela de entrada e o mundo real usam a mesma) ----------
     ESP.listaCeu = function()
         if ESP.ceuDim then return ESP.ceuDim end
         local lista = {}
@@ -3745,7 +3412,7 @@ local Dimensao = (function()
         local azuis = { C3(15, 35, 190), C3(30, 20, 140), C3(10, 80, 210), C3(55, 20, 150) }
         local quentes = { C3(130, 15, 45), C3(150, 45, 20), C3(95, 10, 75) }
         local n = math.max(SETTINGS.DimNuvens, 12)
-        for i = 1, n do   -- espiral de Fibonacci: cobre a esfera inteira
+        for i = 1, n do
             local y = 1 - 2 * (i - 0.5) / n
             local r = math.sqrt(1 - y * y)
             local a = i * 2.39996
@@ -3755,12 +3422,11 @@ local Dimensao = (function()
             add(dir, 900 + rng:NextNumber(0, 120), rng:NextNumber(560, 820),
                 cores[rng:NextInteger(1, #cores)], rng:NextNumber(0.25, 0.5), rng:NextNumber(-1.5, 1.5))
         end
-        for _ = 1, n // 3 do   -- filamentos claros
+        for _ = 1, n // 3 do
             local c = ({ C3(60, 120, 255), C3(140, 60, 220), C3(230, 90, 50), C3(40, 170, 255) })[rng:NextInteger(1, 4)]
             add(rng:NextUnitVector(), 900 - rng:NextNumber(60, 180), rng:NextNumber(130, 300),
                 c, rng:NextNumber(0.5, 0.72), rng:NextNumber(-3, 3))
         end
-        -- núcleo da explosão (a direção dele é a da sua entrada)
         add(nil, 700, 260, C3(255, 100, 25), 0.35, 4, true)
         add(nil, 690, 140, C3(255, 180, 70), 0.15, -6, true)
         add(nil, 680, 65, C3(255, 245, 215), 0, 9, true)
@@ -3768,16 +3434,12 @@ local Dimensao = (function()
         return lista
     end
 
-    -- ---------- janela de ENTRADA: a dimensão vista através da fenda ----------
-    --  Cada faixa tem 3 camadas: fundo escuro, estrelas (projetadas pela mesma
-    --  câmera) e um ViewportFrame com os riscos de velocidade em 3D. O "olho" acompanha a sua câmera:
-    --  ande pros lados, pra cima ou chegue perto e a vista muda como numa janela de verdade.
     ESP.criarJanela = function(pasta)
         local N = math.clamp(math.floor(SETTINGS.DimJanelaFatias), 8, 60)
         local pv = { n = N, eye = Vector3.zero, dir = Vector3.new(0, 0, -1), tiras = {}, telas = {} }
         for j = 1, N do
             local tela = peca("FlashRiftView", Vector3.new(1, 1, 0.05), { Transparency = 1 }, pasta)
-            local gui = make("SurfaceGui", {   -- no GuiParent: dentro do mapa o ViewportFrame não desenha
+            local gui = make("SurfaceGui", {
                 Name = "FlashDimJanela", Face = Enum.NormalId.Back, Adornee = tela, LightInfluence = 0, MaxDistance = 0,
                 Enabled = false, ResetOnSpawn = false, SizingMode = Enum.SurfaceGuiSizingMode.FixedSize, CanvasSize = Vector2.new(64, 8),
                 ZIndexBehavior = Enum.ZIndexBehavior.Sibling,
@@ -3796,14 +3458,12 @@ local Dimensao = (function()
             pv.telas[j] = tela
         end
 
-        -- céu: só estrelas (sem nuvens, pra não tampar a visão)
         local ceu = {}
         for _ = 1, 450 do
             ceu[#ceu + 1] = { estrela = true, dir = rng:NextUnitVector(), ang = rng:NextNumber(0.003, 0.008),
                 transp = rng:NextNumber(0, 0.5), imgs = {}, v = Vector3.zero }
         end
 
-        -- riscos de velocidade: paralelos, correndo na sua direção (iguais aos de dentro)
         local riscos = {}
         local function sortear(e)
             e.x, e.y = rng:NextNumber(-110, 110), rng:NextNumber(-70, 90)
@@ -3820,18 +3480,16 @@ local Dimensao = (function()
             riscos[i] = e
         end
 
-        pasta.Destroying:Connect(function()   -- as telas somem junto com a fenda
+        pasta.Destroying:Connect(function()
             for _, t in ipairs(pv.tiras) do t.gui:Destroy() end
         end)
 
         local antes = os.clock()
-        -- chamado 1x por frame, antes das faixas
         pv.quadro = function(cf, atras, ex, ey, Dv, Hh)
             local agora = os.clock()
             local dt = math.min(agora - antes, 0.1)
             antes = agora
 
-            -- o horizonte fica em pé mesmo com a fenda deitada ou na diagonal
             local u = cf:VectorToObjectSpace(Vector3.yAxis)
             local R = CFrame.Angles(0, 0, math.atan2(atras and u.X or -u.X, u.Y))
             local frente = atras and -cf.LookVector or cf.LookVector
@@ -3871,7 +3529,6 @@ local Dimensao = (function()
             end
         end
 
-        -- céu de uma faixa: projeta cada nuvem/estrela com a mesma câmera do ViewportFrame
         pv.pintar = function(j, rot, tanX, tanY, al)
             local t = pv.tiras[j]
             t.fundo.BackgroundTransparency = 1 - al
@@ -3917,7 +3574,6 @@ local Dimensao = (function()
         end
     end
 
-    -- barra de luz entre dois pontos (passa um pouco das pontas: não deixa fresta)
     local function barra(p, a, b, esp)
         local d = (b - a).Magnitude
         if d < 0.02 or esp <= 0.01 then p.Transparency = 1 return false end
@@ -3926,8 +3582,6 @@ local Dimensao = (function()
         return true
     end
 
-    -- névoa desenhada na própria superfície de uma peça: move no MESMO frame da fenda
-    -- (BillboardGui atrasa 1 frame e, em alta velocidade, ficava deslocada)
     local function brilhoPlano(pai, c, transp)
         local p = peca("FlashRiftGlow", Vector3.new(1, 1, 0.05), { Transparency = 1 }, pai)
         local faces = {}
@@ -3946,7 +3600,6 @@ local Dimensao = (function()
         return { p = p, faces = faces }
     end
 
-    -- dois WedgeParts formam o triângulo de um pedaço que caiu da realidade
     local function triangulo(a, b, c, w1, w2, grossura)
         local ab, ac, bc = b - a, c - a, c - b
         local abd, acd, bcd = ab:Dot(ab), ac:Dot(ac), bc:Dot(bc)
@@ -3971,7 +3624,6 @@ local Dimensao = (function()
         return w
     end
 
-    -- desenha um triângulo do interior (esconde se ficar fino demais)
     local function pintarTri(a, b, c, w1, w2, grossura)
         if (b - a):Cross(c - a).Magnitude > 0.02 then
             triangulo(a, b, c, w1, w2, grossura)
@@ -3983,7 +3635,7 @@ local Dimensao = (function()
 
     local function criarFenda(vd)
         local cc = vd and vd.cor or { C3(35, 100, 255), C3(220, 240, 255), C3(255, 215, 70) }
-        local cB, cW = AZUL_BORDA, AZUL_BRANCO   -- cores originais (azul/branco)
+        local cB, cW = AZUL_BORDA, AZUL_BRANCO
         if vd and vd.x then cB, cW = cc[1], cc[2] end
         local pf = Instance.new("Folder")
         pf.Name = "FlashRift"
@@ -4004,9 +3656,7 @@ local Dimensao = (function()
         end
         if SETTINGS.DimJanela and not dentro and not previa then f.janela = ESP.criarJanela(pf) end
         local suavizar = previa or f.janela
-        -- formato irregular fixo de cada borda
         f.forma = { {}, {} }
-        -- dentro da dimensão (com espelho) a borda é irregular mas SUAVE: o espelho acompanha cada curva sem degraus
         local semente = rng:NextNumber(1, 100)
         for lado = 1, 2 do
             for i = 0, FATIAS do
@@ -4028,17 +3678,16 @@ local Dimensao = (function()
             f.cacos[i] = {
                 p = c, t = rng:NextNumber(), vel = rng:NextNumber(0.45, 1.1), ang = rng:NextNumber(0, 6.28),
                 raio = rng:NextNumber(0.55, 1.3), tam = rng:NextNumber(0.6, 2.6), giro = rng:NextUnitVector() * 7,
-                tb = rng:NextNumber(0, 0.55),   -- transparência mínima do caco: de sólido (0) até semitransparente (0.55)
+                tb = rng:NextNumber(0, 0.55),
             }
         end
-        -- névoa girando dentro do rasgo + coração branco/laranja no fundo
         f.nevoa[1] = brilhoPlano(pf, C3(40, 90, 255), 0.25)
         f.nevoa[2] = brilhoPlano(pf, C3(130, 50, 220), 0.35)
         f.nevoa[3] = brilhoPlano(pf, C3(255, 130, 40), 0.3)
         f.nevoa[4] = brilhoPlano(pf, C3(255, 245, 225), 0.05)
         f.raiz = peca("FlashRiftAnchor", Vector3.new(1, 1, 1), { Transparency = 1 }, pf)
-        f.py, f.pe, f.pd = {}, {}, {}   -- vértices do rasgo deste frame (o espelho usa)
-        if previa then   -- dentro da dimensão: uma peça invisível por faixa do espelho da saída
+        f.py, f.pe, f.pd = {}, {}, {}
+        if previa then
             f.telas = {}
             for j = 1, previa.n do
                 f.telas[j] = peca("FlashRiftView", Vector3.new(1, 1, 0.05), { Transparency = 1 }, pf)
@@ -4050,13 +3699,12 @@ local Dimensao = (function()
         f.viva = { cB = cB, cW = cW, fundo = cB:Lerp(C3(150, 50, 255), 0.5) }
         f.emissor = make("ParticleEmitter", {
             Texture = TEX_FAISCA, LightEmission = 1, Rate = 0, Lifetime = NumberRange.new(0.3, 0.55),
-            LockedToPart = true,   -- as faíscas acompanham a fenda em alta velocidade
+            LockedToPart = true,
             Speed = NumberRange.new(30, 60), Shape = Enum.ParticleEmitterShape.Sphere,
             ShapeInOut = Enum.ParticleEmitterShapeInOut.Inward, Orientation = Enum.ParticleOrientation.VelocityParallel,
             Color = ColorSequence.new(cW, cB), Squash = NumberSequence.new(1.5),
             Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0), NumberSequenceKeypoint.new(0.5, 1.2), NumberSequenceKeypoint.new(1, 0) }),
         }, f.raiz)
-        -- luzes correndo pelo contorno
         f.corre = {}
         for n = 1, 8 do f.corre[n] = barraNova(cW, 1) end
         return f
@@ -4067,9 +3715,6 @@ local Dimensao = (function()
         return x * x * (3 - 2 * x)
     end
 
-    -- espelho da saída: faixas horizontais que preenchem EXATAMENTE o polígono do rasgo
-    -- usa os vértices (f.py / f.pe / f.pd) calculados no mesmo frame pelas bordas brilhantes
-    -- devolve true quando o espelho está sendo mostrado
     local function esquinaPrevia(rot, xi, yi)
         local l = rot:PointToObjectSpace(Vector3.new(xi, yi, -1))
         local prof = math.max(-l.Z, 0.05)
@@ -4079,39 +3724,37 @@ local Dimensao = (function()
     local function atualizarPrevia(f, cf, k, H, rasga, abre, esp)
         local pv, telas = f.janela or previa, f.janela and f.janela.telas or f.telas
         if not pv or not telas then return false end
-        local Hh = H * 0.5 * rasga                       -- meia altura do rasgo
+        local Hh = H * 0.5 * rasga
         if not (f.janela or SETTINGS.DimPrevia) or abre <= 0.1 or Hh < 1 then
             for _, t in ipairs(pv.tiras) do t.gui.Enabled = false end
             return false
         end
         if pv.atualizar then pv.atualizar() end
         local N, pe, pd = pv.n, f.pe, f.pd
-        local s = TH_PREVIA / Hh                         -- studs do rasgo -> plano da imagem
-        local pps = 800 / (2 * Hh)                       -- pixels por stud (800 px na altura toda)
-        local zc = 0.16                        -- na frente do fundo da fenda, atrás das bordas
+        local s = TH_PREVIA / Hh
+        local pps = 800 / (2 * Hh)
+        local zc = 0.16
 
-        -- câmera base no ponto de saída, com um pouco de paralaxe conforme o seu ângulo
         local cam = Workspace.CurrentCamera
         local px, atras = 0, false
         if cam then
             local olho = cf:PointToObjectSpace(cam.CFrame.Position)
-            atras = olho.Z < 0                           -- olhando a fenda por trás
+            atras = olho.Z < 0
             px = math.clamp(olho.X * (atras and -0.12 or 0.12), -20, 20)
         end
         local B = CFrame.lookAt(pv.eye, pv.eye + pv.dir) * CFrame.new(px, 0, 0)
 
-        -- janela de entrada: o olho virtual segue a sua câmera (mesmo ângulo de visão)
         local J, ex, ey, Dv = f.janela, 0, 0, 1
         if J then
             local olho = cam and cf:PointToObjectSpace(cam.CFrame.Position) or Vector3.new(0, 0, 40)
             local D = math.max(math.abs(olho.Z), 2)
-            Dv = math.min(D, Hh * 1.43)   -- de longe, mantém uns 70° de vista (senão vira um borrão só)
+            Dv = math.min(D, Hh * 1.43)
             ex = math.clamp((atras and -olho.X or olho.X) / D, -2.5, 2.5) * Dv
             ey = math.clamp(olho.Y / D, -2.5, 2.5) * Dv
             J.quadro(cf, atras, ex, ey, Dv, Hh)
         end
 
-        local function borda(u)   -- borda esquerda/direita do rasgo na altura u (-1..1), entre os vértices
+        local function borda(u)
             local x = (u + 1) * 0.5 * FATIAS
             local i = math.clamp(math.floor(x), 0, FATIAS - 1)
             local a = x - i
@@ -4121,7 +3764,6 @@ local Dimensao = (function()
         for j = 1, N do
             local t, tela = pv.tiras[j], telas[j]
             local u0, u1 = -1 + 2 * (j - 1) / N, -1 + 2 * j / N
-            -- o que cabe dentro do polígono nessa faixa (vértices dentro da faixa também contam)
             local e1, d1 = borda(u0)
             local e2, d2 = borda(u1)
             local eIn, eOut = math.max(e1, e2), math.min(e1, e2)
@@ -4134,25 +3776,22 @@ local Dimensao = (function()
                     if pd[i] > dOut then dOut = pd[i] end
                 end
             end
-            -- sai um pouco pra fora da borda (fica escondido embaixo do brilho da borda): sem fresta escura
-            local eU = (eIn + eOut) * 0.5     -- borda da faixa no meio do degrau (erro de meio degrau pra cada lado)
+            local eU = (eIn + eOut) * 0.5
             local dU = (dIn + dOut) * 0.5
             local ancho = dU - eU
             if ancho < 0.4 then
                 t.gui.Enabled = false
             else
                 local dy = (u1 - u0) * Hh
-                local ya, yb = u0 * Hh - dy * 0.02, u1 * Hh + dy * 0.02   -- leve sobreposição: sem fresta entre faixas
+                local ya, yb = u0 * Hh - dy * 0.02, u1 * Hh + dy * 0.02
                 tela.Size = Vector3.new(ancho, yb - ya, 0.05)
                 local z = zc + (j % 2) * 0.008 + (f.secundaria and 0.012 or 0)
                 tela.CFrame = cf * CFrame.new((eU + dU) * 0.5, (ya + yb) * 0.5, atras and (-0.42 - z) or z)
                 t.gui.Face = atras and Enum.NormalId.Front or Enum.NormalId.Back
-                if atras then eU, dU = -dU, -eU end      -- por trás a imagem continua em pé e sem espelhar
+                if atras then eU, dU = -dU, -eU end
                 if t.gui.Adornee ~= tela then t.gui.Adornee = tela end
 
-                -- câmera da faixa: aponta pro centro do pedaço da imagem e abre o FOV só pro tamanho dele
-                local ond = (math.sin(relogio * 2.4 + j * 0.5) + 0.6 * math.sin(relogio * 3.7 + j * 0.9)) * 0.02   -- ondulação de calor
-                -- inclinação dos raios do olho até os 4 cantos da faixa
+                local ond = (math.sin(relogio * 2.4 + j * 0.5) + 0.6 * math.sin(relogio * 3.7 + j * 0.9)) * 0.02
                 local x0, x1, z0, z1 = eU * s, dU * s, ya * s, yb * s
                 if J then
                     ond = 0
@@ -4168,7 +3807,6 @@ local Dimensao = (function()
                 t.cam.CFrame = J and CFrame.new(ex, ey, Dv) * rot or B * rot
                 t.cam.FieldOfView = math.clamp(2 * math.deg(math.atan(tanY)), 1, 120)
 
-                -- o canvas tem que ter a proporção da janela da imagem; só redimensiona se mudou de verdade
                 local hpx = math.clamp(math.floor((yb - ya) * pps + 0.5), 6, 160)
                 local wpx = math.clamp(math.floor(hpx * tanX / tanY / 4 + 0.5) * 4, 8, 1400)
                 local aspNovo, aspAtual = wpx / hpx, t.ch > 0 and t.cw / t.ch or 0
@@ -4177,7 +3815,6 @@ local Dimensao = (function()
                     t.gui.CanvasSize = Vector2.new(wpx, hpx)
                 end
                 t.gui.Enabled = true
-                -- a imagem da saída surge do meio da fenda pra fora, conforme ela abre
                 local al = math.clamp((abre - 0.1) * 3.4 - math.abs((u0 + u1) * 0.5) * 0.6, 0, 1)
                 t.vp.ImageTransparency = 1 - al
                 if J then J.pintar(j, rot, tanY * t.cw / t.ch, tanY, al) end
@@ -4189,18 +3826,16 @@ local Dimensao = (function()
     local function posicionarFenda(pos, dir, p, k, dt, forte, roll, costura, vd, bang)
         if not fenda then fenda = criarFenda(vd) end
         local f = fenda
-        local cf = CFrame.lookAt(pos, pos + dir) * CFrame.Angles(0, 0, roll or 0)   -- local +Z = lado de quem está olhando
+        local cf = CFrame.lookAt(pos, pos + dir) * CFrame.Angles(0, 0, roll or 0)
         local H = (6 + 74 * p) * k * (1 + ((bang or 1) - 1) * 0.35)
-        local rasga = suave(p / 0.35)                                   -- comprimento da rachadura
+        local rasga = suave(p / 0.35)
         local abre = suave((p - 0.25) / 0.75)
-        local W = (0.25 + 17 * abre) * k * (1 + 0.04 * math.sin(relogio * 18))   -- meia largura
-        local esp = math.max((0.25 + 0.8 * p) * k, 0.45)   -- espessura mínima: peça fina some em gráfico baixo
-        -- costura: as duas bordas andam até o meio do rasgo (0 = aberta, 1 = fechada); a luz da emenda aumenta
+        local W = (0.25 + 17 * abre) * k * (1 + 0.04 * math.sin(relogio * 18))
+        local esp = math.max((0.25 + 0.8 * p) * k, 0.45)
         local mC = 1 - math.clamp(costura or 0, 0, 1)
         W = W * mC * (bang or 1) * (vd and vd.larg or 1)
         esp = esp * (1 + (1 - mC) * 1.3)
 
-        -- as bordas tremem em "estalos"
         if relogio >= f.prox then
             f.prox = relogio + 0.06
             for i = 0, FATIAS do f.jit[i] = rng:NextNumber(-1, 1) end
@@ -4210,21 +3845,19 @@ local Dimensao = (function()
         local function W3p(v) return cf:PointToWorldSpace(v) end
         f.cf = cf
         local function perfil(i)
-            local u = i / FATIAS * 2 - 1                                -- -1 (base) .. 1 (topo)
+            local u = i / FATIAS * 2 - 1
             local y = u * H * 0.5 * rasga
             local corpo = (PERFIS[vd and vd.perfil] or PERFIS.lente)(u)
             local meio = f.torto[i] * (0.6 + 2.2 * abre) * k * (1 - math.abs(u)) * mC
-            local tremor = (f.jit[i] or 0) * ((f.telas or f.janela) and 0 or 0.2) * k * corpo * math.sqrt(mC)   -- com espelho: tremor menor
+            local tremor = (f.jit[i] or 0) * ((f.telas or f.janela) and 0 or 0.2) * k * corpo * math.sqrt(mC)
             return y, meio - W * corpo * f.forma[1][i] + tremor, meio + W * corpo * f.forma[2][i] + tremor
         end
 
-        -- contorno original do rasgo (a teia de vidro nasce nele)
         f.lente = f.lente or { py = {}, pe = {}, pd = {} }
         f.lente.cf = cf
         for i = 0, FATIAS do
             f.lente.py[i], f.lente.pe[i], f.lente.pd[i] = perfil(i)
         end
-        -- com o vidro estourado, a visão da dimensão ocupa o buraco INTEIRO
         local poli, topo = f.abertura, 0
         if poli then
             for _, v in ipairs(poli) do topo = math.max(topo, math.abs(v.Y)) end
@@ -4253,7 +3886,6 @@ local Dimensao = (function()
         for i = 1, FATIAS do
             local y1, e1, d1 = contorno(i)
             f.py[i], f.pe[i], f.pd[i] = y1, e1, d1
-            -- cada faixa são 2 triângulos presos aos vértices do rasgo: contorno sem degraus
             local t = f.fundo[i]
             local A, B = W3(e0, y0, -0.2), W3(d0, y0, -0.2)
             local C, D = W3(d1, y1, -0.2), W3(e1, y1, -0.2)
@@ -4269,7 +3901,6 @@ local Dimensao = (function()
             y0, e0, d0 = y1, e1, d1
         end
 
-        -- moldura escura: cobre os degraus do interior/prévia e liga os pedaços numa borda contínua
         local cam = Workspace.CurrentCamera
         local zM = (cam and cf:PointToObjectSpace(cam.CFrame.Position).Z < 0) and -0.64 or 0.22
         for lado = 1, 2 do
@@ -4289,8 +3920,7 @@ local Dimensao = (function()
             end
         end
 
-        -- luzes correndo pelo contorno
-        local function perim(t)   -- ponto do contorno: sobe pela esquerda e desce pela direita
+        local function perim(t)
             local idx = t * 2 * FATIAS
             local lado, i = 1, idx
             if idx >= FATIAS then lado, i = 2, 2 * FATIAS - idx end
@@ -4308,7 +3938,6 @@ local Dimensao = (function()
             end
         end
 
-        -- estilhaços da realidade espiralando pra dentro
         for _, c in ipairs(f.cacos) do
             c.t = c.t + dt * c.vel * (forte and 1.8 or 1)
             if c.t >= 1 then c.t = c.t % 1 c.ang = rng:NextNumber(0, 6.28) end
@@ -4321,7 +3950,6 @@ local Dimensao = (function()
             c.p.Transparency = p > 0.08 and (c.tb + (1 - c.tb) * math.clamp(1 - math.sin(math.pi * c.t) * 1.4, 0, 1)) or 1
         end
 
-        -- interior (com a prévia da saída ligada, a névoa sai: ela cobriria a imagem)
         local usaPrevia = atualizarPrevia(f, cf, k, H, rasga, abre, esp)
         local tam = { { 2.4, 0.8 }, { 1.8, 0.6 }, { 1.2, 0.3 }, { 0.6, 0.16 } }
         for i, n in ipairs(f.nevoa) do
@@ -4333,12 +3961,12 @@ local Dimensao = (function()
             for _, face in ipairs(n.faces) do
                 face.img.Rotation = giro
                 face.img.ImageTransparency = math.clamp(({ 0.1, 0.15, 0.15, 0 })[i] + 0.15 * pulso, 0, 0.6)
-                face.sg.Brightness = 2 + 0.8 * pulso      -- brilha a imagem sem iluminar o cenário
+                face.sg.Brightness = 2 + 0.8 * pulso
                 face.sg.Enabled = abre > 0.02 and not f.janela and not usaPrevia and fenda ~= fenda2 and not f.secundaria
             end
         end
 
-        if not SETTINGS.DimContorno then   -- esconde todo o contorno: sobra só o interior (espelho da prévia)
+        if not SETTINGS.DimContorno then
             for lado = 1, 2 do
                 for i = 1, FATIAS do
                     local b = f.bordas[lado][i]
@@ -4354,7 +3982,6 @@ local Dimensao = (function()
             f.luz.Brightness = 2 + 7 * p + math.abs(math.noise(relogio * 12, 1)) * 3 + 6 * (1 - mC) + 14 * bangFlash
         end
 
-        -- vida: estilhaços cintilando
         local vida, viva = SETTINGS.DimFendaVida, f.viva
         for i, c in ipairs(f.cacos) do
             local base = (i % 3 == 0) and viva.cW or viva.cB
@@ -4364,7 +3991,6 @@ local Dimensao = (function()
         f.emissor.Rate = (15 + 90 * p) * (forte and 1.8 or 1) + 700 * bangFlash
     end
 
-    -- esconde o que de um corte passa por dentro do outro: o X fica com um contorno só
     local function dentroDe(o, ponto)
         local L = o.cf:PointToObjectSpace(ponto)
         for i = 1, FATIAS do
@@ -4389,7 +4015,6 @@ local Dimensao = (function()
         for _, seg in ipairs(f.corre) do testar(seg) end
     end
 
-    -- ---------- quebra de realidade: vidro estilhaçando, com a Speed Force nos buracos ----------
     local function criarVidro(f)
         local N = 12
         local v = { N = N, raios = {}, cacos = {}, onda = {} }
@@ -4421,7 +4046,7 @@ local Dimensao = (function()
                         frente = rng:NextNumber(1.5, ({ 12, 9, 4 })[j]),
                         giro = rng:NextNumber(-7, 7), rot = rng:NextNumber(-1.2, 1.2),
                         eixo = rng:NextNumber(0, 6.28), fase = rng:NextNumber(0, 6.28),
-                        dl = (j == 2 and 0 or 0.25) + rng:NextNumber(0, 0.12),   -- atraso da volta: os de fora encaixam primeiro
+                        dl = (j == 2 and 0 or 0.25) + rng:NextNumber(0, 0.12),
                         E = 0, fl = 0, land = 0, landed = false,
                         g1 = cunha("FlashRiftGlass", Enum.Material.Glass, C3(175, 220, 255)),
                         g2 = cunha("FlashRiftGlass", Enum.Material.Glass, C3(175, 220, 255)),
@@ -4442,7 +4067,6 @@ local Dimensao = (function()
         return v
     end
 
-    -- cor e material do que está ATRÁS do ponto (raio da câmera atravessando o rasgo): o caco vira um pedaço do mundo
     local function amostrarMundo(f, ponto)
         local padrao = Color3.fromRGB(135, 170, 235)
         local cam = workspace.CurrentCamera
@@ -4475,23 +4099,23 @@ local Dimensao = (function()
         local c01 = math.clamp(costura or 0, 0, 1)
         local real = SETTINGS.DimQuebraRealidade
         local corMundo = real and SETTINGS.DimCacosCorMundo
-        local cr = real and math.clamp(fechaLin, 0, 1) or c01   -- progresso da volta dos cacos
+        local cr = real and math.clamp(fechaLin, 0, 1) or c01
         local esc = k / 0.4
         local agora = os.clock()
         local function W2(pt, z) return cf:PointToWorldSpace(Vector3.new(pt.X, pt.Y, z)) end
 
-        if p >= 0.35 and not v.t0 then   -- o estouro
+        if p >= 0.35 and not v.t0 then
             v.t0 = agora
             bangFlash = math.max(bangFlash, 1)
         end
         local idade = v.t0 and (agora - v.t0) or 0
-        local idE = real and math.max(idade - SETTINGS.DimHitStop, 0) or idade   -- pausa de impacto antes de explodir
-        local ex = 1 - (1 - math.clamp(idE / 0.75, 0, 1)) ^ 4                   -- explode rápido e desacelera
-        local E = ex * (1 - math.clamp(cr / 0.75, 0, 1) ^ 3)                    -- no fechamento é sugado de volta
+        local idE = real and math.max(idade - SETTINGS.DimHitStop, 0) or idade
+        local ex = 1 - (1 - math.clamp(idE / 0.75, 0, 1)) ^ 4
+        local E = ex * (1 - math.clamp(cr / 0.75, 0, 1) ^ 3)
         local flutBase = math.clamp((idE - 0.6) / 0.4, 0, 1)
         local flut = flutBase * (1 - cr)
         local some = real and (1 - math.clamp((cr - 0.8) / 0.2, 0, 1)) or (1 - math.clamp((c01 - 0.85) / 0.15, 0, 1))
-        if real and cr >= 0.8 and not v.t1 then v.t1 = agora end   -- selamento: anel de choque
+        if real and cr >= 0.8 and not v.t1 then v.t1 = agora end
 
         local function borda(ang)
             for d = 45 * k, 0, -0.3 do
@@ -4501,7 +4125,6 @@ local Dimensao = (function()
             return 0
         end
 
-        -- vértices da teia: 4 anéis, o primeiro colado na borda da fenda
         local nos = {}
         for i, q in ipairs(v.raios) do
             local d0 = borda(q.ang)
@@ -4512,7 +4135,6 @@ local Dimensao = (function()
             end
         end
 
-        -- remontagem: cada caco volta no seu tempo (os de fora primeiro) acelerando até encaixar
         local Em, eo = E, nil
         if real then
             eo = {}
@@ -4535,7 +4157,6 @@ local Dimensao = (function()
             Em = soma / math.max(n, 1)
         end
 
-        -- buraco: cresce da borda do rasgo até o 3º anel da teia (vale a partir do próximo frame)
         if Em > 0.02 then
             local poli = {}
             for i = 1, N do
@@ -4547,7 +4168,6 @@ local Dimensao = (function()
             f.abertura = nil
         end
 
-        -- trincas correndo de dentro pra fora
         local trincaVis, aneisOn = 1, true
         if real then
             if SETTINGS.DimTrincas == "nunca" then
@@ -4556,7 +4176,7 @@ local Dimensao = (function()
                 trincaVis, aneisOn = 1 - math.clamp((idade - 0.15) / 0.45, 0, 1), false
             end
         end
-        local fi = real and math.clamp(1 - Em * 4, 0, 1) or (E < 0.1 and 1 or 0)   -- trincas internas voltam quando os cacos voltam
+        local fi = real and math.clamp(1 - Em * 4, 0, 1) or (E < 0.1 and 1 or 0)
         for i, q in ipairs(v.raios) do
             local prox = i % N + 1
             for j = 1, 3 do
@@ -4572,7 +4192,6 @@ local Dimensao = (function()
             end
         end
 
-        -- cacos (pedaços de vidro ou do mundo) e os buracos que eles deixam
         for _, c in ipairs(v.cacos) do
             local a, b = c.i, c.i % N + 1
             local P1 = nos[a][c.j]
@@ -4607,7 +4226,7 @@ local Dimensao = (function()
                     if not c.cor then c.cor, c.mat = amostrarMundo(f, W2(m, 0)) end
                     local col = c.cor:Lerp(Color3.new(0.03, 0.05, 0.16), 0.3 * (1 - math.abs(math.cos(giro))))
                     local mat = c.mat
-                    if c.land > 0 and SETTINGS.DimCacosSolda then   -- solda: pisca branco ao encaixar
+                    if c.land > 0 and SETTINGS.DimCacosSolda then
                         col = col:Lerp(Color3.new(1, 1, 1), c.land)
                         mat = Enum.Material.Neon
                     end
@@ -4616,7 +4235,7 @@ local Dimensao = (function()
                     c.g1.Reflectance, c.g2.Reflectance = 0, 0
                     c.g1.Transparency, c.g2.Transparency = 0.04, 0.04
                 else
-                    local brilho = math.max(math.sin(giro * 2 + c.fase), 0) ^ 6   -- reflexo passando no vidro
+                    local brilho = math.max(math.sin(giro * 2 + c.fase), 0) ^ 6
                     local transp = 0.5 - 0.45 * brilho
                     c.g1.Transparency, c.g2.Transparency = transp, transp
                 end
@@ -4625,7 +4244,6 @@ local Dimensao = (function()
             end
         end
 
-        -- onda de choque: no estouro e, com a remontagem, também no selamento
         local o = idade / 0.4
         local selo = (real and v.t1) and ((agora - v.t1) / 0.3) or nil
         local oo = selo or o
@@ -4641,7 +4259,6 @@ local Dimensao = (function()
         end
     end
 
-    -- desenha a fenda no estilo sorteado (o X são dois rasgos; o segundo golpe entra um pouco depois)
     local function posicionarEstilo(pos, dir, p, k, dt, forte, roll, costura, vd, bang)
         if not (vd and vd.x) then
             posicionarFenda(pos, dir, p, k, dt, forte, roll, costura, vd, bang)
@@ -4654,14 +4271,13 @@ local Dimensao = (function()
         if fenda then fenda.secundaria = true end
         posicionarFenda(pos, dir, math.clamp((p - 0.25) / 0.75, 0, 1), k, dt, forte, roll - ABRE_X, costura, vd, bang)
         fenda2, fenda = fenda, primeiro
-        fenda2.emissor.Enabled = false   -- poupa desempenho
+        fenda2.emissor.Enabled = false
         if fenda2.luz then fenda2.luz.Enabled = false end
         recortar(fenda, fenda2)
         recortar(fenda2, fenda)
         atualizarQuebras(fenda, fenda2, k, p, costura)
     end
 
-    -- ---------- Lighting ----------
     local PROPS_LIGHT = { "Ambient", "OutdoorAmbient", "Brightness", "ClockTime", "ColorShift_Top", "ColorShift_Bottom",
         "FogColor", "FogEnd", "FogStart", "ExposureCompensation", "EnvironmentDiffuseScale", "EnvironmentSpecularScale", "GlobalShadows" }
 
@@ -4669,7 +4285,7 @@ local Dimensao = (function()
         Lighting.Ambient = C3(40, 55, 120)
         Lighting.OutdoorAmbient = C3(70, 95, 180)
         Lighting.Brightness = 1.4
-        Lighting.ClockTime = 0                       -- noite: as estrelas aparecem
+        Lighting.ClockTime = 0
         Lighting.ColorShift_Top = C3(70, 110, 230)
         Lighting.ColorShift_Bottom = C3(20, 30, 90)
         Lighting.FogColor = ESP.marinho
@@ -4698,7 +4314,6 @@ local Dimensao = (function()
         for _, ch in ipairs(guardado.filhos) do ch.Parent = nil end
 
         aplicarLuz()
-        -- céu preto só com estrelas; a cor vem das nuvens do Big Bang
         local sky = make("Sky", {
             Name = "FlashDimSky", SkyboxBk = "", SkyboxDn = "", SkyboxFt = "", SkyboxLf = "", SkyboxRt = "", SkyboxUp = "",
             StarCount = math.clamp(SETTINGS.DimEstrelas, 0, 5000), CelestialBodiesShown = false,
@@ -4719,151 +4334,124 @@ local Dimensao = (function()
         guardado = nil
     end
 
-    -- ---------- TEMPESTADE DE RAIOS NO CÉU (efeito chicote) ----------
-    -- Cada raio nasce de um Ponto A lá no alto e FICA GRUDADO nele; a outra ponta faz uma trajetória aleatória
-    -- pelo céu e o raio ondula como um chicote. Só usa a paleta da dimensão (azul, ciano, roxo, branco).
-    -- Os raios ficam SÓ NA BEIRADA da dimensão: o Ponto A fica fora da borda e a ponta livre entra nela, cruzando-a.
-    -- Tudo é medido a partir de você (acompanha como o céu), então a beirada está sempre no horizonte.
-    -- Quanto mais rápido você corre, mais raios saem e mais grossos ficam.
-    local BORDA_TEMPESTADE = 900   -- raio da "casca" da dimensão (a mesma distância das nuvens do Big Bang)
-    local PALETA_TEMPESTADE = {
-        { ESP.azul, ESP.branco }, { ESP.roxo, ESP.ciano }, { ESP.ciano, ESP.branco }, { ESP.azul, ESP.ciano },
-    }
+    local BORDA_TEMPESTADE = 900
+    local SEGS = 18
+    local TONS = { Color3.fromRGB(0, 140, 255), Color3.fromRGB(0, 70, 220), Color3.fromRGB(20, 40, 160), Color3.fromRGB(60, 190, 255) }
 
     local function criarTempestade(m)
         if not SETTINGS.DimTempestade then return end
-        local t = { raios = {}, prox = relogio + 0.5 }
-        for i = 1, math.clamp(math.floor(SETTINGS.DimTempestadeRaios), 1, 14) do
-            local b = novoRaio(m.ancora, 28, 0, 2, nil)   -- 28 pontos, sem ramificações: curva lisa
-            corRaio(b, ESP.azul, ESP.branco)
+        local pasta = m.ancora.Parent
+        local t = { raios = {}, prox = relogio }
+        for i = 1, math.clamp(math.floor(SETTINGS.DimTempestadeRaios), 1, 10) do
+            local b = { partes = {}, pontas = {}, vida = 0, idade = 0 }
+            for j = 1, SEGS do
+                b.partes[j] = peca("FlashDimRaio", Vector3.new(1, 1, 1), { Material = Enum.Material.Neon, Transparency = 1 }, pasta)
+            end
+            for j = 1, 2 do
+                local p = peca("FlashDimImpacto", Vector3.new(1, 1, 1), { Transparency = 1 }, pasta)
+                b.pontas[j] = {
+                    p = p,
+                    luz = make("PointLight", { Range = 60, Brightness = 0, Shadows = false }, p),
+                    fx = make("ParticleEmitter", {
+                        Texture = TEX_FAISCA, LightEmission = 1, Rate = 0, Lifetime = NumberRange.new(0.6, 1.4),
+                        Speed = NumberRange.new(30, 90), SpreadAngle = Vector2.new(180, 180), Drag = 2,
+                        Size = NumberSequence.new(8, 0), Transparency = NumberSequence.new(0, 1),
+                    }, p),
+                }
+            end
             t.raios[i] = b
         end
         m.tempestade = t
     end
 
-    -- a cada frame: move a ponta livre (ruído suave = trajetória aleatória) e passa uma onda pelo corpo do raio
-    local function chicotear(b, pp)
-        local c = b.chi
-        local o = Vector3.new(pp.X, 0, pp.Z)
-        b.A = o + c.offA
-        local centro = o + c.offB
-        local t = relogio - c.t0
-        local s, f = c.raio, c.freq
-        local B = centro + Vector3.new(
-            math.noise(t * f, c.seed, 0.31) * 2 * s,
-            0,
-            math.noise(t * f, c.seed, 9.13) * 2 * s)
-        -- altura: sempre acima do chão, sem quina (soma um valor sempre positivo)
-        B = Vector3.new(B.X, centro.Y + (math.noise(t * f, c.seed, 5.77) + 0.6) * s * 0.9, B.Z)
-        -- a ponta livre nunca chega perto do meio da dimensão: limite SUAVE (softplus), sem trancos
-        local h = Vector3.new(B.X - o.X, 0, B.Z - o.Z)
-        local r = h.Magnitude
-        local minimo = BORDA_TEMPESTADE * 0.72
-        local novoR = minimo + 60 * math.log(1 + math.exp(math.clamp((r - minimo) / 60, -30, 30)))
-        if r > 0.01 then
-            local hh = h / r
-            B = Vector3.new(o.X + hh.X * novoR, B.Y, o.Z + hh.Z * novoR)
+    local function nascerRaio(b)
+        local ang = rng:NextNumber(0, math.pi * 2)
+        local ang2 = ang + rng:NextNumber(0.25, 0.8) * (rng:NextNumber() < 0.5 and -1 or 1)
+        local function borda(a, y)
+            local r = BORDA_TEMPESTADE * rng:NextNumber(0.85, 1.05)
+            return Vector3.new(math.cos(a) * r, y, math.sin(a) * r)
         end
-        b.B = B
-
-        local d = B - b.A
-        local len = d.Magnitude
-        if len < 1 then return end
-        local dir = d / len
-        local p1 = dir:Cross(Vector3.yAxis)
-        if p1.Magnitude < 0.1 then p1 = dir:Cross(Vector3.xAxis) end
-        p1 = p1.Unit
-        local p2 = dir:Cross(p1)
-
-        local n = #b.zig
-        for i = 1, n do
-            local u = (i - 1) / (n - 1)
-            local env = math.sin(u * math.pi)   -- as duas pontas ficam presas; a onda cresce no meio
-            local onda = (p1 * math.sin(t * c.w1 - u * c.k1) + p2 * math.cos(t * c.w2 - u * c.k2)) * len * 0.07 * env
-            b.zig[i] = c.base[i] + onda
-        end
-        montarRaio(b)
-    end
-
-    -- vida do raio sem tremor nem "golpe": entra e sai em fade lento, respira devagar e afina nas duas pontas
-    local function envelhecerSuave(b, dt)
-        if b.vida <= 0 then return end
-        b.idade = b.idade + dt
-        if b.idade >= b.vida then
-            b.vida = 0
-            ligarRaio(b, false)
-            return
-        end
-        local x = math.min(math.clamp(b.idade / 1.4, 0, 1), math.clamp((b.vida - b.idade) / 1.8, 0, 1))
-        local f = x * x * (3 - 2 * x)
-        local resp = 0.9 + 0.1 * math.sin(relogio * 1.1 + b.semente)
-        local larg = b.larg * f * resp
-        local trG, trC = 0.55 + 0.45 * (1 - f), 0.25 + 0.75 * (1 - f)
-        local c = b.canais[1]
-        for s = 1, c.n - 1 do
-            local u0, u1 = (s - 1) / (c.n - 1), s / (c.n - 1)
-            local w0 = larg * (0.15 + 0.85 * math.sin(u0 * math.pi))
-            local w1 = larg * (0.15 + 0.85 * math.sin(u1 * math.pi))
-            local g, k = c.glow[s], c.core[s]
-            g.Width0, g.Width1 = w0 * 3.2, w1 * 3.2
-            k.Width0, k.Width1 = w0 * 0.8, w1 * 0.8
-            g.Transparency = NumberSequence.new(trG)
-            k.Transparency = NumberSequence.new(trC)
+        b.A = borda(ang, rng:NextNumber(150, 600))
+        b.B = borda(ang2, rng:NextNumber(-350, 120))
+        local meio = (b.A + b.B) / 2
+        b.C = meio + Vector3.new(meio.X, 0, meio.Z).Unit * rng:NextNumber(0, 160) + Vector3.new(0, rng:NextNumber(-200, 250), 0)
+        b.larg = rng:NextNumber(3, 12)
+        b.vida, b.idade = rng:NextNumber(2.5, 5), 0
+        b.seed = rng:NextNumber(1, 500)
+        local cor = TONS[rng:NextInteger(1, #TONS)]
+        for _, p in ipairs(b.partes) do p.Color = cor end
+        for _, e in ipairs(b.pontas) do
+            e.luz.Color = cor
+            e.fx.Color = ColorSequence.new(cor)
+            e.emitiu = false
         end
     end
 
     local function atualizarTempestade(dt, root)
-        local m = mundo
-        local t = m and m.tempestade
+        local t = mundo and mundo.tempestade
         if not t then return end
-        for _, b in ipairs(t.raios) do
-            envelhecerSuave(b, dt)
-            if b.vida > 0 and b.chi then chicotear(b, root.Position) end
-        end
-        if relogio < t.prox then return end
-
-        local livre
-        for _, b in ipairs(t.raios) do
-            if b.vida <= 0 then livre = b break end
-        end
         local vel = math.clamp(shownSpeed / 850, 0, 1)
-        t.prox = relogio + rng:NextNumber(1.2, 3.0) * (1 - 0.6 * vel)   -- em velocidade máxima: ~4x mais raios
-        if not livre then return end
-
-        -- só na beirada: ponto A FORA da borda (lá no alto) e ponta livre DENTRO dela, cruzando a casca da dimensão
-        local ang = rng:NextNumber(0, math.pi * 2)
-        if rng:NextNumber() < 0.5 then
-            ang = math.atan2(eixo.Z, eixo.X) + rng:NextNumber(-1.1, 1.1)
+        local o = Vector3.new(root.Position.X, SETTINGS.DimAltura, root.Position.Z)
+        for _, b in ipairs(t.raios) do
+            if b.vida <= 0 and relogio >= t.prox then
+                nascerRaio(b)
+                t.prox = relogio + rng:NextNumber(0.4, 1.3) * (1 - 0.5 * vel)
+            end
+            if b.vida > 0 then
+                b.idade += dt
+                local k = math.clamp(b.idade / b.vida, 0, 1)
+                local cresce = math.clamp(k / 0.3, 0, 1)
+                cresce = cresce * cresce * (3 - 2 * cresce)
+                local some = math.clamp((1 - k) / 0.35, 0, 1)
+                local jitter = (b.B - b.A).Magnitude * 0.07
+                local fluxo = relogio * (0.8 + vel)
+                local function ponto(u)
+                    local p = b.A:Lerp(b.C, u):Lerp(b.C:Lerp(b.B, u), u)
+                    local env = math.sin(u * math.pi) * jitter
+                    return o + p + Vector3.new(
+                        math.noise(u * 7, fluxo, b.seed),
+                        math.noise(u * 7, fluxo, b.seed + 31),
+                        math.noise(u * 7, fluxo, b.seed + 67)) * 2 * env
+                end
+                local camPos = Workspace.CurrentCamera.CFrame.Position
+                local perto = SETTINGS.DimTempestadePerto or 0.35
+                local function naTela(v) return camPos:Lerp(v, perto) end
+                local ant = naTela(ponto(0))
+                for j, p in ipairs(b.partes) do
+                    local u = j / SEGS
+                    local atual = naTela(ponto(math.min(u, cresce)))
+                    local len = (atual - ant).Magnitude
+                    local w = b.larg * (0.25 + 0.75 * math.sin((u - 0.5 / SEGS) * math.pi)) * (1 + vel * 0.5) * SETTINGS.DimTempestadeForca * some * perto
+                    if len > 0.05 then
+                        p.Size = Vector3.new(w, w, len + w * 0.3)
+                        p.CFrame = CFrame.lookAt((ant + atual) / 2, atual)
+                        p.Transparency = 1 - 0.9 * some
+                    else
+                        p.Transparency = 1
+                    end
+                    ant = atual
+                end
+                for j, e in ipairs(b.pontas) do
+                    e.p.Position = naTela(ponto(j == 1 and 0 or 1))
+                    local chegou = j == 1 or cresce >= 1
+                    e.luz.Brightness = chegou and 6 * some or 0
+                    if chegou and not e.emitiu then
+                        e.emitiu = true
+                        e.fx.Size = NumberSequence.new(8 * perto, 0)
+                        e.fx:Emit(20)
+                    end
+                end
+                if k >= 1 then
+                    b.vida = 0
+                    for _, p in ipairs(b.partes) do p.Transparency = 1 end
+                    for _, e in ipairs(b.pontas) do e.luz.Brightness = 0 end
+                end
+            end
         end
-        local dirH = Vector3.new(math.cos(ang), 0, math.sin(ang))
-        local lado = Vector3.new(-dirH.Z, 0, dirH.X) * rng:NextNumber(-120, 120)
-        local Y0 = SETTINGS.DimAltura
-        local offA = dirH * (BORDA_TEMPESTADE + rng:NextNumber(60, 200)) + lado + Vector3.new(0, Y0 + rng:NextNumber(420, 720), 0)
-        local offB = dirH * (BORDA_TEMPESTADE - rng:NextNumber(40, 160)) + Vector3.new(0, Y0 + rng:NextNumber(0, 25), 0)
-        local pp = root.Position
-        local o = Vector3.new(pp.X, 0, pp.Z)
-        local A, base = o + offA, o + offB
-
-        local par = PALETA_TEMPESTADE[rng:NextInteger(1, #PALETA_TEMPESTADE)]
-        corRaio(livre, par[1], par[2])
-        local larg = rng:NextNumber(1.6, 2.8) * (1 + vel * 0.5) * SETTINGS.DimTempestadeForca
-        local vida = rng:NextNumber(5, 9)
-        dispararRaio(livre, A, base, 0, larg, vida)   -- jag 0: sem quebras no contorno
-        livre.prox = math.huge   -- quem refaz o formato é o chicote, não o tremor padrão
-        livre.chi = {
-            t0 = relogio, seed = rng:NextNumber(1, 500),
-            offA = offA, offB = offB, raio = rng:NextNumber(120, 220),   -- amplitude da trajetória da ponta livre (relativa a você)
-            freq = rng:NextNumber(0.08, 0.2) * (1 + vel * 0.5),   -- ponta livre à deriva, bem devagar
-            w1 = rng:NextNumber(0.9, 1.7), w2 = rng:NextNumber(0.7, 1.4), k1 = rng:NextNumber(2, 3.5), k2 = rng:NextNumber(1.5, 3),
-            base = table.clone(livre.zig), proxZ = 0,
-        }
     end
 
-    -- ---------- O FANTASMA (vida própria) ----------
-    -- Um eco seu que mora na dimensão: decide sozinho o que fazer (correr ao lado, disparar na frente,
-    -- cortar seu caminho, rondar, parar e te encarar) e some em raios quando fica longe demais.
     local corrida = {}
-    local partesFantasma = {}     -- colisão forçada desligada (o Humanoid religa sozinho)
+    local partesFantasma = {}
 
     keep(RunService.Stepped:Connect(function()
         for p in pairs(partesFantasma) do
@@ -4882,9 +4470,6 @@ local Dimensao = (function()
         f.modelo:Destroy()
     end
 
-    -- clone do seu boneco em energia ciano. Só a HumanoidRootPart fica ancorada (a posição vem da gravação);
-    -- o resto do corpo fica solto e é movido pelas juntas + Animator, tocando as MESMAS animações do script.
-    -- Os Trails do script (SpeedTrail) são mantidos no clone.
     local function criarFantasma(char)
         local antes = char.Archivable
         char.Archivable = true
@@ -4932,26 +4517,24 @@ local Dimensao = (function()
                 o.TextureId = ""
             elseif o:IsA("Trail") then
                 o.Transparency = NumberSequence.new(1)
-                o.Color = ColorSequence.new(ESP.azul)   -- VFX do fantasma na cor dele: azul
+                o.Color = ColorSequence.new(ESP.azul)
                 trilhas[#trilhas + 1] = o
             end
         end
 
         local raiz = modelo:FindFirstChild("HumanoidRootPart")
         if not raiz then modelo:Destroy() return nil end
-        -- raios de velocidade: o MESMO sistema dos seus (Raios), com reserva e estado próprios do fantasma
         local corR, nucR
-        if SETTINGS.DimCorridaRaiosAzuis then corR, nucR = ESP.azul, ESP.ciano end   -- nil = cor do seu traje
+        if SETTINGS.DimCorridaRaiosAzuis then corR, nucR = ESP.azul, ESP.ciano end
         local raios = Raios.novoContexto(12, corR, nucR)
 
-        modelo.Parent = Workspace.CurrentCamera or Workspace   -- fora do replay da Speed Force
+        modelo.Parent = Workspace.CurrentCamera or Workspace
         return {
             modelo = modelo, partes = partes, membros = membros, trilhas = trilhas, raios = raios,
             animator = animator, tracks = {}, anims = {}, ta = -1, prox = 0,
         }
     end
 
-    -- o fantasma toca as suas animações no ritmo DELE (sem copiar o tempo do seu boneco)
     local function tocarAnimacoes(f, lista, ritmo)
         local vistos = {}
         for _, e in ipairs(lista) do
@@ -4983,14 +4566,12 @@ local Dimensao = (function()
         end
     end
 
-    -- VFX do script no fantasma: rastros (SpeedTrail) na mesma intensidade e raios saindo dos membros
     local function vfxFantasma(f, q, dt)
         if q.ta ~= f.ta then
             f.ta = q.ta
             local seq = NumberSequence.new(1 - q.ta, 1)
             for _, tr in ipairs(f.trilhas) do tr.Transparency = seq end
         end
-        -- raios de velocidade idênticos aos seus: velocidade e rastro vêm da volta gravada
         Raios.passoExterno(f.raios, f.modelo, dt, { vel = q.v, frente = q.v, ta = q.ta })
     end
 
@@ -5012,7 +4593,6 @@ local Dimensao = (function()
         return lista
     end
 
-    -- humor do fantasma: { duração mínima, máxima }
     local HUMORES = {
         lado = { 3, 6 }, dispara = { 1.5, 3 }, zigzag = { 2.5, 4.5 }, atras = { 1.5, 3 },
         ronda = { 3, 6 }, encara = { 1.5, 3.5 },
@@ -5026,7 +4606,6 @@ local Dimensao = (function()
         c.lado = rng:NextNumber() < 0.5 and -1 or 1
     end
 
-    -- some num estouro de raios e reaparece em outro ponto
     local function saltar(c, pos)
         c.pos, c.vel, c.surgiu = pos, Vector3.zero, relogio
     end
@@ -5046,14 +4625,12 @@ local Dimensao = (function()
         local frente = rapidez > 5 and minhaVel.Unit or (olhar.Magnitude > 0.01 and olhar.Unit or Vector3.zAxis)
         local lado = frente:Cross(Vector3.yAxis)
 
-        -- aprende suas animações de correr e de ficar parado
         if rapidez >= SETTINGS.DimCorridaVel then
             c.animCorre, c.refVel = lerAnimacoes(), rapidez
         elseif rapidez < 2 then
             c.animParado = lerAnimacoes()
         end
 
-        -- surge raramente, só em alta velocidade, e fica enquanto você mantiver o ritmo
         local alta = shownSpeed >= SETTINGS.DimFantasmaVel
         if not c.fantasma then
             if relogio < (c.livreEm or 0) then return end
@@ -5069,7 +4646,6 @@ local Dimensao = (function()
             novoHumor(c, false)
         end
 
-        -- você desacelerou ou parou: ele se desfaz
         if not c.sumindo and not alta then c.sumindo = relogio end
         if c.sumindo and relogio - c.sumindo >= SETTINGS.DimFantasmaSumir then
             destruirFantasma(c.fantasma)
@@ -5081,7 +4657,6 @@ local Dimensao = (function()
         local parado = rapidez < SETTINGS.DimCorridaVel * 0.5
         if relogio >= c.ate or parado ~= c.paradoAntes then novoHumor(c, parado) end
 
-        -- onde ele QUER estar agora
         local t, alvo = relogio, root.Position
         if c.humor == "lado" then
             alvo = alvo + lado * (c.lado * (9 + 3 * math.sin(t * 1.7))) + frente * (5 * math.sin(t * 0.9))
@@ -5094,7 +4669,7 @@ local Dimensao = (function()
         elseif c.humor == "ronda" then
             local a = t * 1.3 * c.lado
             alvo = alvo + Vector3.new(math.cos(a), 0, math.sin(a)) * 22
-        else -- encara
+        else
             alvo = alvo + frente * 16 + lado * (c.lado * 3)
         end
         alvo = Vector3.new(alvo.X, root.Position.Y, alvo.Z)
@@ -5103,7 +4678,6 @@ local Dimensao = (function()
             saltar(c, alvo - frente * 20)
         end
 
-        -- persegue o alvo com inércia: acelera, passa um pouco do ponto e corrige
         local passo = math.min(dt, 1 / 30)
         local falta = alvo - c.pos
         local quer = minhaVel + falta * 3
@@ -5120,7 +4694,6 @@ local Dimensao = (function()
         local mistura = c.dir:Lerp(rumo, 1 - math.exp(-passo * 9))
         c.dir = mistura.Magnitude > 0.05 and mistura.Unit or rumo
 
-        -- inclina o corpo nas curvas
         local puxao = (c.vel - antes):Dot(c.dir:Cross(Vector3.yAxis)) / math.max(passo, 0.001)
         c.rolar = (c.rolar or 0) + (math.clamp(-puxao * 0.0025, -0.35, 0.35) - (c.rolar or 0)) * math.min(passo * 6, 1)
 
@@ -5129,7 +4702,6 @@ local Dimensao = (function()
         local base = c.pos + Vector3.new(0, y, 0)
         f.modelo:PivotTo(CFrame.lookAt(base, base + c.dir) * CFrame.Angles(0, 0, c.rolar))
 
-        -- pisca ao reaparecer e oscila como energia viva
         local surgindo = math.clamp((t - c.surgiu) / 0.35, 0, 1)
         local alfa = 0.5 + 0.12 * math.sin(t * 7)
         if surgindo < 1 then alfa = (math.floor(t * 30) % 2 == 0) and 0.2 or 0.95 end
@@ -5153,7 +4725,6 @@ local Dimensao = (function()
         vfxFantasma(f, { v = veloz, ta = math.clamp((veloz - 14) / 100, 0, 1) * (1 - some) }, dt)
     end
 
-    -- ---------- o mundo da dimensão ----------
     local function desligarCeu()
         pcall(function() RunService:UnbindFromRenderStep("FlashDimCeu") end)
     end
@@ -5175,7 +4746,6 @@ local Dimensao = (function()
         return ESP.branco
     end
 
-    -- risco fino e discreto, em qualquer altura (acima e abaixo de você)
     local function novoStreak(m, px, pz)
         local R = SETTINGS.DimRaio
         local lado = eixo:Cross(Vector3.yAxis)
@@ -5188,7 +4758,6 @@ local Dimensao = (function()
         return s
     end
 
-    -- ---------- Big Bang: nuvens de energia em TODAS as direções (acompanham a câmera) ----------
     local TEX_NUVEM = "rbxasset://textures/particles/smoke_main.dds"
     local RAIO_CEU = 900
 
@@ -5210,7 +4779,7 @@ local Dimensao = (function()
 
     local function criarNebulosas(m)
         local alvo = (eixo + Vector3.new(0, 0.12, 0)).Unit
-        for _, c in ipairs(ESP.listaCeu()) do   -- a mesma lista que aparece na fenda de entrada
+        for _, c in ipairs(ESP.listaCeu()) do
             nuvem(m, c.nucleo and alvo or c.dir, c.dist, c.tam, c.c, c.transp, c.giro)
         end
     end
@@ -5236,7 +4805,6 @@ local Dimensao = (function()
             pasta = pm, streaks = {}, 
             ceu = {}, cc = 0, k = 1,
         }
-        -- chão INVISÍVEL (mas sólido: você corre em cima dele)
         m.piso = peca("FlashDimPiso", Vector3.new(2048, 6, 2048), {
             Material = Enum.Material.SmoothPlastic, Color = ESP.marinho, Transparency = 1, CanCollide = true,
             CFrame = CFrame.new(px, SETTINGS.DimAltura - 3, pz),
@@ -5250,7 +4818,6 @@ local Dimensao = (function()
         m.luz = peca("FlashDimLuz", Vector3.new(1, 1, 1), { Transparency = 1 }, pm)
         make("PointLight", { Color = ESP.azul, Range = 45, Brightness = 2.2, Shadows = false }, m.luz)
 
-        -- poeira estelar passando pela câmera
         local cam = Workspace.CurrentCamera
         m.brasas = peca("FlashDimEmber", Vector3.new(180, 100, 1), { Transparency = 1 }, cam)
         make("ParticleEmitter", {
@@ -5273,12 +4840,11 @@ local Dimensao = (function()
         local lado = eixo:Cross(Vector3.yAxis)
         local Y0 = SETTINGS.DimAltura
 
-        -- recentra se foi muito longe (o mundo é uniforme: ninguém percebe)
         if math.abs(pp.X) > SETTINGS.DimRecentrar or math.abs(pp.Z) > SETTINGS.DimRecentrar then
             local off = Vector3.new(pp.X, 0, pp.Z)
             Character:PivotTo(Character:GetPivot() - off)
             for _, s in ipairs(m.streaks) do s.pos = s.pos - off end
-            if lock then   -- a fenda aberta acompanha o recentro, senão ela ficaria no lugar errado
+            if lock then
                 lock.pos = lock.pos - off
                 lock.centro = lock.centro - off
                 if lock.antW then lock.antW = lock.antW - off end
@@ -5289,7 +4855,6 @@ local Dimensao = (function()
         m.piso.CFrame = CFrame.new(pp.X, Y0 - 3, pp.Z)
         m.luz.CFrame = CFrame.new(pp.X, Y0 + 5, pp.Z)
 
-        -- riscos finos: eixo FIXO no mundo, dão a volta numa caixa em torno de você
         local fluxo = SETTINGS.DimFluxo * dt
         local k = 1 + math.clamp(shownSpeed, 0, 1000) / 500
         local reesc = math.abs(k - m.k) > 0.05
@@ -5312,7 +4877,6 @@ local Dimensao = (function()
             guardado.meus.cc.Brightness = m.cc
         end
 
-        -- poeira estelar segue a câmera
         local cam = Workspace.CurrentCamera
         if cam and m.brasas then
             if m.brasas.Parent ~= cam then m.brasas.Parent = cam end
@@ -5323,7 +4887,6 @@ local Dimensao = (function()
         atualizarCorrida(dt, root)
     end
 
-    -- ---------- transição (clarão -> troca de mundo -> clarão some) ----------
     local function som(root, id, vol)
         if not id or id == "" then return end
         local s = Instance.new("Sound")
@@ -5333,7 +4896,6 @@ local Dimensao = (function()
         Debris:AddItem(s, 6)
     end
 
-    -- quebra de vidro: a tela racha a partir da fenda e os cacos são sugados pra dentro dela
     local function quebraVidro()
         if not hud then return end
         local cam = Workspace.CurrentCamera
@@ -5351,7 +4913,6 @@ local Dimensao = (function()
         local cont = make("Frame", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, BorderSizePixel = 0, ZIndex = 60, Active = false }, hud.gui)
         Debris:AddItem(cont, 1.6)
         local azul, branco = C3(35, 100, 255), C3(235, 245, 255)
-        -- rachaduras saindo do ponto da fenda
         local NR = 16
         for i = 1, NR do
             local ang = (i / NR) * 360 + rng:NextNumber(-9, 9)
@@ -5370,7 +4931,6 @@ local Dimensao = (function()
                 TweenService:Create(st, ti, { Transparency = 1 }):Play()
             end)
         end
-        -- cacos de vidro: aparecem em volta e são puxados pro buraco
         for _ = 1, 22 do
             local ang = rng:NextNumber(0, math.pi * 2)
             local r = rng:NextNumber(20, math.min(vs.X, vs.Y) * 0.5)
@@ -5393,18 +4953,10 @@ local Dimensao = (function()
         end
     end
 
-    -- ---------- fendas aleatórias da dimensão ----------
-    local destinoAlt            -- { cf, nome }: enquanto a fenda aberta leva a OUTRO lugar do mapa
-    local previaOrig            -- { origem, dir, hora }: prévia da saída normal (restaurada se a fenda fechar)
-    local proxFenda = 0         -- os.clock() da próxima fenda aleatória
-    local pecasMapa             -- plataformas/ilhas grandes do mapa (montado 1x a cada entrada)
-
-    local function avisar(titulo, texto)
-        if not SETTINGS.DimFendasAviso then return end
-        pcall(function()
-            game:GetService("StarterGui"):SetCore("SendNotification", { Title = titulo, Text = texto, Duration = 4 })
-        end)
-    end
+    local destinoAlt
+    local previaOrig
+    local proxFenda = 0
+    local pecasMapa
 
     local function agendarFenda(primeira)
         local iv = SETTINGS.DimFendasIntervalo
@@ -5412,7 +4964,6 @@ local Dimensao = (function()
         proxFenda = os.clock() + espera
     end
 
-    -- varre o mapa em segundo plano atrás de plataformas grandes (ilhas, prédios, chão de construções)
     local function coletarPecas()
         local lista = {}
         pecasMapa = lista
@@ -5444,7 +4995,6 @@ local Dimensao = (function()
         return rp
     end
 
-    -- procura chão firme em (x, z): ignora água e parede
     local function chaoEm(x, z, yTopo, rp)
         local r = Workspace:Raycast(Vector3.new(x, yTopo, z), Vector3.new(0, -(yTopo + 400), 0), rp)
         if r and r.Material ~= Enum.Material.Water and r.Normal.Y > 0.6 and r.Instance.CanCollide
@@ -5458,7 +5008,7 @@ local Dimensao = (function()
         local topo = SETTINGS.DimFendasTopo
         local tipos = {}
         for _, t in ipairs(SETTINGS.DimFendasDestinos) do tipos[#tipos + 1] = t end
-        for i = #tipos, 2, -1 do   -- embaralha: tenta cada tipo até achar um destino válido
+        for i = #tipos, 2, -1 do
             local j = rng:NextInteger(1, i)
             tipos[i], tipos[j] = tipos[j], tipos[i]
         end
@@ -5481,7 +5031,7 @@ local Dimensao = (function()
                     local lv = a.hrp.CFrame.LookVector
                     local frente = Vector3.new(lv.X, 0, lv.Z)
                     frente = frente.Magnitude > 0.01 and frente.Unit or Vector3.new(0, 0, -1)
-                    local ponto = a.hrp.Position + frente * 9    -- você aparece na frente do jogador, olhando pra ele
+                    local ponto = a.hrp.Position + frente * 9
                     local g = chaoEm(ponto.X, ponto.Z, a.hrp.Position.Y + 40, rp)
                     if g then
                         pos = g + Vector3.new(0, 3, 0)
@@ -5505,8 +5055,8 @@ local Dimensao = (function()
                         end
                     end
                 end
-            else   -- "aleatorio"
-                for i = 1, 40 do   -- começa perto e vai alargando: acha chão mesmo em mapa pequeno
+            else
+                for i = 1, 40 do
                     local ang = rng:NextNumber(0, math.pi * 2)
                     local rad = math.sqrt(rng:NextNumber()) * SETTINGS.DimFendasRaio * (i / 40)
                     local g = chaoEm(centro.X + math.cos(ang) * rad, centro.Z + math.sin(ang) * rad, topo, rp)
@@ -5527,14 +5077,12 @@ local Dimensao = (function()
                 return { cf = CFrame.lookAt(pos, pos + dir), nome = nome }
             end
         end
-        -- nada achado: leva de volta ao ponto onde você entrou (a fenda ainda aparece)
         if retorno then
             return { cf = retorno.cf, nome = "Ponto onde você entrou" }
         end
         return nil
     end
 
-    -- a fenda aleatória fechou sem você entrar: volta a prévia da saída normal e agenda outra
     local function restaurarSaida()
         destinoAlt = nil
         if SETTINGS.DimPrevia and previaOrig and dentro then
@@ -5572,7 +5120,7 @@ local Dimensao = (function()
                 retorno = { cf = root.CFrame, dir = dir }
                 eixo = Vector3.new(dir.X, 0, dir.Z).Unit
                 entrarLuz()
-                if SETTINGS.DimPrevia then   -- copia o mapa em volta daqui: a fenda de saída vai mostrar isso
+                if SETTINGS.DimPrevia then
                     local dirSaida = Vector3.new(dir.X, 0, dir.Z)
                     dirSaida = dirSaida.Magnitude > 0.01 and dirSaida.Unit or Vector3.new(0, 0, -1)
                     local horaPrevia = guardado and guardado.props.ClockTime or 14
@@ -5595,7 +5143,6 @@ local Dimensao = (function()
                 sairLuz()
                 Character:PivotTo(alvo * CFrame.new(0, 1.5, 0))
                 dentro = false
-                if nomeDest then avisar("⚡ Você saiu em", nomeDest) end
             end
             root.AssemblyAngularVelocity = Vector3.zero
             root.AssemblyLinearVelocity = Vector3.zero
@@ -5612,7 +5159,6 @@ local Dimensao = (function()
         end)
     end
 
-    -- a fenda rasga de vez: salta pra longe, fica fixa e espera você atravessar
     local function travar(root, op)
         if fase ~= "livre" or not root then return end
         fase = "travada"
@@ -5621,7 +5167,6 @@ local Dimensao = (function()
         local vd = VARIANTES[variante] or VARIANTES.de_pe
         local v = root.AssemblyLinearVelocity
         local vel = Vector3.new(v.X, 0, v.Z).Magnitude
-        -- a distância acompanha sua velocidade: parado/andando a fenda abre perto, correndo abre longe
         local dist = op and op.dist or math.clamp(vel * 0.5, 28, SETTINGS.DimDistLock)
         local kF = SETTINGS.DimFendaTam * vd.tam * ((op and op.tamMult) or 1)
         local pos = root.Position + dir * dist
@@ -5629,19 +5174,18 @@ local Dimensao = (function()
         lock = {
             pos = pos, dir = dir, t0 = os.clock(), vd = vd, dist = dist, kF = kF, y0 = yBase,
             rad = math.rad(vd.roll), tout = op and op.tout, aleat = op and op.aleat,
-            sc = 0.45, scv = 10,                                  -- mola de escala: nasce pequena e ESTOURA passando do tamanho
-            ang = 0, angv = (rng:NextInteger(0, 1) * 2 - 1) * 1.8,   -- balanço (pêndulo) da fenda em volta do centro
-            centro = Vector3.new(pos.X, centroY(yBase, 80 * kF, vd), pos.Z),   -- centro final (usado pra testar a travessia)
+            sc = 0.45, scv = 10,
+            ang = 0, angv = (rng:NextInteger(0, 1) * 2 - 1) * 1.8,
+            centro = Vector3.new(pos.X, centroY(yBase, 80 * kF, vd), pos.Z),
         }
         riftP = 1
         bangFlash = 1
         fovPunch = 28
-        zoomV = zoomV + 190   -- zoom de rasgo: FOV estica rápido e volta com pancada de borracha
+        zoomV = zoomV + 190
         shakeDim = 1.2
         som(root, SETTINGS.DimSomAbrir, 2.5)
     end
 
-    -- molas da fenda: escala (estouro e assentamento) e balanço (pêndulo que vai acalmando)
     local function molas(l, dt)
         local sd = math.min(dt, 1 / 30)
         l.scv = l.scv + (-420 * (l.sc - 1) - 17 * l.scv) * sd
@@ -5650,23 +5194,20 @@ local Dimensao = (function()
         l.ang = l.ang + l.angv * sd
     end
 
-    -- abre uma fenda num ponto aleatório da dimensão que leva a um lugar sorteado do mapa
     local function abrirAleatoria(root)
         if fase ~= "livre" or not dentro then return end
         local ok, d = pcall(sortearDestino)
         if not ok or not d then
             if SETTINGS.DimFendasDebug then
                 warn("[FLASH] fenda aleatória: sem destino -> " .. tostring(d))
-                avisar("Fenda aleatória", "Sem destino agora, tentando de novo...")
             end
-            agendarFenda(true)   -- tenta de novo em instantes
+            agendarFenda(true)
             return
         end
         destinoAlt = d
-        if SETTINGS.DimPrevia and previaOrig then   -- o espelho da fenda mostra o DESTINO sorteado, ao vivo
+        if SETTINGS.DimPrevia and previaOrig then
             criarPrevia(d.cf.Position, d.cf.LookVector, previaOrig.hora)
         end
-        -- aparece em QUALQUER ponto ao redor de você (360°): se estiver fora da visão, a seta Flash nas bordas da tela guia
         local ang = rng:NextNumber(0, math.pi * 2)
         local dir = Vector3.new(math.cos(ang), 0, math.sin(ang))
         local dMin = math.max(SETTINGS.DimFendasDistMin, 40)
@@ -5674,13 +5215,11 @@ local Dimensao = (function()
         if SETTINGS.DimFendasDebug then print("[FLASH] fenda aleatória aberta ->", d.nome) end
         travar(root, {
             dir = dir, dist = dist, tout = SETTINGS.DimFendasTempo, aleat = true,
-            y0 = SETTINGS.DimAltura + 3.5,                 -- base da fenda no chão da dimensão, não importa a sua altura
-            tamMult = math.clamp(dist / 150, 1, 1.7),      -- as mais longe nascem maiores pra dar pra ver
+            y0 = SETTINGS.DimAltura + 3.5,
+            tamMult = math.clamp(dist / 150, 1, 1.7),
         })
-        avisar("⚡ Fenda aberta", d.nome)
     end
 
-    -- ---------- seta Speed Force: ícone 3D (facetas com gradiente, extrusão, anel girando) apontando pra fenda ----------
     local function criarSeta()
         if hud.seta then return hud.seta end
         local S = 76
@@ -5694,7 +5233,7 @@ local Dimensao = (function()
         }, raiz)
         local escala = make("UIScale", { Scale = 1 }, corpo)
 
-        local function caixa(z, dy)   -- quadro que gira (o dy desloca na TELA, então a extrusão não gira junto com a luz)
+        local function caixa(z, dy)
             return make("Frame", {
                 Size = UDim2.fromOffset(S, S), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0.5, dy or 0),
                 BackgroundTransparency = 1, ZIndex = z, Active = false,
@@ -5706,7 +5245,6 @@ local Dimensao = (function()
                 return c2:Lerp(c3, (t - 0.5) * 2)
             end
         end
-        -- preenche um triângulo qualquer com faixas horizontais finas; a cor varia de cima (0) pra baixo (1)
         local function preencher(pai, A, B, Cc, corDe, z, lista)
             local pts = { A, B, Cc }
             local y0, y1 = math.min(A.Y, B.Y, Cc.Y), math.max(A.Y, B.Y, Cc.Y)
@@ -5743,8 +5281,6 @@ local Dimensao = (function()
             return f
         end
 
-        -- imagem com anti-serrilhado (EditableImage, em 2x): bordas lisas em qualquer ângulo.
-        -- Devolve nil se o jogo/executor não permitir; aí usa as faixas + contorno arredondado.
         local function imagemLisa(pai, pts, corXY, z)
             local ok, rotulo = pcall(function()
                 local RES = 2
@@ -5781,7 +5317,6 @@ local Dimensao = (function()
             end)
             return ok and rotulo or nil
         end
-        -- forma inteira (sem emenda no meio). esq/dir = gradientes de cada faceta. Retorna a imagem, se houver.
         local function forma(pai, pT, pL, pN, pR, esq, dir, z, lista)
             local y0, y1 = pT.Y, math.max(pL.Y, pR.Y)
             local function corXY(x, y)
@@ -5791,7 +5326,6 @@ local Dimensao = (function()
             if lab then return lab end
             preencher(pai, pT, pL, pN, esq, z, lista)
             preencher(pai, pT, pN, pR, dir, z, lista)
-            -- reserva: contorno arredondado (anti-serrilhado do UICorner) cobre os degraus das faixas
             for _, a in ipairs({ { pT, pR }, { pR, pN }, { pN, pL }, { pL, pT } }) do
                 for i = 0, 7 do
                     local P, Q = a[1]:Lerp(a[2], i / 8), a[1]:Lerp(a[2], (i + 1) / 8)
@@ -5803,12 +5337,10 @@ local Dimensao = (function()
             end
         end
 
-        -- forma: ponta de flecha (dardo) apontando pra cima, com entalhe atrás
         local T, R, N, L = Vector2.new(38, 6), Vector2.new(66, 64), Vector2.new(38, 50), Vector2.new(10, 64)
         local CEN = Vector2.new(38, 40)
         local function ampliar(P, k) return CEN + (P - CEN) * k end
 
-        -- anel girando atrás (igual ao portal do botão) + brilho
         local brilho = make("Frame", {
             AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(S + 10, S + 10),
             BackgroundColor3 = C3(40, 90, 255), BackgroundTransparency = 0.82, BorderSizePixel = 0, ZIndex = 44, Active = false,
@@ -5826,7 +5358,6 @@ local Dimensao = (function()
         })
         local anelG = make("UIGradient", { Color = corAnel }, anelSt)
 
-        -- extrusão (profundidade): duas cópias escuras, deslocadas pra baixo na tela
         local sombra2, sombra1 = caixa(45, 8), caixa(46, 4)
         local gSomb2 = grad(C3(4, 8, 30), C3(8, 14, 52), C3(10, 8, 44))
         local gSomb1 = grad(C3(25, 50, 160), C3(20, 40, 140), C3(30, 25, 120))
@@ -5834,22 +5365,20 @@ local Dimensao = (function()
         forma(sombra2, eT, eL, eN, eR, gSomb2, gSomb2, 45)
         forma(sombra1, eT, eL, eN, eR, gSomb1, gSomb1, 46)
 
-        -- face: borda clara (bisel) + duas facetas (esquerda iluminada, direita no escuro)
         local tri = caixa(47, 0)
         local rim = {}
         local gRim = grad(C3(255, 255, 255), C3(185, 238, 255), C3(95, 175, 255))
         local flashImg
         if forma(tri, eT, eL, eN, eR, gRim, gRim, 47, rim) then
             local function branco() return Color3.new(1, 1, 1) end
-            flashImg = imagemLisa(tri, { eT, eR, eN, eL }, branco, 47)   -- borda branca do aviso de "fechando"
+            flashImg = imagemLisa(tri, { eT, eR, eN, eL }, branco, 47)
             if flashImg then flashImg.Visible = false end
         end
         forma(tri, T, L, N, R, grad(C3(255, 255, 255), C3(150, 230, 255), C3(45, 100, 255)),
             grad(C3(140, 215, 255), C3(45, 110, 255), C3(45, 25, 130)), 48)
-        linha(tri, T, N, 1.8, C3(255, 255, 255), 49, 0.15)                 -- aresta central brilhando
-        linha(tri, T + Vector2.new(-1, 3), L + Vector2.new(3, -3), 1.6, C3(255, 255, 255), 49, 0.35)   -- brilho da borda esquerda
-        linha(tri, N + Vector2.new(-6, 0), N + Vector2.new(6, 0), 1.4, C3(150, 95, 255), 49, 0.2)       -- vinco do entalhe
-        -- rastro de velocidade atrás da seta (gira junto)
+        linha(tri, T, N, 1.8, C3(255, 255, 255), 49, 0.15)
+        linha(tri, T + Vector2.new(-1, 3), L + Vector2.new(3, -3), 1.6, C3(255, 255, 255), 49, 0.35)
+        linha(tri, N + Vector2.new(-6, 0), N + Vector2.new(6, 0), 1.4, C3(150, 95, 255), 49, 0.2)
         local riscos = {}
         for _, r in ipairs({ { 38, 64, 90, 2.6 }, { 25, 62, 82, 1.8 }, { 51, 62, 82, 1.8 } }) do
             local f = make("Frame", {
@@ -5863,7 +5392,6 @@ local Dimensao = (function()
             riscos[#riscos + 1] = f
         end
 
-        -- distância: fonte e gradiente do título SPEED FORCE (Michroma negrito itálico), do lado de dentro da tela
         local dist = make("TextLabel", {
             Size = UDim2.fromOffset(90, 24), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5),
             BackgroundTransparency = 1, Text = "", TextSize = 17, Font = Enum.Font.Michroma, TextColor3 = C3(255, 255, 255), ZIndex = 50,
@@ -5899,11 +5427,10 @@ local Dimensao = (function()
         local v3 = cam:WorldToViewportPoint(alvo)
         local mg = 40
         if v3.Z > 0 and v3.X > mg and v3.X < vp.X - mg and v3.Y > mg and v3.Y < vp.Y - mg then
-            esconderSeta()   -- a fenda está na sua visão: sem seta
+            esconderSeta()
             return
         end
         local sd = criarSeta()
-        -- direção na tela (vale também pra fenda ATRÁS da câmera: a seta aponta pro lado em que você deve virar)
         local rel = cam.CFrame:PointToObjectSpace(alvo)
         local d = Vector2.new(rel.X, -rel.Y)
         if d.Magnitude < 0.5 then d = Vector2.new(0, 1) end
@@ -5911,7 +5438,6 @@ local Dimensao = (function()
         sd.dir = sd.dir:Lerp(d, math.min(dt * 14, 1))
         if sd.dir.Magnitude < 0.05 then sd.dir = d end
         local u = sd.dir.Unit
-        -- ponto na borda do retângulo da tela (com margem)
         local mx, my = 62, 84
         local hx, hy = vp.X / 2 - mx, vp.Y / 2 - my
         local tx = math.abs(u.X) > 1e-4 and hx / math.abs(u.X) or math.huge
@@ -5920,7 +5446,6 @@ local Dimensao = (function()
         sd.raiz.Position = UDim2.fromOffset(pos.X, pos.Y)
         local rot = math.deg(math.atan2(u.X, -u.Y))
         for _, c in ipairs(sd.giram) do c.Rotation = rot end
-        -- pulso; nos últimos 3s a fenda está fechando: pisca branco e pulsa mais rápido
         local resta = (lock.tout or SETTINGS.DimTimeout) - (os.clock() - lock.t0)
         local urgente = resta < 3
         local pulso = math.sin(relogio * (urgente and 18 or 7))
@@ -5931,16 +5456,14 @@ local Dimensao = (function()
         for _, r in ipairs(sd.rim) do r.f.BackgroundColor3 = flash and Color3.new(1, 1, 1) or r.c end
         if sd.flashImg then sd.flashImg.Visible = flash end
         for i, r in ipairs(sd.riscos) do
-            r.BackgroundTransparency = 0.25 + 0.35 * math.abs(math.sin(relogio * 12 + i * 2))   -- rastro cintilando
+            r.BackgroundTransparency = 0.25 + 0.35 * math.abs(math.sin(relogio * 12 + i * 2))
         end
-        -- distância, empurrada pro lado de dentro da tela
         local dd = (alvo - root.Position).Magnitude
         sd.dist.Text = tostring(math.floor(dd + 0.5))
         sd.dist.Position = UDim2.new(0.5, -u.X * 52, 0.5, -u.Y * 50)
         sd.raiz.Visible = true
     end
 
-    -- ---------- loop (RenderStepped) ----------
     local function atualizar(dt)
         relogio = relogio + dt
         local sdt = math.min(dt, 1 / 30)
@@ -5959,7 +5482,6 @@ local Dimensao = (function()
             return
         end
 
-        -- direção estável do movimento (para a fenda e os riscos)
         local v = root.AssemblyLinearVelocity
         local h = Vector3.new(v.X, 0, v.Z)
         local alvoDir
@@ -5978,7 +5500,6 @@ local Dimensao = (function()
         local cfg = SETTINGS
 
         criarHud()
-        -- botão: aparece a partir de DimBotao de velocidade
         local agora = os.clock()
         local pode = fase == "livre" and flashOn and cfg.DimAtiva and not (SpeedForce and SpeedForce.ligado())
         if pode and shownSpeed >= cfg.DimBotao then botaoAte = agora + cfg.DimBotaoFica end
@@ -5992,7 +5513,7 @@ local Dimensao = (function()
         if hud.botao.Visible then
             hud.giro1.Rotation = (relogio * 160) % 360
             hud.giro2.Rotation = (-relogio * 110) % 360
-            hud.brilho.Thickness = 2 + math.abs(math.sin(relogio * 6)) * 1.5   -- pulsa
+            hud.brilho.Thickness = 2 + math.abs(math.sin(relogio * 6)) * 1.5
         end
 
         if fase == "livre" then
@@ -6006,7 +5527,7 @@ local Dimensao = (function()
             local vd = VARIANTES[variante] or VARIANTES.de_pe
             local k = cfg.DimFendaTam * vd.tam
             local pos = root.Position + dirV * cfg.DimDistancia
-            local pe = riftP ^ 1.6   -- começa devagar (rachadura) e rasga rápido no fim
+            local pe = riftP ^ 1.6
             local H = (6 + 74 * pe) * k
             local centro = Vector3.new(pos.X, centroY(root.Position.Y, H, vd), pos.Z)
             posicionarEstilo(centro, dirV, pe, k, dt, true, math.rad(vd.roll), nil, vd, 1 + math.sin(relogio * 45) * 0.05 * riftP)
@@ -6021,7 +5542,6 @@ local Dimensao = (function()
             local t = os.clock() - lock.t0
             local ease = 1 - (1 - math.min(t / 0.3, 1)) ^ 3
             molas(lock, dt)
-            -- fenda aleatória: ela se vira de frente pra você enquanto está longe e TRAVA a direção quando você chega perto
             if lock.aleat and not lock.fixo then
                 local dd = Vector3.new(lock.pos.X - root.Position.X, 0, lock.pos.Z - root.Position.Z)
                 if dd.Magnitude < 60 then lock.fixo = true
@@ -6030,9 +5550,9 @@ local Dimensao = (function()
             local k = lock.kF * lock.sc
             local H = 80 * k
             local centro = Vector3.new(lock.pos.X, centroY(lock.y0, H, lock.vd), lock.pos.Z)
-            local respira = 1 + 0.035 * math.sin(relogio * 3.1) + 0.02 * math.sin(relogio * 5.3)   -- a fenda "respira" parada
+            local respira = 1 + 0.035 * math.sin(relogio * 3.1) + 0.02 * math.sin(relogio * 5.3)
             posicionarEstilo(centro, lock.dir, 1, k, dt, true, lock.rad + lock.ang, nil, lock.vd, respira)
-            if lock.aleat then   -- longe: tremor e FOV leves; ficam fortes só quando você se aproxima
+            if lock.aleat then
                 local pr = math.clamp(1 - (lock.centro - root.Position).Magnitude / 180, 0, 1)
                 fovDim = (14 + 10 * ease) * (0.35 + 0.65 * pr)
                 shakeDim = 0.12 + 0.88 * pr * pr
@@ -6041,18 +5561,16 @@ local Dimensao = (function()
                 shakeDim = 1
             end
 
-            -- só entra se ATRAVESSAR o rasgo (teste pelo trajeto: em alta velocidade você anda vários studs por frame)
             local cf = CFrame.lookAt(lock.centro, lock.centro + lock.dir) * CFrame.Angles(0, 0, lock.rad + lock.ang)
             local L = cf:PointToObjectSpace(root.Position)
             local ant = lock.antW and cf:PointToObjectSpace(lock.antW) or L
             lock.antW = root.Position
             local prox = math.clamp(1 - L.Z / math.max(lock.dist, 1), 0, 1)
             rolDimAlvo = lock.rad * 0.35 * (0.3 + 0.7 * prox)
-            if (ant.Z > 0 and L.Z <= 0) or (lock.aleat and ant.Z < 0 and L.Z >= 0) then   -- a aleatória vale dos dois lados
+            if (ant.Z > 0 and L.Z <= 0) or (lock.aleat and ant.Z < 0 and L.Z >= 0) then
                 local a = ant.Z / (ant.Z - L.Z)
                 local x = ant.X + (L.X - ant.X) * a
                 local y = ant.Y + (L.Y - ant.Y) * a
-                -- no X vale passar por qualquer um dos dois cortes
                 local passou = false
                 for _, giro in ipairs(lock.vd.x and { ABRE_X, -ABRE_X } or { 0 }) do
                     local cg, sg = math.cos(giro), math.sin(giro)
@@ -6065,7 +5583,6 @@ local Dimensao = (function()
                 end
                 if passou then transitar(not dentro) end
             end
-            -- 2s sem entrar: a fenda fecha (puxão: balança e depois costura)
             if fase == "travada" and t > (lock.tout or cfg.DimTimeout) then
                 fase = "fechando"
                 lock.tf = os.clock()
@@ -6087,7 +5604,7 @@ local Dimensao = (function()
             else
                 molas(lock, dt)
                 fechaLin = c
-                local ce = c ^ 2.4   -- aperta devagar e BATE no final
+                local ce = c ^ 2.4
                 local treme = 1 + math.sin(c * 38) * 0.07 * (1 - c)
                 if c > 0.85 and not lock.bateu then
                     lock.bateu = true
@@ -6110,7 +5627,6 @@ local Dimensao = (function()
     end
     keep(RunService.RenderStepped:Connect(atualizar))
 
-    -- atalho: abre/fecha a fenda na hora (teste ou se ficar preso)
     keep(UIS.InputBegan:Connect(function(input, gameProcessed)
         if gameProcessed or not SETTINGS.DimAtalho or not SETTINGS.DimAtiva then return end
         if input.KeyCode ~= SETTINGS.DimTecla or fase ~= "livre" then return end
@@ -6118,7 +5634,6 @@ local Dimensao = (function()
         if root then criarHud() travar(root) end
     end))
 
-    -- tecla de teste: dentro da dimensão, abre uma fenda aleatória na hora
     keep(UIS.InputBegan:Connect(function(input, gameProcessed)
         if gameProcessed or not SETTINGS.DimFendasAtiva or not SETTINGS.DimAtiva then return end
         if input.KeyCode ~= SETTINGS.DimFendasTecla or fase ~= "livre" or not dentro then return end
@@ -6149,7 +5664,7 @@ local Dimensao = (function()
 
     return {
         dentro = function() return dentro end,
-        forcar = limpar,   -- morte/respawn/desligar: restaura tudo sem teleportar
+        forcar = limpar,
         descarregar = function()
             limpar()
             if hud then hud.gui:Destroy() hud = nil end
@@ -6161,14 +5676,10 @@ local Dimensao = (function()
     }
 end)()
 
--- =========================================================
--- EFEITOS DE CÂMERA (vento, tremor e motion blur)
--- =========================================================
 local oldBlur = Lighting:FindFirstChild("TzeMotionBlur")
 if oldBlur then oldBlur:Destroy() end
 local blurEffect = make("BlurEffect", { Name = "TzeMotionBlur", Size = 0 }, Lighting)
 
--- ParticleEmitter precisa de uma Part para aparecer
 local windPart = make("Part", {
     Name = "TzeWind", Size = Vector3.new(34, 20, 1), Transparency = 1, Anchored = true,
     CanCollide = false, CanQuery = false, CanTouch = false,
@@ -6224,7 +5735,6 @@ RunService:BindToRenderStep("FlashCamera", Enum.RenderPriority.Camera.Value + 1,
         cam.CFrame *= CFrame.new(math.noise(tt, 3.1) * 0.5 * shakeDim, math.noise(tt, 9.3) * 0.5 * shakeDim, 0)
             * CFrame.Angles(0, 0, math.noise(tt, 17.7) * 0.025 * shakeDim)
     end
-    -- rolagem da câmera: inclina junto com a fenda (diagonal / deitada) enquanto você cruza
     rolDimAtual += (rolDimAlvo - rolDimAtual) * math.min(dt * 6, 1)
     if math.abs(rolDimAtual) > 1e-4 then
         cam.CFrame *= CFrame.Angles(0, 0, rolDimAtual)
@@ -6237,7 +5747,6 @@ RunService:BindToRenderStep("FlashCamera", Enum.RenderPriority.Camera.Value + 1,
 
     local flashOn = SETTINGS.Enabled and SETTINGS.FlashMode
 
-    -- FOV dinâmico + soco do arranque (o soco decai sozinho)
     local alvoFOV = (SETTINGS.FOVDinamico and flashOn) and fovPorVelocidade(shownSpeed) or 0
     fovBonus += (alvoFOV - fovBonus) * math.min(dt * 4, 1)
     if alvoFOV == 0 and fovBonus < 0.01 then fovBonus = 0 end
@@ -6249,7 +5758,6 @@ RunService:BindToRenderStep("FlashCamera", Enum.RenderPriority.Camera.Value + 1,
         fovAplicado = totalFOV ~= 0
     end
 
-    -- inclinação (roll) da câmera nas curvas, proporcional à velocidade
     local alvoRoll = 0
     if flashOn and SETTINGS.RollMax ~= 0 then
         local fator = math.clamp(horizSpeed / 80, 0, 1)
@@ -6262,16 +5770,10 @@ RunService:BindToRenderStep("FlashCamera", Enum.RenderPriority.Camera.Value + 1,
     end
 end)
 
--- =========================================================
--- SHIFTLOCK (o BONECO gira para onde a câmera olha; câmera de ombro com transição suave + balanço realista)
--- Botão com cadeado desenhado à mão com Frames: aberto (desligado) / fechado e brilhando (ligado)
--- Tecla L liga/desliga também.
--- =========================================================
 local ShiftLock = (function()
     local ligado = false
     local hum, autoRotateOriginal, mouseTravado = nil, nil, false
 
-    -- ---------- botão ----------
     local button = make("TextButton", {
         Name = "ShiftLockButton", Size = UDim2.new(0, 55, 0, 55), BackgroundColor3 = Color3.fromRGB(35, 35, 45),
         Text = "", AutoButtonColor = false, LayoutOrder = 1,
@@ -6279,12 +5781,10 @@ local ShiftLock = (function()
     Skin.aplicar(button)
     Icones.aplicar(button, "lock")
 
-    -- ---------- aparência ligado / desligado ----------
     local function aplicarVisual()
         Skin.ligar(button, ligado)
     end
 
-    -- ---------- lógica ----------
     local function restaurar()
         if hum and hum.Parent and autoRotateOriginal ~= nil then hum.AutoRotate = autoRotateOriginal end
         hum, autoRotateOriginal = nil, nil
@@ -6301,9 +5801,8 @@ local ShiftLock = (function()
         aplicarVisual()
     end
 
-    -- ---------- estado da câmera de ombro / balanço ----------
-    local blend = 0                                   -- 0 = câmera normal, 1 = shiftlock completo (suavizado)
-    local molaPos, molaVel = Vector3.zero, Vector3.zero   -- mola de inércia da câmera (espaço da câmera)
+    local blend = 0
+    local molaPos, molaVel = Vector3.zero, Vector3.zero
     local fase, bobAmp, rollLean = 0, 0, 0
     local noArAntes, vyAntes = false, 0
 
@@ -6312,25 +5811,22 @@ local ShiftLock = (function()
         bobAmp, rollLean, noArAntes, vyAntes = 0, 0, false, 0
     end
 
-    -- ombro suave + inércia por mola + balanço de passada + respiração + inclinação lateral + impacto ao pousar
     local function balancoCamera(cam, h, root, dt)
         dt = math.min(dt, 1 / 30)
         local kJ = math.max(SpeedForce and SpeedForce.escalaJogador() or 1, 0.05)
         local v = root.AssemblyLinearVelocity / kJ
         local vH = Vector3.new(v.X, 0, v.Z)
-        local vl = cam.CFrame:VectorToObjectSpace(vH)      -- velocidade no espaço da câmera
+        local vl = cam.CFrame:VectorToObjectSpace(vH)
         local velH = vH.Magnitude
         local fator = math.clamp(velH / 50, 0, 1)
         local noAr = h.FloorMaterial == Enum.Material.Air
         local t = os.clock()
 
-        -- impacto ao pousar: a câmera afunda e volta pela mola
         if noArAntes and not noAr and vyAntes < -20 then
             molaVel += Vector3.new(0, math.max(vyAntes * 0.06, -10), 0)
         end
         noArAntes, vyAntes = noAr, v.Y
 
-        -- mola: câmera fica pra trás ao acelerar pra frente, escorrega no strafe e acompanha o pulo/queda
         local alvo = Vector3.new(
             math.clamp(-vl.X * 0.010, -1.2, 1.2),
             math.clamp(-v.Y * 0.012, -1.5, 1.5),
@@ -6338,7 +5834,6 @@ local ShiftLock = (function()
         molaVel += ((alvo - molaPos) * 55 - molaVel * 10) * dt
         molaPos += molaVel * dt
 
-        -- balanço de passada (só no chão e andando), cresce com a velocidade
         local alvoAmp = (not noAr and velH > 2) and fator or 0
         bobAmp += (alvoAmp - bobAmp) * (1 - math.exp(-8 * dt))
         fase += dt * (7 + 7 * fator)
@@ -6347,19 +5842,16 @@ local ShiftLock = (function()
         local by = math.sin(fase * 2) * 0.09 * bobAmp + math.sin(t * 1.7) * 0.02 * parado
         local br = math.sin(fase) * 0.012 * bobAmp + math.sin(t * 0.7) * 0.002 * parado
 
-        -- inclinação lateral no strafe (sem mexer no pitch: a mira não sobe/desce sozinha)
         rollLean += (math.clamp(-vl.X * 0.0011, -0.07, 0.07) - rollLean) * (1 - math.exp(-6 * dt))
 
-        local e = blend * blend * (3 - 2 * blend)           -- smoothstep: entrada/saída bem suave
+        local e = blend * blend * (3 - 2 * blend)
         local s = e * SETTINGS.ShiftLockSway
         local ombro = Vector3.new(SETTINGS.ShiftLockOffsetX, SETTINGS.ShiftLockOffsetY, 0) * e
         cam.CFrame = cam.CFrame * CFrame.new(ombro + (molaPos + Vector3.new(bx, by, 0)) * s)
             * CFrame.Angles(0, 0, (rollLean + br) * s)
     end
 
-    -- ---------- gira o boneco até onde a câmera olha ----------
     local function girar(cam, h, root, dt)
-        -- PC: trava o mouse no centro (igual shiftlock).
         local travar = SETTINGS.ShiftLockTravarMouse and UIS.MouseEnabled
         if travar then
             mouseTravado = true
@@ -6372,20 +5864,19 @@ local ShiftLock = (function()
         if h.Sit or h.PlatformStand then return end
         h.AutoRotate = false
 
-        local olhar = cam.CFrame.LookVector                 -- lido ANTES do balanço (sem realimentação)
+        local olhar = cam.CFrame.LookVector
         local plano = Vector3.new(olhar.X, 0, olhar.Z)
-        if plano.Magnitude < 0.05 then return end           -- olhando reto pra cima/baixo: mantém a direção
+        if plano.Magnitude < 0.05 then return end
         local alvo = CFrame.lookAt(Vector3.zero, plano)
         local k = SETTINGS.ShiftLockSuavidade
         local rot = alvo
         if k and k > 0 then
             rot = root.CFrame.Rotation:Lerp(alvo, 1 - math.exp(-k * dt))
         end
-        root.CFrame = CFrame.new(root.Position) * rot       -- só gira; posição fica onde está
+        root.CFrame = CFrame.new(root.Position) * rot
     end
 
     pcall(function() RunService:UnbindFromRenderStep("FlashShiftLock") end)
-    -- depois da câmera do Roblox (Camera) e do FlashCamera (Camera + 1)
     RunService:BindToRenderStep("FlashShiftLock", Enum.RenderPriority.Camera.Value + 2, function(dt)
         blend += ((ligado and 1 or 0) - blend) * (1 - math.exp(-SETTINGS.ShiftLockTransicao * dt))
         if not ligado and blend < 0.002 then
@@ -6399,7 +5890,6 @@ local ShiftLock = (function()
         if not (cam and h and root) or h.Health <= 0 then return end
 
         if ligado then
-            -- guarda o AutoRotate original de cada Humanoid (respawn troca de Humanoid)
             if h ~= hum then
                 hum, autoRotateOriginal = h, h.AutoRotate
             end
@@ -6426,9 +5916,6 @@ local ShiftLock = (function()
     }
 end)()
 
--- =========================================================
--- PAINEL DE TRAJES: cor dos raios, rastros e anéis do arranque
--- =========================================================
 do
     local C = Color3.fromRGB
     local TRAJES = {
@@ -6443,7 +5930,7 @@ do
     local botao = make("TextButton", {
         Name = "SuitButton", Size = UDim2.new(0, 55, 0, 55), Text = "",
         AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 1, 12),
-    }, ButtonsFrame:WaitForChild("ShiftLockButton"))   -- filho do Shift Lock: fica logo abaixo dele
+    }, ButtonsFrame:WaitForChild("ShiftLockButton"))
     Skin.aplicar(botao)
     Icones.aplicar(botao, "traje")
 
@@ -6460,7 +5947,6 @@ do
         TextColor3 = Color3.new(1, 1, 1), TextSize = 13, Font = Enum.Font.GothamBlack,
     }, painel)
 
-    -- salva o traje no executor (se ele não tiver writefile, só não salva)
     local ARQUIVO = "flash_traje.txt"
     local function salvar(nome)
         pcall(function() writefile(ARQUIVO, nome) end)
@@ -6490,7 +5976,6 @@ do
             m.Color = i == n and Color3.new(1, 1, 1) or C(70, 20, 28)
             m.Thickness = i == n and 3 or 1.5
         end
-        -- o raio do ícone acompanha a cor escolhida
         local tela = Skin.face(botao):FindFirstChildOfClass("Frame")
         for _, grupo in ipairs(tela:GetChildren()) do
             if grupo:IsA("Frame") and grupo.ZIndex == 3 then
@@ -6534,16 +6019,12 @@ do
     equipar(carregar())
 end
 
--- =========================================================
--- LOOP PRINCIPAL (um único Heartbeat para tudo)
--- =========================================================
 local function onHeartbeat(dt)
     if not Character or not Humanoid or Humanoid.Health <= 0 then return end
     local root = Character:FindFirstChild("HumanoidRootPart")
     if not root then return end
 
     local v = root.AssemblyLinearVelocity
-    -- na Speed Force o corpo anda mais devagar; os números (tiers, trails, velocímetro) seguem nominais
     local kJogador = math.max(SpeedForce and SpeedForce.escalaJogador() or 1, 0.05)
     horizSpeed = Vector3.new(v.X, 0, v.Z).Magnitude / kJogador
     shownSpeed += (math.min(horizSpeed, SETTINGS.MaxSpeed) - shownSpeed) * math.min(dt * 10, 1)
@@ -6569,14 +6050,9 @@ local function onHeartbeat(dt)
     updateSpeedPanel()
 end
 
--- =========================================================
--- PERSONAGEM
--- =========================================================
--- ATRAVESSAR PAREDES (botão / tecla G): o corpo vibra e passa pelos obstáculos
--- =========================================================
 do
     local TECLA = Enum.KeyCode.G
-    local VIBRA = 0.18   -- força da vibração (studs); 0 desliga
+    local VIBRA = 0.18
     local ligado = false
     local originais, brilho = {}, nil
 
@@ -6598,7 +6074,6 @@ do
         table.clear(originais)
     end
 
-    -- ainda tem parede no meio do corpo? (a caixa não encosta no chão)
     local function dentroDeParede(char, root)
         local params = OverlapParams.new()
         params.FilterType = Enum.RaycastFilterType.Exclude
@@ -6607,22 +6082,20 @@ do
         return #Workspace:GetPartBoundsInBox(root.CFrame, Vector3.new(1.8, 3, 1.4), params) > 0
     end
 
-    -- ---------- clones vibrando dentro do corpo (mesmo método dos clones do desvio do Homem-Aranha) ----------
-    local N_CLONES = 10      -- quantidade de clones (mais cópias = borrão mais contínuo)
-    local VIBRA_HZ = 60      -- quantas vezes por segundo a vibração sorteia uma posição nova (velocidade normal)
-    local RAIO_CLONES = 0.3  -- vibração máxima (studs) para os lados e para frente/trás
-    local VEL_ENTRA_SAI = 5  -- velocidade do "sai e entra" no corpo (rad/s)
-    -- EFEITO DE BORRÃO
-    local CLONE_TRANSP = 0.55   -- transparência das cópias (0.4 = borrão mais forte, 0.7 = mais fraco)
-    local GIRO_BORRAO = 0.06    -- tremida de rotação (rad) de cada cópia, deixa o contorno "esfumaçado"
-    local ALTURA_BORRAO = 0.12  -- tremida vertical (studs)
-    local BLUR_TELA = 3         -- borrão leve na tela enquanto vibra (0 desliga)
+    local N_CLONES = 10
+    local VIBRA_HZ = 60
+    local RAIO_CLONES = 0.3
+    local VEL_ENTRA_SAI = 5
+    local CLONE_TRANSP = 0.55
+    local GIRO_BORRAO = 0.06
+    local ALTURA_BORRAO = 0.12
+    local BLUR_TELA = 3
     local blurVibra = Instance.new("BlurEffect")
-    blurVibra.Name = "FlashDimVibra"   -- "FlashDim..." = não é desligado pela Speed Force
+    blurVibra.Name = "FlashDimVibra"
     blurVibra.Size = 0
     blurVibra.Parent = Lighting
     local clones, clonesChar = {}, nil
-    local partesClones = {}   -- partes dos clones: a colisão é desligada à força todo frame
+    local partesClones = {}
 
     local function apagarClones()
         for _, c in ipairs(clones) do
@@ -6659,28 +6132,24 @@ do
             hum.AutoRotate = false
             hum.PlatformStand = true
             if not hum:FindFirstChildOfClass("Animator") then
-                Instance.new("Animator").Parent = hum   -- o clone precisa de um Animator pra tocar as animações
+                Instance.new("Animator").Parent = hum
             end
         end
 
         local partes = {}
         for _, o in ipairs(modelo:GetDescendants()) do
             if o:IsA("BasePart") then
-                -- só a HumanoidRootPart fica ancorada: se TODAS as partes forem ancoradas, as juntas
-                -- (Motor6D) não movem mais os membros e a animação congela na pose do momento do clone
                 o.Anchored = (o.Name == "HumanoidRootPart")
                 o.CanCollide, o.CanTouch, o.CanQuery, o.CastShadow = false, false, false, false
                 o.Massless = true
-                -- cópia semi-transparente: várias cópias sobrepostas = borrão
                 if o.Transparency < CLONE_TRANSP then o.Transparency = CLONE_TRANSP end
                 partes[#partes + 1] = o
                 partesClones[o] = true
             elseif o:IsA("Decal") or o:IsA("Texture") then
-                if o.Transparency < CLONE_TRANSP then o.Transparency = CLONE_TRANSP end   -- rosto também esmaece
+                if o.Transparency < CLONE_TRANSP then o.Transparency = CLONE_TRANSP end
             end
         end
 
-        -- copia a pose (animação) do corpo real para o clone, junta por junta
         local reais = {}
         for _, m in ipairs(char:GetDescendants()) do
             if m:IsA("Motor6D") and m.Part1 then reais[m.Part1.Name] = m end
@@ -6694,10 +6163,10 @@ do
 
         return {
             modelo = modelo, partes = partes, motores = motores, escondido = false,
-            ox = 0, oy = 0, oz = 0, giro = 0,        -- posição atual da vibração
-            tx = 0, ty = 0, tz = 0, tg = 0, prox = 0, -- alvo sorteado e quando sortear o próximo
+            ox = 0, oy = 0, oz = 0, giro = 0,
+            tx = 0, ty = 0, tz = 0, tg = 0, prox = 0,
             animator = hum and hum:FindFirstChildOfClass("Animator"), tracks = {},
-            fase = math.random() * 6.283,           -- cada clone entra/sai do corpo em um ritmo próprio
+            fase = math.random() * 6.283,
             vel = VEL_ENTRA_SAI * (0.7 + math.random() * 0.6),
         }
     end
@@ -6711,11 +6180,9 @@ do
         end
     end
 
-    -- o clone toca as MESMAS animações que o seu boneco está tocando agora (mesmo id, tempo, velocidade e peso)
     local function espelharAnimacoes(c, hum)
         local real = hum:FindFirstChildOfClass("Animator")
         if not real or not c.animator then
-            -- sem Animator: copia a pose junta por junta
             for _, par in ipairs(c.motores) do
                 if par[2].Parent then par[1].Transform = par[2].Transform end
             end
@@ -6742,7 +6209,7 @@ do
                 ct:AdjustSpeed(rt.Speed)
                 ct:AdjustWeight(math.max(rt.WeightCurrent, 0.001), 0)
                 if math.abs(ct.TimePosition - rt.TimePosition) > 0.08 then
-                    ct.TimePosition = rt.TimePosition   -- só corrige se saiu do compasso
+                    ct.TimePosition = rt.TimePosition
                 end
             end
         end
@@ -6754,7 +6221,6 @@ do
         end
     end
 
-    -- colisão forçada desligada (o Humanoid do clone tenta religar sozinho)
     keep(RunService.Stepped:Connect(function()
         for part in pairs(partesClones) do
             if not part.Parent then
@@ -6765,13 +6231,12 @@ do
         end
     end))
 
-    -- ---------- SOM da vibração (fade ao ativar / fade abafado ao desativar) ----------
     local SOM_ID = "rbxassetid://117018931729046"
-    local SOM_VOLUME = 0.8       -- volume final
-    local SOM_LOOP = true        -- true = toca em loop enquanto vibra; false = toca uma vez
-    local FADE_ENTRADA = 0.35    -- segundos do fade-in
-    local FADE_SAIDA = 0.7       -- segundos do fade-out
-    local ABAFADO_ALTO = -45     -- quanto os agudos somem no abafado (0 = nada, -80 = máximo)
+    local SOM_VOLUME = 0.8
+    local SOM_LOOP = true
+    local FADE_ENTRADA = 0.35
+    local FADE_SAIDA = 0.7
+    local ABAFADO_ALTO = -45
     local ABAFADO_MEDIO = -12
     local somToken = 0
     local som = Instance.new("Sound")
@@ -6791,17 +6256,16 @@ do
         local meu = somToken
         if on then
             som.Volume = 0
-            abafo.MidGain, abafo.HighGain = ABAFADO_MEDIO, ABAFADO_ALTO   -- começa abafado e "abre"
+            abafo.MidGain, abafo.HighGain = ABAFADO_MEDIO, ABAFADO_ALTO
             som.TimePosition = 0
             som:Play()
             TweenService:Create(som, TweenInfo.new(FADE_ENTRADA, Enum.EasingStyle.Quad), { Volume = SOM_VOLUME }):Play()
             TweenService:Create(abafo, TweenInfo.new(FADE_ENTRADA * 1.5, Enum.EasingStyle.Quad), { MidGain = 0, HighGain = 0 }):Play()
         elseif som.IsPlaying then
-            -- desativando: o som vai ficando abafado (sem agudos) enquanto some
             TweenService:Create(abafo, TweenInfo.new(FADE_SAIDA, Enum.EasingStyle.Quad), { MidGain = ABAFADO_MEDIO, HighGain = ABAFADO_ALTO }):Play()
             TweenService:Create(som, TweenInfo.new(FADE_SAIDA, Enum.EasingStyle.Quad), { Volume = 0 }):Play()
             task.delay(FADE_SAIDA + 0.05, function()
-                if somToken == meu then som:Stop() end   -- se ligou de novo no meio, não para
+                if somToken == meu then som:Stop() end
             end)
         end
     end
@@ -6817,12 +6281,11 @@ do
         end
     end
 
-    -- velocidade da vibração: 1 normal; na Speed Force (câmera lenta) cai junto com os seus efeitos
     local function escalaVibra()
         local ok, v = pcall(function() return SpeedForce and SpeedForce.escalaMeus() or 1 end)
         return math.clamp(ok and v or 1, 0.05, 1)
     end
-    local jx, jz, jtx, jtz, jprox = 0, 0, 0, 0, 0   -- tremida do corpo real (junta Root)
+    local jx, jz, jtx, jtz, jprox = 0, 0, 0, 0, 0
 
     botao.MouseButton1Click:Connect(function() definir(not ligado) end)
     keep(UIS.InputBegan:Connect(function(input, processado)
@@ -6835,7 +6298,6 @@ do
         if not root then return end
 
         if not ligado then
-            -- só volta a colidir depois de sair da parede (senão você é arremessado)
             if next(originais) and not dentroDeParede(char, root) then restaurar() end
             return
         end
@@ -6847,12 +6309,11 @@ do
             end
         end
 
-        apagarBrilho()   -- a habilidade não usa mais Highlight
+        apagarBrilho()
 
         local tronco = char:FindFirstChild("LowerTorso")
         local junta = tronco and tronco:FindFirstChild("Root") or root:FindFirstChild("RootJoint")
         if junta and VIBRA > 0 then
-            -- sorteia uma posição nova VIBRA_HZ * escala vezes por segundo e desliza até ela (câmera lenta = tremida lenta)
             local esc = escalaVibra()
             local agora = os.clock()
             if agora >= jprox then
@@ -6865,9 +6326,7 @@ do
         end
     end))
 
-    -- os clones vibram aleatoriamente 1 stud para os lados e frente/trás (RenderStepped = sem atraso visual)
     keep(RunService.RenderStepped:Connect(function(dt)
-        -- borrão de tela: treme levemente enquanto vibra e some suave ao desligar
         local alvoBlur = (ligado and BLUR_TELA > 0) and (BLUR_TELA * (0.6 + 0.4 * math.random())) or 0
         blurVibra.Size = blurVibra.Size + (alvoBlur - blurVibra.Size) * math.min(dt * 12, 1)
 
@@ -6879,26 +6338,23 @@ do
             if next(clones) then apagarClones() end
             return
         end
-        if clonesChar ~= char then criarClones(char) end   -- ligou agora ou renasceu
+        if clonesChar ~= char then criarClones(char) end
 
         local esc = escalaVibra()
         local agora = os.clock()
-        local a = math.min(1, dt * VIBRA_HZ * esc)   -- esc = 1: pula direto pro alvo (igual antes); esc baixo: desliza devagar
+        local a = math.min(1, dt * VIBRA_HZ * esc)
 
         local cam = Workspace.CurrentCamera
         if not cam then return end
-        -- câmera colada no corpo (1ª pessoa): esconde os clones pra não tampar a tela
         local perto = (cam.CFrame.Position - root.Position).Magnitude < 3
 
         for _, c in ipairs(clones) do
             local modelo = c.modelo
-            if modelo.Parent ~= cam then modelo.Parent = cam end   -- fora do Workspace: nenhum outro sistema do script enxerga
+            if modelo.Parent ~= cam then modelo.Parent = cam end
 
             espelharAnimacoes(c, hum)
 
-            -- vibração independente em cada eixo (X = esquerda/direita, Z = frente/trás),
-            -- modulada por um "sai e entra" no corpo: 0 = dentro do boneco, 1 = RAIO_CLONES para fora
-            c.fase += dt * c.vel * esc   -- o "sai e entra" também desacelera na câmera lenta
+            c.fase += dt * c.vel * esc
             local sai = 0.5 + 0.5 * math.sin(c.fase)
             if agora >= c.prox then
                 c.prox = agora + 1 / (VIBRA_HZ * esc)
@@ -6920,14 +6376,12 @@ do
         end
     end))
 
-    -- morte / respawn / descarregar o script
     function Arrancada.desligarFase()
         definir(false)
         restaurar()
     end
 end
 
--- =========================================================
 local function cleanup()
     if Arrancada.desligarFase then Arrancada.desligarFase() end
     if SpeedForce then SpeedForce.forcar() end
@@ -6960,7 +6414,6 @@ local function onCharacterAdded(char)
     local hum = char:WaitForChild("Humanoid")
     local animator = hum:WaitForChild("Animator")
 
-    -- lê a velocidade base antes de o loop principal enxergar o Humanoid
     baseSpeed = hum.WalkSpeed
     speedValue = baseSpeed
     hum.UseJumpPower = true
@@ -7006,9 +6459,6 @@ local function onCharacterAdded(char)
 
 end
 
--- =========================================================
--- INICIALIZAÇÃO E DESLIGAMENTO
--- =========================================================
 shared.FlashUnload = function()
     alive = false
     cleanup()
@@ -7016,7 +6466,6 @@ shared.FlashUnload = function()
     Raios.unload()
     Dimensao.descarregar()
     ShiftLock.desligar()
-    -- devolve as animações originais (evita "herdar" as do Flash ao executar de novo)
     local animate = Player.Character and Player.Character:FindFirstChild("Animate")
     if animate and originalIDs.Idle then
         safeSet(animate, {"idle", "Animation1"}, originalIDs.Idle)
@@ -7051,10 +6500,238 @@ keep(Player.CharacterRemoving:Connect(cleanup))
 keep(Player.CharacterAdded:Connect(onCharacterAdded))
 if Player.Character then task.spawn(onCharacterAdded, Player.Character) end
 
-pcall(function()
-    game:GetService("StarterGui"):SetCore("SendNotification", {
-        Title = "Flash Unificado v18.0",
-        Text = "Toque no botão do raio para ativar o modo Flash! Chegue a 850 de velocidade para abrir a Speed Force Dimension.",
-        Duration = 5,
-    })
+
+task.spawn(function()
+    local ARQ = "flash_menu_visto_v2.txt"
+    local ok, visto = pcall(function() return isfile(ARQ) end)
+    if ok and visto then return end
+
+    local C = Color3.fromRGB
+    local BRANCO, CIANO, AZUL, ESCURO = C(255, 255, 255), C(150, 230, 255), C(45, 100, 255), C(10, 30, 110)
+    local LARG, ALT = 360, 312
+
+    -- { icone, nome PT, texto PT, nome EN, texto EN }
+    local ITENS = {
+        { "flash", "RAIO  [V]", "Liga o modo Flash.", "BOLT  [V]", "Turns Flash mode on." },
+        { "subir", "VELOCIDADE", "Setas: aumentam ou diminuem.", "SPEED", "Arrows: raise or lower it." },
+        { "burst", "ARRANCADA", "Botão da seta: impulso veloz.", "BURST", "Arrow button: quick dash." },
+        { "crouch", "AGACHAR", "Botão do boneco.", "CROUCH", "Figure button." },
+        { "sf", "SPEED FORCE  [B]", "Ampulheta: mundo em câmera lenta.", "SPEED FORCE  [B]", "Hourglass: slow motion world." },
+        { "portal", "DIMENSÃO", "Aparece com 850 de velocidade.", "DIMENSION", "Shows up at 850 speed." },
+        { "fenda", "FENDAS", "Na dimensão, levam a outros lugares.", "RIFTS", "In the dimension, take you elsewhere." },
+        { "fase", "FASE  [G]", "Vibra o corpo para atravessar.", "PHASE  [G]", "Vibrate to pass through." },
+        { "traje", "TRAJE", "Camisa: troca o traje.", "SUIT", "Shirt: change suit." },
+        { "lock", "CÂMERA  [L]", "Cadeado: shift lock.", "CAMERA  [L]", "Lock: shift lock." },
+    }
+
+    local function criar(classe, props, pai)
+        local o = Instance.new(classe)
+        for k, v in pairs(props) do o[k] = v end
+        o.Parent = pai
+        return o
+    end
+    local function anim(obj, tempo, props, estilo, repetir, volta, atraso, direcao)
+        local t = TweenService:Create(obj, TweenInfo.new(tempo, estilo or Enum.EasingStyle.Quint,
+            direcao or Enum.EasingDirection.Out, repetir or 0, volta or false, atraso or 0), props)
+        t:Play()
+        return t
+    end
+    local function canto(o, r)
+        criar("UICorner", { CornerRadius = UDim.new(0, r) }, o)
+    end
+    local function degrade(o, cores, rot)
+        local pontos = {}
+        for i, c in ipairs(cores) do pontos[i] = ColorSequenceKeypoint.new((i - 1) / (#cores - 1), c) end
+        return criar("UIGradient", { Color = ColorSequence.new(pontos), Rotation = rot or 90 }, o)
+    end
+    -- mesma fonte do titulo da Speed Force: Michroma negrito italico
+    local function texto(classe, props, pai)
+        props.Font = Enum.Font.Michroma
+        props.BackgroundTransparency = props.BackgroundTransparency or 1
+        props.TextColor3 = props.TextColor3 or BRANCO
+        local o = criar(classe, props, pai)
+        pcall(function()
+            o.FontFace = Font.new("rbxasset://fonts/families/Michroma.json", Enum.FontWeight.Bold, Enum.FontStyle.Italic)
+        end)
+        return o
+    end
+
+    local gui = criar("ScreenGui", { Name = "FlashBoasVindas", ResetOnSpawn = false, DisplayOrder = 999,
+        IgnoreGuiInset = true, ZIndexBehavior = Enum.ZIndexBehavior.Sibling },
+        game:GetService("Players").LocalPlayer:WaitForChild("PlayerGui"))
+
+    local quadro = criar("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5),
+        Size = UDim2.fromOffset(LARG, ALT), BackgroundColor3 = BRANCO, BorderSizePixel = 0, Active = true }, gui)
+    canto(quadro, 14)
+    degrade(quadro, { C(16, 22, 58), C(5, 7, 20) })
+    local borda = criar("UIStroke", { Color = BRANCO, Thickness = 2 }, quadro)
+    local giro = degrade(borda, { CIANO, AZUL, C(150, 95, 255), AZUL, CIANO }, 0)
+    anim(giro, 2.5, { Rotation = 360 }, Enum.EasingStyle.Linear, -1)
+
+    local escala = criar("UIScale", { Scale = 0 }, quadro)
+    local function escalaTela()
+        local t = gui.AbsoluteSize
+        if t.X <= 0 then return 1 end
+        return math.min(1, (t.X - 16) / LARG, (t.Y - 16) / ALT)
+    end
+
+    -- cabecalho
+    local emblema = criar("Frame", { Position = UDim2.fromOffset(12, 11), Size = UDim2.fromOffset(30, 30),
+        BackgroundTransparency = 1 }, quadro)
+    Icones.desenhar(emblema, "fenda")
+    local pulso = criar("UIScale", {}, emblema)
+    anim(pulso, 0.6, { Scale = 1.15 }, Enum.EasingStyle.Sine, -1, true)
+
+    local titulo = criar("Frame", { Position = UDim2.fromOffset(46, 10), Size = UDim2.fromOffset(220, 32),
+        BackgroundTransparency = 1 }, quadro)
+
+    local risco = criar("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(LARG / 2, 49),
+        Size = UDim2.fromOffset(0, 2), BackgroundColor3 = CIANO, BorderSizePixel = 0 }, quadro)
+    criar("UIGradient", { Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1),
+        NumberSequenceKeypoint.new(0.5, 0), NumberSequenceKeypoint.new(1, 1) }) }, risco)
+
+    local function botao(x, y, w, h, tam)
+        local b = texto("TextButton", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(x, y),
+            Size = UDim2.fromOffset(w, h), BackgroundTransparency = 0, BackgroundColor3 = BRANCO,
+            TextSize = tam, TextTransparency = 1,
+            AutoButtonColor = false, Text = "" }, quadro)
+        canto(b, 8)
+        degrade(b, { C(70, 150, 255), C(25, 50, 160) })
+        criar("UIStroke", { ApplyStrokeMode = Enum.ApplyStrokeMode.Border, Color = CIANO, Thickness = 1.2 }, b)
+        local e = criar("UIScale", {}, b)
+        b.MouseEnter:Connect(function() anim(e, 0.15, { Scale = 1.06 }) end)
+        b.MouseLeave:Connect(function() anim(e, 0.15, { Scale = 1 }) end)
+        b.Activated:Connect(function()
+            e.Scale = 0.9
+            anim(e, 0.3, { Scale = 1 }, Enum.EasingStyle.Back)
+        end)
+        -- texto separado para o degrade do botao nao apagar as letras
+        local rotulo = texto("TextLabel", { Size = UDim2.fromScale(1, 1), TextSize = tam,
+            TextStrokeColor3 = ESCURO, TextStrokeTransparency = 0 }, b)
+        return b, rotulo
+    end
+    local idioma, idiomaTxt = botao(LARG - 48, 26, 74, 24, 9)
+    local fechar, fecharTxt = botao(LARG / 2, ALT - 22, 150, 28, 12)
+
+    local recorte = criar("CanvasGroup", { Position = UDim2.fromOffset(10, 56), Size = UDim2.fromOffset(LARG - 16, 196),
+        BackgroundTransparency = 1, BorderSizePixel = 0 }, quadro)
+    local rolagem = criar("ScrollingFrame", { Size = UDim2.fromScale(1, 1),
+        BackgroundTransparency = 1, BorderSizePixel = 0, ScrollBarThickness = 3, ScrollBarImageColor3 = CIANO,
+        ScrollingDirection = Enum.ScrollingDirection.Y, CanvasSize = UDim2.new(),
+        AutomaticCanvasSize = Enum.AutomaticSize.Y }, recorte)
+    criar("UIListLayout", { Padding = UDim.new(0, 5), SortOrder = Enum.SortOrder.LayoutOrder }, rolagem)
+    criar("UIPadding", { PaddingTop = UDim.new(0, 2), PaddingBottom = UDim.new(0, 2), PaddingLeft = UDim.new(0, 2) }, rolagem)
+
+    local linhas = {}
+    for i, item in ipairs(ITENS) do
+        local vaga = criar("Frame", { Size = UDim2.new(1, -9, 0, 44), BackgroundTransparency = 1, LayoutOrder = i }, rolagem)
+        local card = criar("Frame", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = C(30, 50, 120),
+            BackgroundTransparency = 0.65, BorderSizePixel = 0 }, vaga)
+        canto(card, 9)
+        criar("UIStroke", { Color = AZUL, Thickness = 1, Transparency = 0.45 }, card)
+
+        local caixa = criar("Frame", { Position = UDim2.fromOffset(5, 5), Size = UDim2.fromOffset(34, 34),
+            BackgroundColor3 = C(6, 10, 30), BorderSizePixel = 0 }, card)
+        canto(caixa, 8)
+        local aro = criar("UIStroke", { Color = CIANO, Thickness = 1.3 }, caixa)
+        anim(aro, 0.9, { Transparency = 0.75 }, Enum.EasingStyle.Sine, -1, true, i * 0.12)
+
+        local tela = criar("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5),
+            Size = UDim2.fromOffset(26, 26), BackgroundTransparency = 1 }, caixa)
+        local grupos = Icones.desenhar(tela, item[1])
+        local zoom = criar("UIScale", {}, tela)
+
+        -- cada icone tem o seu proprio movimento
+        local nome = item[1]
+        if nome == "flash" then
+            anim(zoom, 0.35, { Scale = 1.18 }, Enum.EasingStyle.Sine, -1, true)
+        elseif nome == "subir" then
+            tela.Position = UDim2.new(0.5, 0, 0.5, 2)
+            anim(tela, 0.5, { Position = UDim2.new(0.5, 0, 0.5, -2) }, Enum.EasingStyle.Sine, -1, true)
+        elseif nome == "burst" then
+            anim(grupos[1], 3, { Rotation = 360 }, Enum.EasingStyle.Linear, -1)
+        elseif nome == "crouch" then
+            anim(tela, 0.6, { Position = UDim2.new(0.5, 0, 0.5, 3) }, Enum.EasingStyle.Back, -1, true)
+        elseif nome == "sf" then
+            anim(tela, 1, { Rotation = 180 }, Enum.EasingStyle.Back, -1, false, 0.6)
+        elseif nome == "portal" then
+            anim(grupos[2], 1.6, { Rotation = 360 }, Enum.EasingStyle.Linear, -1)
+            anim(grupos[3], 0.7, { Size = UDim2.fromScale(1.6, 1.6) }, Enum.EasingStyle.Sine, -1, true)
+        elseif nome == "fenda" then
+            anim(zoom, 0.12, { Scale = 0.85 }, Enum.EasingStyle.Linear, -1, true, 0.5)
+        elseif nome == "fase" then
+            tela.Position = UDim2.new(0.5, -2, 0.5, 0)
+            anim(tela, 0.06, { Position = UDim2.new(0.5, 2, 0.5, 0) }, Enum.EasingStyle.Linear, -1, true)
+        elseif nome == "traje" then
+            tela.Rotation = -8
+            anim(tela, 0.8, { Rotation = 8 }, Enum.EasingStyle.Sine, -1, true)
+        elseif nome == "lock" then
+            anim(grupos[1], 0.6, { Rotation = 90 }, Enum.EasingStyle.Back, -1, true, 0.8)
+        end
+
+        local cabeca = texto("TextLabel", { Position = UDim2.fromOffset(47, 4), Size = UDim2.new(1, -51, 0, 14),
+            TextSize = 10, TextXAlignment = Enum.TextXAlignment.Left }, card)
+        degrade(cabeca, { BRANCO, CIANO, AZUL })
+        local desc = texto("TextLabel", { Position = UDim2.fromOffset(47, 19), Size = UDim2.new(1, -51, 0, 22),
+            TextSize = 8, TextColor3 = C(200, 225, 255), TextWrapped = true,
+            TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Center }, card)
+        linhas[i] = { card = card, cabeca = cabeca, desc = desc }
+    end
+
+    texto("TextLabel", { Position = UDim2.fromOffset(0, ALT - 57), Size = UDim2.fromOffset(LARG, 16),
+        Text = "JJxz⛎  |  TikTok: Unknowntisc0", TextColor3 = C(255, 205, 60), TextSize = 8 }, quadro)
+
+    local lingua, fechando = "PT", false
+
+    local function montarTitulo(frase)
+        titulo:ClearAllChildren()
+        local x = 0
+        for i, ch in ipairs(string.split(frase, "")) do
+            if ch ~= " " then
+                local l = texto("TextLabel", { Position = UDim2.fromOffset(x, -10), Size = UDim2.fromOffset(16, 32),
+                    Text = ch, TextSize = 15, TextTransparency = 1 }, titulo)
+                degrade(l, { BRANCO, CIANO, AZUL })
+                local st = criar("UIStroke", { Color = ESCURO, Thickness = 2, Transparency = 1 }, l)
+                anim(l, 0.35, { Position = UDim2.fromOffset(x, 0), TextTransparency = 0 }, Enum.EasingStyle.Back, 0, false, i * 0.035)
+                anim(st, 0.35, { Transparency = 0 }, nil, 0, false, i * 0.035)
+            end
+            x += ch == " " and 9 or 15
+        end
+    end
+
+    local function mostrar()
+        local pt = lingua == "PT"
+        montarTitulo(pt and "COMO FUNCIONA" or "HOW IT WORKS")
+        idiomaTxt.Text = pt and "ENGLISH" or "PORTUGUÊS"
+        fecharTxt.Text = pt and "ENTENDI" or "GOT IT"
+        risco.Size = UDim2.fromOffset(0, 2)
+        anim(risco, 0.7, { Size = UDim2.fromOffset(LARG - 20, 2) })
+        for i, linha in ipairs(linhas) do
+            local item = ITENS[i]
+            linha.cabeca.Text = item[pt and 2 or 4]
+            linha.desc.Text = item[pt and 3 or 5]
+            linha.card.Position = UDim2.fromScale(1.1, 0)
+            anim(linha.card, 0.45, { Position = UDim2.fromScale(0, 0) }, Enum.EasingStyle.Back, 0, false, math.min(i, 6) * 0.07)
+        end
+    end
+
+    idioma.Activated:Connect(function()
+        if fechando then return end
+        lingua = lingua == "PT" and "EN" or "PT"
+        mostrar()
+    end)
+    fechar.Activated:Connect(function()
+        if fechando then return end
+        fechando = true
+        pcall(function() writefile(ARQ, "visto") end)
+        anim(escala, 0.3, { Scale = 0 }, Enum.EasingStyle.Back, 0, false, 0, Enum.EasingDirection.In).Completed:Wait()
+        gui:Destroy()
+    end)
+    gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
+        if not fechando then escala.Scale = escalaTela() end
+    end)
+
+    task.wait()
+    mostrar()
+    anim(escala, 0.45, { Scale = escalaTela() }, Enum.EasingStyle.Back)
 end)

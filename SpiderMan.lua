@@ -297,11 +297,6 @@ local function dbg(msg)
 	warn("[ARANHA] " .. msg)
 	if msg == lastDbg and os.clock() - lastDbgT < 4 then return end
 	lastDbg, lastDbgT = msg, os.clock()
-	pcall(function()
-		game:GetService("StarterGui"):SetCore("SendNotification", {
-			Title = "Homem-Aranha", Text = msg:sub(1, 180), Duration = 6,
-		})
-	end)
 end
 
 local function charParts()
@@ -1193,7 +1188,7 @@ local Cl = (function()
 		b.Size = UDim2.fromOffset(140, 42)
 		b.BackgroundColor3 = Color3.fromRGB(18, 16, 28)
 		b.TextColor3 = Color3.new(1, 1, 1)
-		b.Font = Enum.Font.GothamBold
+		b.Font = Enum.Font.Bangers
 		b.TextSize = 13
 		b.Text = texto
 		b.Parent = gui
@@ -2116,6 +2111,136 @@ local function stroke(o, col, th, tr)
 	return s
 end
 
+Z.lang = (function()
+	local L = { cur = "pt" }
+	local FILE = "SpiderJXz/Idioma.txt"
+	local subs = {}
+	pcall(function()
+		if isfile and isfile(FILE) then
+			local v = readfile(FILE)
+			if v == "en" or v == "pt" then L.cur = v end
+		end
+	end)
+
+	local PH = {
+		{ "EXPLOSÃO PRONTA", "BLAST READY" },
+		{ "TOQUE EM UM BOTÃO", "TAP A BUTTON" },
+		{ "ALVO SEM VISAO", "TARGET NOT VISIBLE" },
+		{ "SALVAR E SAIR", "SAVE & EXIT" },
+		{ "RESETAR ESTE", "RESET THIS" },
+		{ "RESETAR TUDO", "RESET ALL" },
+		{ "SINAL FRACO", "WEAK SIGNAL" },
+		{ "1ª PESSOA", "1ST PERSON" },
+		{ "3ª PESSOA", "3RD PERSON" },
+		{ "COM FOME", "HUNGRY" },
+	}
+	local W = {
+		["HABILIDADES"] = "ABILITIES", ["PRONTO"] = "READY", ["ATIVO"] = "ACTIVE", ["DESLIGADO"] = "OFF",
+		["SEGURANDO"] = "HOLDING", ["SEGURE"] = "HOLD", ["SOLTAR"] = "RELEASE", ["BALANÇO"] = "SWING",
+		["ESCALAR"] = "CLIMB", ["DUPLA"] = "DOUBLE", ["PUXAR"] = "PULL", ["ESQUIVAR"] = "DODGE",
+		["SENSOR"] = "SENSE", ["VESTIDA"] = "WORN", ["MÁSCARA"] = "MASK", ["PULAR"] = "JUMP",
+		["COLETAR"] = "COLLECT", ["ARREMESSAR"] = "THROW", ["FOGO"] = "FIRE", ["NOTURNA"] = "NIGHT",
+		["TERMICA"] = "THERMAL", ["PULA"] = "JUMP", ["SOBE"] = "UP", ["BAIXA"] = "CROUCH",
+		["DESCE"] = "DOWN", ["CORRE"] = "RUN", ["ALVO"] = "TARGET", ["CONTROLE"] = "CONTROL",
+		["VISÃO"] = "VISION", ["VISAO"] = "VISION", ["FILTRO"] = "FILTER", ["GUARDADO"] = "STOWED",
+		["EDITAR"] = "EDIT", ["BOTÕES"] = "BUTTONS", ["RECOLHENDO"] = "RECALLING", ["MONITORANDO"] = "TRACKING",
+		["LIVRE"] = "FREE", ["CONTROLANDO"] = "CONTROLLING", ["PLANADOR"] = "GLIDER", ["GUARDADOS"] = "HIDDEN",
+		["SOLTOS"] = "OUT", ["PLANANDO"] = "GLIDING", ["TENTÁCULOS"] = "TENTACLES", ["EDITANDO"] = "EDITING",
+		["VEL"] = "SPD", ["SINAL"] = "SIGNAL", ["ESPACO"] = "SPACE",
+		["andar"] = "walk", ["mover"] = "move", ["subir"] = "rise", ["descer"] = "descend",
+		["pular"] = "jump", ["agachar"] = "crouch", ["correr"] = "run", ["visao"] = "vision",
+		["alvo"] = "target", ["desmarcar"] = "untarget", ["sair"] = "exit",
+	}
+
+	local cache, cacheN = {}, 0
+	function L.tr(s)
+		if L.cur ~= "en" or s == "" then return s end
+		local hit = cache[s]
+		if hit then return hit end
+		local out = s
+		for _, p in ipairs(PH) do
+			local a, b = string.find(out, p[1], 1, true)
+			while a do
+				out = string.sub(out, 1, a - 1) .. p[2] .. string.sub(out, b + 1)
+				a, b = string.find(out, p[1], a + #p[2], true)
+			end
+		end
+		out = (string.gsub(out, "[%w\128-\255]+", function(w) return W[w] end))
+		cacheN += 1
+		if cacheN > 400 then cache, cacheN = {}, 1 end
+		cache[s] = out
+		return out
+	end
+
+	function L.pick(pt, en)
+		return L.cur == "en" and en or pt
+	end
+
+	function L.on(f)
+		subs[#subs + 1] = f
+		return function()
+			for i, g in ipairs(subs) do
+				if g == f then table.remove(subs, i) break end
+			end
+		end
+	end
+
+	local rec = setmetatable({}, { __mode = "k" })
+	local mine = setmetatable({}, { __mode = "k" })
+
+	local function show(o)
+		local pt = rec[o]
+		if pt == nil then return end
+		local want = L.tr(pt)
+		if o.Text ~= want then
+			mine[o] = want
+			o.Text = want
+		end
+	end
+
+	local function ours(n)
+		if n == "SpiderUI_JXz" or n == "AlvoDrone" or n == "AndarEmTudoGUI" then return true end
+		return string.sub(n, -4) == "_JXz" and n ~= "SpiderTutorial_JXz" and n ~= "SpiderLang_JXz"
+	end
+
+	local function adopt(o)
+		if rec[o] ~= nil then return end
+		if not (o:IsA("TextLabel") or o:IsA("TextButton")) then return end
+		local sg = o:FindFirstAncestorWhichIsA("ScreenGui")
+		if not sg or not ours(sg.Name) then return end
+		rec[o] = o.Text
+		if not o.TextScaled and o.TextSize < 20 then
+			o.TextSize = math.floor(o.TextSize * 1.12 + 0.5)
+		end
+		o:GetPropertyChangedSignal("Text"):Connect(function()
+			local t = o.Text
+			if mine[o] == t then return end
+			rec[o] = t
+			show(o)
+		end)
+		show(o)
+	end
+
+	function L.set(v)
+		if v ~= "pt" and v ~= "en" then return end
+		L.cur = v
+		pcall(function()
+			if makefolder and isfolder and not isfolder("SpiderJXz") then makefolder("SpiderJXz") end
+			writefile(FILE, v)
+		end)
+		for o in pairs(rec) do pcall(show, o) end
+		for _, f in ipairs({ table.unpack(subs) }) do pcall(f, v) end
+	end
+
+	local pg = getGuiParent()
+	if pg then
+		for _, d in ipairs(pg:GetDescendants()) do pcall(adopt, d) end
+		track(pg.DescendantAdded:Connect(function(d) pcall(adopt, d) end))
+	end
+	return L
+end)()
+
+
 local gui = Instance.new("ScreenGui")
 gui.Name = "SpiderUI_JXz"
 gui.ResetOnSpawn = false
@@ -2145,7 +2270,7 @@ local title = Instance.new("TextLabel")
 title.Position = UDim2.fromOffset(98, 0)
 title.Size = UDim2.fromOffset(88, 14)
 title.BackgroundTransparency = 1
-title.Font = Enum.Font.GothamBold
+title.Font = Enum.Font.Bangers
 title.TextSize = 10
 title.TextColor3 = UI.Muted
 title.Text = "HABILIDADES"
@@ -2263,7 +2388,7 @@ local function makeAbilityButton(def)
 	lbl.Position = UDim2.new(0.5, 0, 0, 54)
 	lbl.Size = UDim2.new(1, -8, 0, 14)
 	lbl.BackgroundTransparency = 1
-	lbl.Font = Enum.Font.GothamBlack
+	lbl.Font = Enum.Font.Bangers
 	lbl.TextSize = 12
 	lbl.TextColor3 = UI.Text
 	lbl.Text = def.label
@@ -2275,7 +2400,7 @@ local function makeAbilityButton(def)
 	st.Position = UDim2.new(0.5, 0, 0, 69)
 	st.Size = UDim2.new(1, -8, 0, 10)
 	st.BackgroundTransparency = 1
-	st.Font = Enum.Font.GothamMedium
+	st.Font = Enum.Font.Bangers
 	st.TextSize = 9
 	st.TextColor3 = UI.Muted
 	st.Text = "PRONTO"
@@ -2287,7 +2412,7 @@ local function makeAbilityButton(def)
 	key.Size = UDim2.fromOffset(16, 16)
 	key.BackgroundColor3 = UI.Base
 	key.BorderSizePixel = 0
-	key.Font = Enum.Font.GothamBold
+	key.Font = Enum.Font.Bangers
 	key.TextSize = 10
 	key.TextColor3 = UI.Muted
 	key.Text = def.key or ""
@@ -3019,7 +3144,7 @@ do
 		edges[#edges + 1] = mk("Frame", { Position = d[1], Size = d[2], AnchorPoint = d[3], BackgroundColor3 = RED, BackgroundTransparency = 1, BorderSizePixel = 0, Parent = full })
 	end
 
-	local arrow = mk("TextLabel", { AnchorPoint = Vector2.new(0.5, 0.5), Size = UDim2.fromOffset(40, 40), BackgroundTransparency = 1, Text = "▲", TextColor3 = RED, TextSize = 34, Font = Enum.Font.GothamBlack, Visible = false, Parent = gui })
+	local arrow = mk("TextLabel", { AnchorPoint = Vector2.new(0.5, 0.5), Size = UDim2.fromOffset(40, 40), BackgroundTransparency = 1, Text = "▲", TextColor3 = RED, TextSize = 34, Font = Enum.Font.Bangers, Visible = false, Parent = gui })
 
 	local board = mk("BillboardGui", { Size = UDim2.fromScale(5, 5), StudsOffsetWorldSpace = V3(0, 0.3, 0), AlwaysOnTop = true, Enabled = false, ResetOnSpawn = false, Parent = getGuiParent() })
 	Sn.board = board
@@ -3074,11 +3199,11 @@ do
 		end
 	end
 
-	local tag = mk("TextLabel", { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.5, 0.16), Size = UDim2.fromOffset(280, 24), BackgroundTransparency = 1, TextColor3 = WHITE, TextStrokeTransparency = 0, Font = Enum.Font.GothamBlack, TextSize = 16, Visible = false, Parent = gui })
+	local tag = mk("TextLabel", { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.5, 0.16), Size = UDim2.fromOffset(280, 24), BackgroundTransparency = 1, TextColor3 = WHITE, TextStrokeTransparency = 0, Font = Enum.Font.Bangers, TextSize = 16, Visible = false, Parent = gui })
 
 	local high = mk("Highlight", { FillTransparency = 1, OutlineColor = RED, Enabled = false, Parent = newFolder() })
 
-	local dodgeBtn = mk("TextButton", { Name = "Esquivar", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.72), Size = UDim2.fromOffset(130, 46), BackgroundColor3 = UI.Base, Text = "ESQUIVAR", TextColor3 = WHITE, Font = Enum.Font.GothamBlack, TextSize = 15, Visible = false, Parent = gui })
+	local dodgeBtn = mk("TextButton", { Name = "Esquivar", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.72), Size = UDim2.fromOffset(130, 46), BackgroundColor3 = UI.Base, Text = "ESQUIVAR", TextColor3 = WHITE, Font = Enum.Font.Bangers, TextSize = 15, Visible = false, Parent = gui })
 	round(dodgeBtn, 14)
 	stroke(dodgeBtn, RED, 2, 0)
 
@@ -3846,7 +3971,7 @@ do
 	local title = Instance.new("TextButton")
 	title.BackgroundTransparency = 1
 	title.Size = UDim2.new(1, 0, 0, 28)
-	title.Font = Enum.Font.GothamBlack
+	title.Font = Enum.Font.Bangers
 	title.TextSize = 13
 	title.TextColor3 = WHITE
 	title.Parent = panel
@@ -4326,7 +4451,7 @@ end
 	cbtn.Size = UDim2.fromOffset(110, 40)
 	cbtn.BackgroundColor3 = Color3.fromRGB(10, 10, 13)
 	cbtn.TextColor3 = Color3.fromRGB(232, 234, 240)
-	cbtn.Font = Enum.Font.GothamBlack
+	cbtn.Font = Enum.Font.Bangers
 	cbtn.TextSize = 11
 	cbtn.Text = "COLETAR\n[C]"
 	cbtn.Visible = false
@@ -5326,7 +5451,7 @@ do
 			AnchorPoint = Vector2.new(0.5, 0),
 			Size = UDim2.fromOffset(170, 16),
 			BackgroundTransparency = 1,
-			Font = Enum.Font.GothamBlack,
+			Font = Enum.Font.Bangers,
 			TextSize = 13,
 			TextColor3 = Color3.fromRGB(255, 255, 255),
 			TextStrokeTransparency = 0.5,
@@ -5337,7 +5462,7 @@ do
 			AnchorPoint = Vector2.new(0.5, 0),
 			Size = UDim2.fromOffset(170, 14),
 			BackgroundTransparency = 1,
-			Font = Enum.Font.Code,
+			Font = Enum.Font.Bangers,
 			TextSize = 12,
 			TextColor3 = C_MON,
 			TextStrokeTransparency = 0.5,
@@ -6075,7 +6200,7 @@ do
 			AnchorPoint = Vector2.new(0.5, 0.5),
 			Size = UDim2.fromOffset(18, 18),
 			BackgroundTransparency = 1,
-			Font = Enum.Font.GothamBlack,
+			Font = Enum.Font.Bangers,
 			Text = "▲",
 			TextSize = 16,
 			TextColor3 = C_CTL,
@@ -6090,7 +6215,7 @@ do
 				Position = pos,
 				Size = UDim2.fromOffset(60, 14),
 				BackgroundTransparency = 1,
-				Font = Enum.Font.GothamBold,
+				Font = Enum.Font.Bangers,
 				Text = text,
 				TextSize = sz or 10,
 				TextColor3 = Color3.fromRGB(235, 242, 255),
@@ -6322,7 +6447,7 @@ do
 			Position = UDim2.fromOffset(82, 60),
 			Size = UDim2.fromOffset(260, 24),
 			BackgroundTransparency = 1,
-			Font = Enum.Font.Code,
+			Font = Enum.Font.Bangers,
 			TextSize = 15,
 			TextXAlignment = Enum.TextXAlignment.Left,
 			TextColor3 = Color3.fromRGB(235, 242, 255),
@@ -6333,7 +6458,7 @@ do
 			Position = UDim2.new(1, -62, 0, 60),
 			Size = UDim2.fromOffset(250, 130),
 			BackgroundTransparency = 1,
-			Font = Enum.Font.Code,
+			Font = Enum.Font.Bangers,
 			TextSize = 14,
 			TextXAlignment = Enum.TextXAlignment.Right,
 			TextYAlignment = Enum.TextYAlignment.Top,
@@ -6345,7 +6470,7 @@ do
 			Position = UDim2.new(0.5, 0, 0.5, 56),
 			Size = UDim2.fromOffset(320, 22),
 			BackgroundTransparency = 1,
-			Font = Enum.Font.GothamBlack,
+			Font = Enum.Font.Bangers,
 			TextSize = 15,
 			TextColor3 = C_WARN,
 			TextStrokeTransparency = 0.4,
@@ -6356,7 +6481,7 @@ do
 			Position = UDim2.new(0.5, 0, 1, -34),
 			Size = UDim2.fromOffset(620, 20),
 			BackgroundTransparency = 1,
-			Font = Enum.Font.Code,
+			Font = Enum.Font.Bangers,
 			TextSize = 13,
 			TextColor3 = Color3.fromRGB(190, 205, 225),
 			TextTransparency = 0.2,
@@ -6398,7 +6523,7 @@ do
 					BackgroundColor3 = Color3.fromRGB(9, 11, 16),
 					BackgroundTransparency = 0.25,
 					AutoButtonColor = false,
-					Font = Enum.Font.GothamBlack,
+					Font = Enum.Font.Bangers,
 					TextSize = 12,
 					TextColor3 = Color3.fromRGB(228, 231, 240),
 					Text = text,
@@ -8459,18 +8584,513 @@ _G.__SPIDER_JXZ_CLEANUP = function()
 	_G.__SPIDER_JXZ_CLEANUP = nil
 end
 
-pcall(function()
-	game:GetService("StarterGui"):SetCore("SendNotification", {
-		Title = "Homem-Aranha",
-		Text = "Pronto! E = teia, R = dupla, T = puxar, G = sensor, F = esquivar, Q = escalar, P = planador de teia, Shift = sprint, Y = mini bot, U = alvo, I = controlar mini bot, V = camera 1a/3a, ;venom = simbionte.",
-		Duration = 5,
-	})
-end)
+;(function()
+	local DIR = "SpiderJXz"
+	local FLAG = DIR .. "/TutorialVisto.txt"
+	local FONT = Enum.Font.Bangers
+	local L = Z.lang
+	local INK = Color3.fromRGB(8, 9, 16)
+	local PANEL = Color3.fromRGB(15, 18, 30)
+	local ROWC = Color3.fromRGB(24, 28, 45)
+	local SHADOW = Color3.fromRGB(150, 14, 26)
+	local WHITEC = Color3.fromRGB(255, 255, 255)
+	local VIOLET = Color3.fromRGB(150, 98, 255)
+	local MINT = Color3.fromRGB(64, 214, 160)
+	pcall(function()
+		if makefolder and isfolder and not isfolder(DIR) then makefolder(DIR) end
+	end)
+	local seen = false
+	pcall(function()
+		if isfile and isfile(FLAG) then seen = true end
+	end)
+
+	local function p(pt, en) return { pt = pt, en = en } end
+
+	local STR = {
+		title = p("HOMEM-ARANHA", "SPIDER-MAN"),
+		sub = p("GUIA RÁPIDO DE COMANDOS", "QUICK COMMAND GUIDE"),
+		lang = p("IDIOMA", "LANGUAGE"),
+		ok = p("ENTENDI  •  NÃO MOSTRAR MAIS", "GOT IT  •  DON'T SHOW AGAIN"),
+		close = p("FECHAR", "CLOSE"),
+	}
+
+	local SECTIONS = {
+		{ name = p("HABILIDADES", "ABILITIES"), col = UI.Red, ink = WHITEC, items = {
+			{ "E", p("Teia / Balanço", "Web Swing"), p("Segure para balançar na teia e solte para ganhar impulso.", "Hold to swing on your web and release for a speed boost.") },
+			{ "R", p("Teia dupla", "Double Web"), p("Liga ou desliga a variante de teia dupla.", "Turns the double-web variant on or off.") },
+			{ "T", p("Puxar", "Pull"), p("Puxa com a teia o alvo ou objeto mirado.", "Yanks the aimed target or object toward you with a web.") },
+			{ "G", p("Sentido Aranha", "Spider-Sense"), p("Liga ou desliga o sensor de perigo. Ele também ativa sozinho em alta velocidade.", "Toggles the danger sensor. It also switches on by itself at high speed.") },
+			{ "F", p("Esquivar", "Dodge"), p("Desvia de projéteis. Só funciona com o sensor (G) ligado.", "Evades projectiles. Only works with the sense (G) turned on.") },
+			{ "Q", p("Escalar", "Climb"), p("Gruda e anda em paredes. Aperte de novo para soltar.", "Stick to walls and walk on them. Press again to let go.") },
+			{ "Shift", p("Sprint", "Sprint"), p("Liga ou desliga a corrida rápida.", "Toggles fast running.") },
+			{ "P", p("Planador de teia", "Web Glider"), p("Abre ou fecha o planador de teia no ar.", "Opens or closes the web glider in mid-air.") },
+			{ "M", p("Máscara", "Mask"), p("Veste ou tira a máscara com animação.", "Puts the mask on or takes it off with an animation.") },
+			{ "V", p("Câmera", "Camera"), p("Alterna entre 1ª e 3ª pessoa no controle do mini bot.", "Switches between 1st and 3rd person while controlling the mini bot.") },
+		} },
+		{ name = p("MINI BOT", "MINI BOT"), col = UI.Blue, ink = WHITEC, items = {
+			{ "Y", p("Lançar", "Launch"), p("Solta ou recolhe o mini bot.", "Releases or recalls the mini bot.") },
+			{ "U", p("Marcar alvo", "Mark target"), p("Marca o alvo para o mini bot seguir.", "Marks the target for the mini bot to follow.") },
+			{ "X", p("Limpar alvo", "Clear target"), p("Desmarca o alvo atual.", "Unmarks the current target.") },
+			{ "I", p("Controlar", "Control"), p("Assume o controle manual. WASD move, Espaço sobe, Ctrl desce, Shift é turbo.", "Takes manual control. WASD moves, Space goes up, Ctrl goes down, Shift is turbo.") },
+			{ "B", p("Visão", "Vision"), p("No controle, troca entre normal, noturna e térmica.", "While controlling, cycles between normal, night and thermal vision.") },
+			{ "N", p("Mapa", "Map"), p("Liga ou desliga o mapa de reconhecimento.", "Toggles the recon map.") },
+		} },
+		{ name = p("VENOM (SÓ COM ;venom ATIVO)", "VENOM (ONLY WITH ;venom ON)"), col = VIOLET, ink = WHITEC, items = {
+			{ "K", p("Rajada", "Blast"), p("Dispara a explosão do simbionte.", "Fires the symbiote explosion.") },
+			{ "J", p("Tentáculos", "Tentacles"), p("Alterna entre tentáculos soltos e guardados.", "Switches between loose and stowed tentacles.") },
+			{ "C", p("Coletar", "Collect"), p("Coleta itens próximos.", "Picks up nearby items.") },
+		} },
+		{ name = p("TRAJES TEST (COMANDOS NO CHAT)", "TEST SUITS (CHAT COMMANDS)"), col = UI.Gold, ink = INK, items = {
+			{ ";spider", p("Traje Homem-Aranha", "Spider-Man Suit"), p("Digite ;spider no chat e envie. Veste camisa, calça e máscara. Digite de novo para tirar e voltar à roupa original. Se o ;venom estiver ligado, ele é desligado antes.", "Type ;spider in the chat and send it. Equips shirt, pants and mask. Type it again to take the suit off and go back to your original outfit. If ;venom is on, it is turned off first.") },
+			{ ";venom", p("Traje Venom (simbionte)", "Venom Suit (symbiote)"), p("Digite ;venom no chat e envie. Liga o simbionte com tentáculos e rajada. Digite de novo para desligar e restaurar sua roupa.", "Type ;venom in the chat and send it. Turns on the symbiote with tentacles and blast. Type it again to turn it off and restore your outfit.") },
+		} },
+		{ name = p("EDITAR BOTÕES", "EDIT BUTTONS"), col = MINT, ink = INK, items = {
+			{ p("EDITAR", "EDIT"), p("Reposicionar", "Reposition"), p("Toque no botão de lápis para arrastar e redimensionar os botões. As posições ficam salvas na pasta SpiderJXz do workspace.", "Tap the pencil button to drag and resize the buttons. Positions are saved in the SpiderJXz folder of your workspace.") },
+		} },
+	}
+
+	local function tween(o, t, props, style, dir)
+		local tw = TweenService:Create(o, TweenInfo.new(t, style or Enum.EasingStyle.Quad, dir or Enum.EasingDirection.Out), props)
+		tw:Play()
+		return tw
+	end
+
+	local function textStroke(o, th)
+		local s = Instance.new("UIStroke")
+		s.Color = INK
+		s.Thickness = th
+		s.ApplyStrokeMode = Enum.ApplyStrokeMode.Contextual
+		s.Parent = o
+		return s
+	end
+
+	local function seg(parent, x1, y1, x2, y2, th, col, tr)
+		local dx, dy = x2 - x1, y2 - y1
+		local f = Instance.new("Frame")
+		f.AnchorPoint = Vector2.new(0.5, 0.5)
+		f.Position = UDim2.fromOffset((x1 + x2) / 2, (y1 + y2) / 2)
+		f.Size = UDim2.fromOffset(math.sqrt(dx * dx + dy * dy), th)
+		f.Rotation = math.deg(math.atan2(dy, dx))
+		f.BackgroundColor3 = col
+		f.BackgroundTransparency = tr
+		f.BorderSizePixel = 0
+		f.Parent = parent
+		return f
+	end
+
+	local function buildWeb(parent)
+		local box = Instance.new("Frame")
+		box.AnchorPoint = Vector2.new(1, 0)
+		box.Position = UDim2.fromScale(1, 0)
+		box.Size = UDim2.fromOffset(190, 86)
+		box.BackgroundTransparency = 1
+		box.ClipsDescendants = true
+		box.Parent = parent
+		local ox, oy = 190, 0
+		local angles = { 90, 112, 135, 157, 180 }
+		local col = Color3.fromRGB(255, 255, 255)
+		for _, a in ipairs(angles) do
+			local r = math.rad(a)
+			seg(box, ox, oy, ox + 220 * math.cos(r), oy + 220 * math.sin(r), 1.5, col, 0.72)
+		end
+		for _, rad0 in ipairs({ 34, 66, 98, 130, 162 }) do
+			for i = 1, #angles - 1 do
+				local a1, a2 = math.rad(angles[i]), math.rad(angles[i + 1])
+				local am = (a1 + a2) / 2
+				local x1, y1 = ox + rad0 * math.cos(a1), oy + rad0 * math.sin(a1)
+				local x2, y2 = ox + rad0 * math.cos(a2), oy + rad0 * math.sin(a2)
+				local xm, ym = ox + rad0 * 0.86 * math.cos(am), oy + rad0 * 0.86 * math.sin(am)
+				seg(box, x1, y1, xm, ym, 1.5, col, 0.72)
+				seg(box, xm, ym, x2, y2, 1.5, col, 0.72)
+			end
+		end
+		return box
+	end
+
+	local current
+
+	local function closeGuide(saveFlag)
+		local g = current
+		if not g then return end
+		current = nil
+		if g.off then g.off() end
+		if saveFlag then
+			pcall(function()
+				if makefolder and isfolder and not isfolder(DIR) then makefolder(DIR) end
+				writefile(FLAG, "1")
+			end)
+		end
+		tween(g.scale, 0.16, { Scale = 0.88 })
+		tween(g.veil, 0.16, { BackgroundTransparency = 1 })
+		task.delay(0.18, function()
+			pcall(function() g.gui:Destroy() end)
+		end)
+	end
+
+	local function render(scroll)
+		for _, c in ipairs(scroll:GetChildren()) do
+			if c:IsA("GuiObject") then c:Destroy() end
+		end
+		local lang = L.cur
+		local order = 0
+		for _, sec in ipairs(SECTIONS) do
+			order += 1
+			local head = Instance.new("TextLabel")
+			head.LayoutOrder = order
+			head.Size = UDim2.new(1, 0, 0, 32)
+			head.BackgroundColor3 = sec.col
+			head.BorderSizePixel = 0
+			head.Font = FONT
+			head.TextSize = 21
+			head.TextColor3 = sec.ink
+			head.TextXAlignment = Enum.TextXAlignment.Left
+			head.Text = sec.name[lang]
+			head.Parent = scroll
+			round(head, 6)
+			stroke(head, INK, 2, 0)
+			local hp = Instance.new("UIPadding")
+			hp.PaddingLeft = UDim.new(0, 12)
+			hp.Parent = head
+
+			for _, it in ipairs(sec.items) do
+				order += 1
+				local keyText = type(it[1]) == "table" and it[1][lang] or it[1]
+
+				local row = Instance.new("Frame")
+				row.LayoutOrder = order
+				row.Size = UDim2.new(1, 0, 0, 58)
+				row.AutomaticSize = Enum.AutomaticSize.Y
+				row.BackgroundColor3 = ROWC
+				row.BorderSizePixel = 0
+				row.Parent = scroll
+				round(row, 10)
+				stroke(row, sec.col, 1.5, 0.55)
+				local rp = Instance.new("UIPadding")
+				rp.PaddingBottom = UDim.new(0, 10)
+				rp.Parent = row
+
+				local badge = Instance.new("Frame")
+				badge.Position = UDim2.fromOffset(10, 10)
+				badge.Size = UDim2.fromOffset(66, 38)
+				badge.Rotation = -4
+				badge.BackgroundColor3 = sec.col
+				badge.BorderSizePixel = 0
+				badge.Parent = row
+				round(badge, 8)
+				stroke(badge, INK, 2, 0)
+
+				local kl = Instance.new("TextLabel")
+				kl.Position = UDim2.fromOffset(4, 3)
+				kl.Size = UDim2.new(1, -8, 1, -6)
+				kl.BackgroundTransparency = 1
+				kl.Font = FONT
+				kl.TextScaled = true
+				kl.TextColor3 = sec.ink
+				kl.Text = keyText
+				kl.Parent = badge
+				local kc = Instance.new("UITextSizeConstraint")
+				kc.MaxTextSize = 26
+				kc.MinTextSize = 8
+				kc.Parent = kl
+
+				local txt = Instance.new("TextLabel")
+				txt.Position = UDim2.fromOffset(90, 8)
+				txt.Size = UDim2.new(1, -100, 0, 0)
+				txt.AutomaticSize = Enum.AutomaticSize.Y
+				txt.BackgroundTransparency = 1
+				txt.Font = FONT
+				txt.TextSize = 16
+				txt.RichText = true
+				txt.TextWrapped = true
+				txt.TextXAlignment = Enum.TextXAlignment.Left
+				txt.TextYAlignment = Enum.TextYAlignment.Top
+				txt.TextColor3 = Color3.fromRGB(150, 160, 184)
+				txt.Text = string.format('<font color="rgb(255,255,255)" size="22">%s</font>\n%s', it[2][lang], it[3][lang])
+				txt.Parent = row
+			end
+		end
+	end
+
+	local function openGuide()
+		if current then
+			closeGuide(false)
+			return
+		end
+
+		local menu = Instance.new("ScreenGui")
+		menu.Name = "SpiderTutorial_JXz"
+		menu.ResetOnSpawn = false
+		menu.DisplayOrder = 200
+		menu.IgnoreGuiInset = true
+		menu.Parent = getGuiParent()
+
+		local veil = Instance.new("Frame")
+		veil.Size = UDim2.fromScale(1, 1)
+		veil.BackgroundColor3 = Color3.fromRGB(3, 4, 10)
+		veil.BackgroundTransparency = 1
+		veil.BorderSizePixel = 0
+		veil.Active = true
+		veil.Parent = menu
+
+		local holder = Instance.new("Frame")
+		holder.AnchorPoint = Vector2.new(0.5, 0.5)
+		holder.Position = UDim2.fromScale(0.5, 0.5)
+		holder.Size = UDim2.fromScale(0.94, 0.9)
+		holder.BackgroundTransparency = 1
+		holder.Parent = veil
+		local lim = Instance.new("UISizeConstraint")
+		lim.MaxSize = Vector2.new(560, 660)
+		lim.MinSize = Vector2.new(260, 300)
+		lim.Parent = holder
+		local scale = Instance.new("UIScale")
+		scale.Scale = 0.82
+		scale.Parent = holder
+
+		local shadow = Instance.new("Frame")
+		shadow.Position = UDim2.fromOffset(7, 7)
+		shadow.Size = UDim2.fromScale(1, 1)
+		shadow.BackgroundColor3 = SHADOW
+		shadow.BorderSizePixel = 0
+		shadow.Parent = holder
+		round(shadow, 16)
+
+		local card = Instance.new("Frame")
+		card.Size = UDim2.fromScale(1, 1)
+		card.BackgroundColor3 = PANEL
+		card.BorderSizePixel = 0
+		card.Parent = holder
+		round(card, 16)
+		stroke(card, WHITEC, 3, 0)
+
+		local head = Instance.new("Frame")
+		head.Size = UDim2.new(1, 0, 0, 86)
+		head.BackgroundColor3 = Color3.fromRGB(226, 34, 44)
+		head.BorderSizePixel = 0
+		head.Parent = card
+		round(head, 14)
+		local fill = Instance.new("Frame")
+		fill.Position = UDim2.fromOffset(0, 60)
+		fill.Size = UDim2.new(1, 0, 0, 26)
+		fill.BackgroundColor3 = Color3.fromRGB(226, 34, 44)
+		fill.BorderSizePixel = 0
+		fill.Parent = head
+
+		local edge = Instance.new("Frame")
+		edge.Position = UDim2.fromOffset(0, 86)
+		edge.Size = UDim2.new(1, 0, 0, 4)
+		edge.BackgroundColor3 = UI.Gold
+		edge.BorderSizePixel = 0
+		edge.Parent = card
+
+		buildWeb(head)
+
+		local title = Instance.new("TextLabel")
+		title.Position = UDim2.fromOffset(18, 6)
+		title.Size = UDim2.new(1, -150, 0, 44)
+		title.BackgroundTransparency = 1
+		title.Font = FONT
+		title.TextSize = 40
+		title.TextColor3 = WHITEC
+		title.TextXAlignment = Enum.TextXAlignment.Left
+		title.Parent = head
+		textStroke(title, 3)
+
+		local sub = Instance.new("TextLabel")
+		sub.Position = UDim2.fromOffset(20, 52)
+		sub.Size = UDim2.new(1, -150, 0, 22)
+		sub.BackgroundTransparency = 1
+		sub.Font = FONT
+		sub.TextSize = 19
+		sub.TextColor3 = UI.Gold
+		sub.TextXAlignment = Enum.TextXAlignment.Left
+		sub.Parent = head
+		textStroke(sub, 1.5)
+
+		local sw = Instance.new("Frame")
+		sw.AnchorPoint = Vector2.new(1, 0)
+		sw.Position = UDim2.new(1, -14, 0, 12)
+		sw.Size = UDim2.fromOffset(112, 34)
+		sw.BackgroundColor3 = INK
+		sw.BackgroundTransparency = 0.1
+		sw.BorderSizePixel = 0
+		sw.Parent = head
+		round(sw, 17)
+		stroke(sw, WHITEC, 2, 0)
+
+		local pill = Instance.new("Frame")
+		pill.Size = UDim2.new(0.5, -4, 1, -6)
+		pill.BackgroundColor3 = UI.Gold
+		pill.BorderSizePixel = 0
+		pill.Parent = sw
+		round(pill, 14)
+
+		local langCap = Instance.new("TextLabel")
+		langCap.AnchorPoint = Vector2.new(1, 0)
+		langCap.Position = UDim2.new(1, -14, 0, 50)
+		langCap.Size = UDim2.fromOffset(112, 18)
+		langCap.BackgroundTransparency = 1
+		langCap.Font = FONT
+		langCap.TextSize = 15
+		langCap.TextColor3 = WHITEC
+		langCap.Parent = head
+		textStroke(langCap, 1.5)
+
+		local langBtns = {}
+		for i, code in ipairs({ "pt", "en" }) do
+			local b = Instance.new("TextButton")
+			b.Position = UDim2.fromScale((i - 1) * 0.5, 0)
+			b.Size = UDim2.fromScale(0.5, 1)
+			b.BackgroundTransparency = 1
+			b.AutoButtonColor = false
+			b.Font = FONT
+			b.TextSize = 22
+			b.Text = string.upper(code)
+			b.ZIndex = 3
+			b.Parent = sw
+			langBtns[code] = b
+			b.Activated:Connect(function()
+				if L.cur ~= code then L.set(code) end
+			end)
+		end
+
+		local scroll = Instance.new("ScrollingFrame")
+		scroll.Position = UDim2.fromOffset(12, 100)
+		scroll.Size = UDim2.new(1, -24, 1, -176)
+		scroll.BackgroundTransparency = 1
+		scroll.BorderSizePixel = 0
+		scroll.ScrollBarThickness = 5
+		scroll.ScrollBarImageColor3 = UI.Red
+		scroll.CanvasSize = UDim2.new()
+		scroll.AutomaticCanvasSize = Enum.AutomaticSize.Y
+		scroll.Parent = card
+		local list = Instance.new("UIListLayout")
+		list.Padding = UDim.new(0, 8)
+		list.SortOrder = Enum.SortOrder.LayoutOrder
+		list.Parent = scroll
+		local sp = Instance.new("UIPadding")
+		sp.PaddingRight = UDim.new(0, 9)
+		sp.PaddingTop = UDim.new(0, 2)
+		sp.PaddingBottom = UDim.new(0, 6)
+		sp.Parent = scroll
+
+		local foot = Instance.new("Frame")
+		foot.AnchorPoint = Vector2.new(0, 1)
+		foot.Position = UDim2.fromScale(0, 1)
+		foot.Size = UDim2.new(1, 0, 0, 70)
+		foot.BackgroundTransparency = 1
+		foot.Parent = card
+		local div = Instance.new("Frame")
+		div.Size = UDim2.new(1, -24, 0, 2)
+		div.Position = UDim2.fromOffset(12, 0)
+		div.BackgroundColor3 = UI.Edge
+		div.BorderSizePixel = 0
+		div.Parent = foot
+
+		local okBtn = Instance.new("TextButton")
+		okBtn.Position = UDim2.fromOffset(12, 12)
+		okBtn.Size = UDim2.new(1, -128, 0, 46)
+		okBtn.BackgroundColor3 = UI.Red
+		okBtn.BorderSizePixel = 0
+		okBtn.AutoButtonColor = true
+		okBtn.Font = FONT
+		okBtn.TextScaled = true
+		okBtn.TextColor3 = WHITEC
+		okBtn.Parent = foot
+		round(okBtn, 12)
+		stroke(okBtn, WHITEC, 2, 0.15)
+		textStroke(okBtn, 2)
+		local oc = Instance.new("UITextSizeConstraint")
+		oc.MaxTextSize = 26
+		oc.MinTextSize = 10
+		oc.Parent = okBtn
+		local okp = Instance.new("UIPadding")
+		okp.PaddingLeft = UDim.new(0, 8)
+		okp.PaddingRight = UDim.new(0, 8)
+		okp.PaddingTop = UDim.new(0, 6)
+		okp.PaddingBottom = UDim.new(0, 6)
+		okp.Parent = okBtn
+
+		local clBtn = Instance.new("TextButton")
+		clBtn.AnchorPoint = Vector2.new(1, 0)
+		clBtn.Position = UDim2.new(1, -12, 0, 12)
+		clBtn.Size = UDim2.fromOffset(94, 46)
+		clBtn.BackgroundColor3 = ROWC
+		clBtn.BorderSizePixel = 0
+		clBtn.AutoButtonColor = true
+		clBtn.Font = FONT
+		clBtn.TextSize = 22
+		clBtn.TextColor3 = WHITEC
+		clBtn.Parent = foot
+		round(clBtn, 12)
+		stroke(clBtn, UI.Edge, 2, 0)
+
+		local function paintSwitch(animate)
+			local lang = L.cur
+			local target = lang == "pt" and UDim2.new(0, 3, 0, 3) or UDim2.new(0.5, 1, 0, 3)
+			if animate then
+				tween(pill, 0.2, { Position = target }, Enum.EasingStyle.Back)
+			else
+				pill.Position = target
+			end
+			langBtns.pt.TextColor3 = lang == "pt" and INK or WHITEC
+			langBtns.en.TextColor3 = lang == "en" and INK or WHITEC
+		end
+
+		local function retext()
+			local lang = L.cur
+			title.Text = STR.title[lang]
+			sub.Text = STR.sub[lang]
+			langCap.Text = STR.lang[lang]
+			okBtn.Text = STR.ok[lang]
+			clBtn.Text = STR.close[lang]
+			local keep = scroll.CanvasPosition
+			render(scroll)
+			scroll.CanvasPosition = keep
+		end
+
+		paintSwitch(false)
+		retext()
+
+		local off = L.on(function()
+			paintSwitch(true)
+			retext()
+		end)
+
+		okBtn.Activated:Connect(function() closeGuide(true) end)
+		clBtn.Activated:Connect(function() closeGuide(false) end)
+
+		current = { gui = menu, scale = scale, veil = veil, off = off }
+		tween(veil, 0.25, { BackgroundTransparency = 0.35 })
+		tween(scale, 0.32, { Scale = 1 }, Enum.EasingStyle.Back)
+	end
+
+	local prev = _G.__SPIDER_JXZ_CLEANUP
+	_G.__SPIDER_JXZ_CLEANUP = function()
+		pcall(function() if current then current.gui:Destroy() end end)
+		if prev then pcall(prev) end
+	end
+
+	if not seen then
+		local ok = pcall(openGuide)
+		if not ok then dbg("não foi possível abrir o guia") end
+	end
+end)()
 
 ;(function()
 	local Http = game:GetService("HttpService")
 	local GuiService = game:GetService("GuiService")
-	local FILE = "SpiderBotoes_JXz.json"
+	local DIR = "SpiderJXz"
+	local FILE = DIR .. "/Botoes.json"
+	pcall(function()
+		if makefolder and isfolder and not isfolder(DIR) then makefolder(DIR) end
+	end)
+	pcall(function()
+		local old = "SpiderBotoes_JXz.json"
+		if isfile and isfile(old) then
+			if not isfile(FILE) then writefile(FILE, readfile(old)) end
+			if delfile then delfile(old) end
+		end
+	end)
 	local WHITE = Color3.fromRGB(240, 242, 248)
 	local DARK = Color3.fromRGB(10, 11, 16)
 	local RED = Color3.fromRGB(235, 40, 60)
@@ -8501,7 +9121,10 @@ end)
 	end)
 
 	local function save()
-		local ok = pcall(function() writefile(FILE, Http:JSONEncode(data)) end)
+		local ok = pcall(function()
+			if makefolder and isfolder and not isfolder(DIR) then makefolder(DIR) end
+			writefile(FILE, Http:JSONEncode(data))
+		end)
 		if ok then dirty = false end
 		return ok
 	end
@@ -8721,7 +9344,7 @@ end)
 	end
 
 	local function toolButton(text, x, y, w, color, fn)
-		local b = new("TextButton", { Position = UDim2.fromOffset(x, y), Size = UDim2.fromOffset(w, 30), BackgroundColor3 = color, BorderSizePixel = 0, Text = text, TextColor3 = WHITE, Font = Enum.Font.GothamBlack, TextSize = 12, ZIndex = 11 }, bar2)
+		local b = new("TextButton", { Position = UDim2.fromOffset(x, y), Size = UDim2.fromOffset(w, 30), BackgroundColor3 = color, BorderSizePixel = 0, Text = text, TextColor3 = WHITE, Font = Enum.Font.Bangers, TextSize = 12, ZIndex = 11 }, bar2)
 		round(b, 9)
 		b.Activated:Connect(fn)
 		return b
@@ -8735,7 +9358,7 @@ end)
 			local box = new("TextButton", { BackgroundColor3 = DARK, BorderSizePixel = 0, AutoButtonColor = false, Text = "", ZIndex = 2 }, over)
 			round(box, 10)
 			local line = stroke(box, WHITE, 1.2, 0)
-			new("TextLabel", { AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -2), Size = UDim2.new(1, -4, 0, 12), BackgroundTransparency = 1, Text = it.label, TextColor3 = WHITE, TextStrokeTransparency = 0.3, Font = Enum.Font.GothamBlack, TextScaled = true, ZIndex = 3 }, box)
+			new("TextLabel", { AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -2), Size = UDim2.new(1, -4, 0, 12), BackgroundTransparency = 1, Text = it.label, TextColor3 = WHITE, TextStrokeTransparency = 0.3, Font = Enum.Font.Bangers, TextScaled = true, ZIndex = 3 }, box)
 			local grip = new("TextButton", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(1, 1), Size = UDim2.fromOffset(20, 20), BorderSizePixel = 0, AutoButtonColor = false, Text = "", ZIndex = 5 }, box)
 			round(grip, 10)
 			stroke(grip, WHITE, 1.5, 0)
@@ -8760,7 +9383,7 @@ end)
 		bar2 = new("Frame", { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 10), Size = UDim2.fromOffset(296, 104), BackgroundColor3 = DARK, BorderSizePixel = 0, Active = true, ZIndex = 10 }, over)
 		round(bar2, 14)
 		stroke(bar2, RED, 1.5, 0)
-		info = new("TextLabel", { Size = UDim2.new(1, 0, 0, 28), BackgroundTransparency = 1, TextColor3 = WHITE, Font = Enum.Font.GothamBlack, TextSize = 13, Active = true, ZIndex = 11 }, bar2)
+		info = new("TextLabel", { Size = UDim2.new(1, 0, 0, 28), BackgroundTransparency = 1, TextColor3 = WHITE, Font = Enum.Font.Bangers, TextSize = 13, Active = true, ZIndex = 11 }, bar2)
 		info.InputBegan:Connect(function(i)
 			if isPress(i) then startDrag("bar", nil, i) end
 		end)

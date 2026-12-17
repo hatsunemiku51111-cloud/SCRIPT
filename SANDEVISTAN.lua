@@ -6372,16 +6372,6 @@ do
                 end
             end
 
-            -- 4) linhas de velocidade (rajada inicial + contínuas durante o dash)
-            streaks(origin, dir, main, accent, 14)
-            task.spawn(function()
-                local t0 = os.clock()
-                while os.clock() - t0 < 0.25 and HRP and HRP.Parent do
-                    streaks(HRP.Position, dir, main, accent, 5)
-                    task.wait(0.03)
-                end
-            end)
-
             -- 5) blur + bloom de tela
             local blur = Instance.new("BlurEffect")
             blur.Size = 14
@@ -6577,7 +6567,7 @@ local function FadeKiroshiItem(item, visible, duration)
     if item:IsA("Highlight") then
         TweenService:Create(item, info, {
             FillTransparency = visible and KIROSHI_HL_FILL or 1,
-            OutlineTransparency = visible and 0 or 1
+            OutlineTransparency = 1
         }):Play()
     elseif item:IsA("BillboardGui") then
         local root = item:FindFirstChild("Root")
@@ -6854,6 +6844,50 @@ end
 Constants.KiroshiVP = KiroshiVP
 end
 
+-- Box de cantos (tamanho do alvo) + metros em pe no lado oposto da barra de vida
+function Constants.KiroshiExtras(char, hrp)
+    local bbCF, bbSize = char:GetBoundingBox()
+    local w = math.clamp(math.max(bbSize.X, bbSize.Z), 3, 8) + 0.4
+    local h = math.clamp(bbSize.Y, 3, 12) + 0.4
+    local cy = bbCF.Position.Y - hrp.Position.Y
+
+    local function billboard(name, size, x)
+        local gui = Create("BillboardGui", {
+            Name = name, Adornee = hrp, Size = UDim2.new(size.X, 0, size.Y, 0),
+            StudsOffset = Vector3.new(x, cy, 0), AlwaysOnTop = true,
+            LightInfluence = 0, ResetOnSpawn = false, Parent = char
+        })
+        local root = Create("CanvasGroup", {
+            Name = "Root", Size = UDim2.new(1, 0, 1, 0),
+            BackgroundTransparency = 1, GroupTransparency = 1, Parent = gui
+        })
+        return gui, root
+    end
+
+    local box, boxRoot = billboard("KiroshiBox", Vector2.new(w, h), 0)
+    local len = 0.22 -- bordas com 1 pixel
+    for _, c in ipairs({{0, 0}, {1, 0}, {0, 1}, {1, 1}}) do
+        for _, size in ipairs({UDim2.new(len, 0, 0, 1), UDim2.new(0, 1, len * w / h, 0)}) do
+            Create("Frame", {
+                AnchorPoint = Vector2.new(c[1], c[2]), Position = UDim2.new(c[1], 0, c[2], 0),
+                Size = size, BackgroundColor3 = Colors.KIROSHI_RED, BorderSizePixel = 0, Parent = boxRoot
+            })
+        end
+    end
+
+    -- lado esquerdo da box (a barra de vida fica no direito)
+    local meters, metersRoot = billboard("KiroshiMeters", Vector2.new(h, h), -(w / 2 + 0.55))
+    local label = Create("TextLabel", {
+        AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0.5, 0),
+        Size = UDim2.new(3 / h, 0, 0.8 / h, 0), Rotation = -90, -- texto deitado
+        BackgroundTransparency = 1, Font = Enum.Font.Code,
+        TextScaled = true, TextColor3 = Color3.fromRGB(0, 240, 255),
+        TextStrokeTransparency = 0.3, Text = "", Parent = metersRoot
+    })
+
+    return box, meters, label, w, cy - h / 2
+end
+
 function ExecKiroshi()
     if State.IsKiroshiActive then
         if Constants.KiroshiStop and os.clock() - (Constants.KiroshiStartT or 0) > 0.4 then Constants.KiroshiStop() end
@@ -6873,6 +6907,7 @@ function ExecKiroshi()
     ScreenFade(0.3, 0.2, 0.6, Colors.KIROSHI_RED, 0.7, 0.25)
     local kiroshiCC = Create("ColorCorrectionEffect", {Name = "KiroshiCC", TintColor = Colors.KIROSHI_RED, Saturation = 0.5, Contrast = 0.2, Parent = Lighting})
     
+    local targets = {}
     for _, p in Players:GetPlayers() do
         if p ~= Player then
             local char = p.Character
@@ -6930,6 +6965,20 @@ function ExecKiroshi()
 
                 table.insert(activeHighlights, billboard)
                 FadeKiroshiItem(billboard, true, KIROSHI_FADE_IN)
+
+                -- box de cantos + metros, e barra de vida colada na box
+                local box, meters, metersLabel, boxW, boxBottom = Constants.KiroshiExtras(char, hrp)
+                -- slots abaixo da box, sem encostar nos cantos
+                billboard.Adornee = hrp
+                billboard.StudsOffset = Vector3.new(0, boxBottom - 0.85, 0)
+                healthGui.StudsOffset = Vector3.new(boxW / 2 + 0.6, healthGui.StudsOffset.Y, 0)
+                for _, gui in ipairs({box, meters}) do
+                    table.insert(activeHighlights, gui)
+                    FadeKiroshiItem(gui, true, KIROSHI_FADE_IN)
+                end
+                local items = {highlight, healthGui, billboard, box, meters}
+                for _, item in ipairs(items) do item.Enabled = false end
+                table.insert(targets, {hrp = hrp, hum = hum, items = items, label = metersLabel})
 
                 task.spawn(function()
                     local ultimaChave = nil
@@ -7003,10 +7052,44 @@ function ExecKiroshi()
         end
     end
     
+    -- FOCO: so o alvo perto do centro da tela mostra as informacoes (a camera nao e puxada)
+    local focus = nil
+    local function screenDist(t)
+        local cam = Workspace.CurrentCamera
+        if not t.hrp.Parent or t.hum.Health <= 0 then return math.huge end
+        local v, visible = cam:WorldToViewportPoint(t.hrp.Position)
+        if not visible then return math.huge end
+        return (Vector2.new(v.X, v.Y) - cam.ViewportSize / 2).Magnitude / cam.ViewportSize.Y
+    end
+    local function setFocus(t, on)
+        for _, item in ipairs(t.items) do
+            if item.Parent then item.Enabled = on end
+        end
+    end
+    local focusConn = RunService.RenderStepped:Connect(function()
+        if focus and screenDist(focus) > 0.3 then
+            setFocus(focus, false)
+            focus = nil
+        end
+        if not focus then
+            local best = 0.18
+            for _, t in ipairs(targets) do
+                local d = screenDist(t)
+                if d < best then best, focus = d, t end
+            end
+            if focus then setFocus(focus, true) end
+        end
+        if focus and HRP and HRP.Parent then
+            -- 1 stud = 0.28 m
+            focus.label.Text = math.floor((focus.hrp.Position - HRP.Position).Magnitude * 0.28 + 0.5) .. "m"
+        end
+    end)
+
     local kiroshiStopped = false
     local function stopKiroshi()
         if kiroshiStopped or not State.IsKiroshiActive then return end
         kiroshiStopped = true
+        focusConn:Disconnect()
         pcall(Constants.KiroshiVP.Off)
         PlaySFX(Sounds.KIROSHI_OFF)
         ScreenFade(0.4, 0, 0.6, Colors.KIROSHI_RED, 0.3, 0.1)

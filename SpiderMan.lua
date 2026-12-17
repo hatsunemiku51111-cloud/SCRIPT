@@ -1207,6 +1207,7 @@ local Cl = (function()
 	end
 
 	local bPular = botao("PULAR", 50)
+	bPular.Name = "Pular"
 	bPular.Visible = false
 
 	---------------------------------------------------------------- LIGAR / DESLIGAR
@@ -2322,6 +2323,7 @@ local function makeAbilityButton(def)
 
 	track(face.InputBegan:Connect(function(input)
 		local t = input.UserInputType
+		if Z.editing and def.name ~= "DroneEditar" then return end
 		if t == Enum.UserInputType.MouseButton1 or t == Enum.UserInputType.Touch then
 			press(true)
 			if def.onDown then def.onDown() end
@@ -3077,7 +3079,7 @@ do
 
 	local high = mk("Highlight", { FillTransparency = 1, OutlineColor = RED, Enabled = false, Parent = newFolder() })
 
-	local dodgeBtn = mk("TextButton", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.72), Size = UDim2.fromOffset(130, 46), BackgroundColor3 = UI.Base, Text = "ESQUIVAR", TextColor3 = WHITE, Font = Enum.Font.GothamBlack, TextSize = 15, Visible = false, Parent = gui })
+	local dodgeBtn = mk("TextButton", { Name = "Esquivar", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.72), Size = UDim2.fromOffset(130, 46), BackgroundColor3 = UI.Base, Text = "ESQUIVAR", TextColor3 = WHITE, Font = Enum.Font.GothamBlack, TextSize = 15, Visible = false, Parent = gui })
 	round(dodgeBtn, 14)
 	stroke(dodgeBtn, RED, 2, 0)
 
@@ -3302,7 +3304,7 @@ do
 	local queryT = 0
 
 	track(Workspace.DescendantAdded:Connect(function(o)
-		if Sn.on and o:IsA("BasePart") then
+		if (Sn.on or Sn.blocked) and o:IsA("BasePart") then
 			hot[o] = { pos = o.Position, t = os.clock(), moved = os.clock() }
 		end
 	end))
@@ -3426,8 +3428,46 @@ do
 		j.Transform = j.Transform:Lerp(jointRot(j, CFrame.Angles(0, yaw, 0)), clamp(Sn.shown * 1.4, 0, 1))
 	end
 
+	Sn.guard = function(dt)
+		local ch, hum, hrp = charParts()
+		if not ch or not hum or hum.Health <= 0 then
+			Sn.level, Sn.threat, Sn.src, Sn.auto, Sn.pos = 0, nil, nil, false, nil
+			return
+		end
+		if Z.tk then safeCall(function() Z.tk.fall(dt) end) end
+		Sn.scanT = Sn.scanT - dt
+		if Sn.scanT <= 0 then
+			Sn.scanT = 0.08
+			scan(ch, hrp)
+		end
+		projStep(ch, hrp)
+		Sn.pos = Sn.src and Sn.src.Parent and Sn.src.Position or nil
+		if Config.SenseAuto and Sn.auto and Sn.level > 0.7 and Sn.threat and Z.tk then
+			safeCall(function() Z.tk.guard(Sn.threat, Sn.src, Sn.projVel) end)
+		end
+	end
+
 	Sn.step = function(dt)
 		slowStep()
+		-- sentido aranha é só do Homem-Aranha normal: bloqueado na variante Venom
+		local venom = Z.venom ~= nil and Z.venom.on == true
+		if venom ~= (Sn.blocked == true) then
+			Sn.blocked = venom
+			local slot = Sn.btn.face.Parent
+			if venom then
+				Sn.wasOn, Sn.wasVisible = Sn.on, slot.Visible
+				if Sn.on then Sn.toggle() end
+				slot.Visible = false
+			else
+				slot.Visible = Sn.wasVisible
+				if Sn.wasOn and not Sn.on then Sn.toggle() end
+				Sn.level, Sn.threat, Sn.src, Sn.auto, Sn.pos = 0, nil, nil, false, nil
+			end
+		end
+		if venom then
+			Sn.guard(dt)
+			return
+		end
 		if not Sn.on then return end
 		local ch, hum, hrp = charParts()
 		if not ch then clearFx() return end
@@ -3493,7 +3533,9 @@ do
 	btn.st.Text = "DESLIGADO"
 	Instance.new("UIScale", btn.face.Parent).Scale = 0.6
 
+	Sn.btn = btn
 	Sn.toggle = function()
+		if not Sn.on and Z.venom and Z.venom.on then return end
 		Sn.on = not Sn.on
 		Z.paint(btn, Sn.on)
 		if not Sn.on then clearFx() end
@@ -4130,10 +4172,11 @@ do
 				local sway = math.sin(V.t * 5 + i * 1.4)
 				p2 = p2 + drag * 1.3 + right * sway * 0.8
 				p3 = p3 + drag * 2.2 + top * sway * 1.2
-			elseif climbing or (running and up < 0) then
+			elseif climbing or (running and (up < 0 or Sp.on)) then
 				local ahead = vel * 0.12
 				if ahead.Magnitude > 3 then ahead = ahead.Unit * 3 end
 				local from = cf.Position + right * s * 4.5 + (climbing and top * up * 3.2 or Vector3.zero) + ahead + upv * 2
+				if Sp.on and not climbing then from += cf.LookVector * up * 2.8 end
 				local hit = Workspace:Raycast(from, -upv * 12, rp)
 				if hit then
 					local goal = hit.Position
@@ -4158,6 +4201,10 @@ do
 				end
 			end
 			if not planted then c.foot, c.tp = nil, 1 end
+			if Z.tk and not grabbing then
+				local a1, a2, a3 = Z.tk.pose(i, p0, right * s, top * up)
+				if a1 then p1, p2, p3, hold, planted = a1, a2, a3, 1, false end
+			end
 
 			local n = #c
 			if grow <= 0.02 then
@@ -4267,6 +4314,298 @@ do
 		if player.Character == ch then safeCall(function() V.set(true) end) end
 	end))
 end
+
+;(function()
+	local V = Z.venom
+	local T = { held = {}, hits = {}, grip = {}, seen = setmetatable({}, { __mode = "k" }) }
+	Z.tk = T
+
+	local cbtn = Instance.new("TextButton")
+	cbtn.Name = "Coletar"
+	cbtn.AnchorPoint = Vector2.new(0.5, 0)
+	cbtn.Position = UDim2.new(0.5, 0, 0, 60)
+	cbtn.Size = UDim2.fromOffset(110, 40)
+	cbtn.BackgroundColor3 = Color3.fromRGB(10, 10, 13)
+	cbtn.TextColor3 = Color3.fromRGB(232, 234, 240)
+	cbtn.Font = Enum.Font.GothamBlack
+	cbtn.TextSize = 11
+	cbtn.Text = "COLETAR\n[C]"
+	cbtn.Visible = false
+	cbtn.Parent = gui
+	Instance.new("UICorner", cbtn).CornerRadius = UDim.new(0, 10)
+	local edge = Instance.new("UIStroke", cbtn)
+	edge.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+	edge.Thickness = 1.5
+	edge.Color = Color3.fromRGB(90, 92, 105)
+
+	local function light(on)
+		edge.Color = on and Color3.fromRGB(235, 40, 60) or Color3.fromRGB(90, 92, 105)
+		cbtn.Text = on and "ARREMESSAR\n[C]" or "COLETAR\n[C]"
+	end
+
+	local function ready()
+		local ch, hum, hrp = charParts()
+		if not (V.on and ch and hum and hrp) or hum.Health <= 0 or hum.Sit or Dr.ctrl then return nil end
+		if Z.tentHide then Z.tentToggle() end
+		return ch, hum, hrp
+	end
+
+	local function looseRoot(p, ch)
+		if p:IsDescendantOf(ch) or (Sw.folder and p:IsDescendantOf(Sw.folder)) then return nil end
+		local root = p.AssemblyRootPart
+		if not root or root.Anchored or root.AssemblyMass > Config.GrabMaxMass then return nil end
+		if Z.g and Z.g.part == root then return nil end
+		local m = p:FindFirstAncestorWhichIsA("Model")
+		while m do
+			if m:FindFirstChildOfClass("Humanoid") then return nil end
+			m = m:FindFirstAncestorWhichIsA("Model")
+		end
+		return root
+	end
+
+	local function nearby(ch, pos, radius)
+		local op = OverlapParams.new()
+		op.FilterType = Enum.RaycastFilterType.Exclude
+		op.FilterDescendantsInstances = { ch, Sw.folder }
+		local list, used = {}, {}
+		for _, p in ipairs(Workspace:GetPartBoundsInRadius(pos, radius, op)) do
+			local root = looseRoot(p, ch)
+			if root and not used[root] then
+				used[root] = true
+				list[#list + 1] = root
+			end
+		end
+		return list
+	end
+
+	local function freeHeld(throw)
+		local ch, _, hrp = charParts()
+		local cam = Workspace.CurrentCamera
+		local goal
+		if throw and ch and cam then
+			local rp = RaycastParams.new()
+			rp.FilterType = Enum.RaycastFilterType.Exclude
+			local ex = { ch, Sw.folder }
+			for _, h in ipairs(T.held) do ex[#ex + 1] = h.p end
+			rp.FilterDescendantsInstances = ex
+			local from, dir = cam.CFrame.Position, cam.CFrame.LookVector * 500
+			local res = Workspace:Raycast(from, dir, rp)
+			goal = res and res.Position or from + dir
+		end
+		for _, h in ipairs(T.held) do
+			if h.p.Parent then
+				h.p.CanCollide = h.col
+				if goal and hrp then
+					local d = goal - h.p.Position
+					if d.Magnitude > 0.1 then h.p.AssemblyLinearVelocity = d.Unit * Config.GrabThrow + Vector3.new(0, 8, 0) end
+				end
+			end
+		end
+		T.held = {}
+		light(false)
+	end
+
+	T.collect = function()
+		if #T.held > 0 then
+			freeHeld(true)
+			playSound("rbxasset://sounds/swordslash.wav", 0.7, 0.8)
+			return
+		end
+		local ch, _, hrp = ready()
+		if not ch then return end
+		local list = nearby(ch, hrp.Position, 35)
+		table.sort(list, function(a, b) return (a.Position - hrp.Position).Magnitude < (b.Position - hrp.Position).Magnitude end)
+		for i = 1, math.min(4, #list) do
+			T.held[i] = { p = list[i], col = list[i].CanCollide }
+			list[i].CanCollide = false
+		end
+		if #T.held > 0 then
+			light(true)
+			playSound(Config.SoundPull, 1, 0.6)
+		end
+	end
+
+	T.pose = function(i, p0, side, vert)
+		local _, _, hrp = charParts()
+		if not hrp then return nil end
+		local cf = hrp.CFrame
+		local look, right = cf.LookVector, cf.RightVector
+		local sd = (i % 2 == 0) and 1 or -1
+		local upper = i <= 2
+		local goal
+
+		local hit = T.hits[i]
+		if hit and ((hit.p and hit.p.Parent) or hit.pos) then
+			goal = (hit.p and hit.p.Parent) and hit.p.Position or hit.pos
+		elseif T.held[i] and T.held[i].p.Parent then
+			goal = T.held[i].p.Position
+		elseif Z.gl.on then
+			local flap = math.sin(V.t * 4) * 0.5
+			goal = cf.Position + right * sd * (upper and 9 or 6) - look * (upper and 0 or 4) + cf.UpVector * ((upper and 2 or -1) + flap)
+		elseif Sw.on and Sw.dual and Sw.anchorPos then
+			if not upper then return nil end
+			local d = Sw.anchorPos - p0
+			goal = p0 + d.Unit * math.min(d.Magnitude, 22) + right * sd * 2
+		elseif Sw.on then
+			local g = T.grip[i]
+			if g and (g - p0).Magnitude > 18 then g, T.grip[i] = nil, nil end
+			if not g then
+				local vel = hrp.AssemblyLinearVelocity
+				local fwd = vel.Magnitude > 5 and vel.Unit or look
+				local rp = RaycastParams.new()
+				rp.FilterType = Enum.RaycastFilterType.Exclude
+				rp.FilterDescendantsInstances = { player.Character, Sw.folder }
+				local hit = Workspace:Raycast(p0, (right * sd + fwd * 0.8 + Vector3.yAxis * (upper and 0.5 or -0.7)).Unit * 16, rp)
+				if hit then g = hit.Position T.grip[i] = g end
+			end
+			goal = g
+		end
+
+		if not goal then return nil end
+		local d = goal - p0
+		return p0 + d * 0.2 + side * 2.5 + vert * 2, p0 + d * 0.7 + side * 2 + vert * 1.5, goal
+	end
+
+	T.reset = function()
+		freeHeld(false)
+		T.hits, T.grip = {}, {}
+		T.cush, T.cushHit = false, false
+	end
+
+	local function strike(pos, hrp, t)
+		local side = hrp.CFrame:PointToObjectSpace(pos)
+		local i = (side.Y >= 0 and 1 or 3) + (side.X >= 0 and 1 or 0)
+		T.hits[i] = { pos = pos, t = t or 0.35 }
+		return i
+	end
+
+	local function swat(p, hrp)
+		local d = hrp.Position - p.Position
+		if d.Magnitude < 0.1 then d = -hrp.CFrame.LookVector end
+		T.seen[p] = os.clock()
+		p.AssemblyLinearVelocity = -d.Unit * 100 + Vector3.new(0, 20, 0)
+		local side = hrp.CFrame:PointToObjectSpace(p.Position)
+		local i = (side.Y >= 0 and 1 or 3) + (side.X >= 0 and 1 or 0)
+		T.hits[i] = { p = p, t = 0.35 }
+		V.fury = math.min(V.fury + 8, 100)
+		playSound("rbxasset://sounds/swordslash.wav", 0.6, 1.2)
+	end
+
+	T.guard = function(threat, src, vel)
+		local ch, hum, hrp = charParts()
+		if not (V.on and ch and hum and hrp) or hum.Health <= 0 or Dr.ctrl then return end
+		local now = os.clock()
+		if now - (T.seen[threat] or 0) < 0.5 then return end
+		for _, h in ipairs(T.held) do
+			if h.p == threat or h.p == src then return end
+		end
+		if Z.tentHide then Z.tentToggle() end
+		local root = threat:IsA("BasePart") and looseRoot(threat, ch) or nil
+		if root then
+			local reach = clamp(18 + root.AssemblyLinearVelocity.Magnitude * 0.12, 18, 45)
+			if (root.Position - hrp.Position).Magnitude <= reach then swat(root, hrp) end
+			return
+		end
+		T.seen[threat] = now
+		if src and src.Parent then strike(src.Position, hrp, 0.4) end
+		V.fury = math.min(V.fury + 8, 100)
+		playSound("rbxasset://sounds/swordslash.wav", 0.6, 1.2)
+		safeCall(Z.sn.dodge)
+	end
+
+	T.fall = function(dt)
+		local ch, hum, hrp = charParts()
+		if not (V.on and ch and hum and hrp) or hum.Health <= 0 then
+			T.cush, T.cushHit = false, false
+			return
+		end
+		local vel = hrp.AssemblyLinearVelocity
+		T.cush = (T.cush and vel.Y < -40) or vel.Y < -75
+		if not T.cush then
+			T.cushHit = false
+			return
+		end
+		if Sw.on or Z.gl.on then return end
+		local rp = RaycastParams.new()
+		rp.FilterType = Enum.RaycastFilterType.Exclude
+		rp.FilterDescendantsInstances = { ch, Sw.folder }
+		local hit = Workspace:Raycast(hrp.Position, Vector3.new(0, -math.max(30, -vel.Y * 0.3), 0), rp)
+		if not hit then
+			T.cushHit = false
+			return
+		end
+		if Z.tentHide then Z.tentToggle() end
+		strike(hit.Position, hrp, 0.2)
+		hrp.AssemblyLinearVelocity = Vector3.new(vel.X, vel.Y + (-28 - vel.Y) * math.min(1, dt * 14), vel.Z)
+		if not T.cushHit then playSound(Config.SoundPull, 0.7, 0.8) end
+		T.cushHit = true
+	end
+
+	cbtn.Activated:Connect(function() safeCall(T.collect) end)
+	track(UIS.InputBegan:Connect(function(input, gp)
+		if input.KeyCode == Enum.KeyCode.C and not gp and not Dr.ctrl and V.on then safeCall(T.collect) end
+	end))
+
+	local function step(dt)
+		cbtn.Visible = V.on
+		local ch, hum, hrp = charParts()
+		if not (V.on and ch and hum and hrp) or hum.Health <= 0 or Z.tentHide then
+			if #T.held > 0 then T.reset() end
+			T.hits, T.grip = {}, {}
+			return
+		end
+		if not Sw.on then T.grip = {} end
+
+		for i = #T.held, 1, -1 do
+			local h = T.held[i]
+			local p = h.p
+			if not p.Parent or p.Anchored or (p.Position - hrp.Position).Magnitude > 60 then
+				if p.Parent then p.CanCollide = h.col end
+				table.remove(T.held, i)
+			else
+				-- cada item fica seguro na ponta do seu tentáculo (sem orbitar)
+				local sd = (i % 2 == 0) and 1 or -1
+				local upper = i <= 2
+				local cf = hrp.CFrame
+				local extra = math.min(p.Size.Magnitude * 0.3, 6) -- peça grande fica mais afastada
+				local breathe = math.sin(V.t * 2 + i * 1.7) * 0.35
+				local goal = cf.Position
+					+ cf.RightVector * sd * ((upper and 6.5 or 8.5) + extra)
+					+ cf.UpVector * ((upper and 6 or 1) + breathe + (upper and extra * 0.5 or 0))
+					+ cf.LookVector * (upper and 0.5 or 2)
+				local v = (goal - p.Position) * 16
+				if v.Magnitude > 160 then v = v.Unit * 160 end
+				p.AssemblyLinearVelocity = v + hrp.AssemblyLinearVelocity
+				p.AssemblyAngularVelocity = Vector3.zero
+			end
+		end
+		if #T.held == 0 then
+			light(false)
+		end
+
+		for i, h in pairs(T.hits) do
+			h.t -= dt
+			if h.t <= 0 then T.hits[i] = nil end
+		end
+
+		do -- defesa dos tentáculos: sempre ativa no Venom
+			local busy = {}
+			for _, h in ipairs(T.held) do busy[h.p] = true end
+			for _, p in ipairs(nearby(ch, hrp.Position, 18)) do
+				local d = hrp.Position - p.Position
+				local vel = p.AssemblyLinearVelocity - hrp.AssemblyLinearVelocity
+				if not busy[p] and p.AssemblyLinearVelocity.Magnitude > 16 and d.Magnitude > 0.1 and vel:Dot(d.Unit) > 25 and os.clock() - (T.seen[p] or 0) > 0.5 then
+					swat(p, hrp)
+				end
+			end
+		end
+	end
+
+	track(RunService.Heartbeat:Connect(function(dt)
+		local ok, err = pcall(step, math.min(dt, 1 / 20))
+		if not ok then dbg("erro tentaculos: " .. tostring(err)) end
+	end))
+end)()
 
 -- ===== OUTFIT DO MODO VENOM (mesmo método do ;spider, com ids próprios) =====
 do
@@ -6053,6 +6392,7 @@ do
 		if UIS.TouchEnabled then
 			local function hold(text, y, key)
 				local b = mk("TextButton", {
+					Name = key,
 					AnchorPoint = Vector2.new(1, 0.5),
 					Position = UDim2.new(1, -150, 0.5, y),
 					Size = UDim2.fromOffset(68, 52),
@@ -6143,10 +6483,10 @@ do
 	end
 
 	local function buildPanel()
-		panel = mk("Frame", { Name = "Drone", BackgroundTransparency = 1, Position = UDim2.fromOffset(14, 72), Size = UDim2.fromOffset(54, 372) }, gui)
+		panel = mk("Frame", { Name = "Drone", BackgroundTransparency = 1, Position = UDim2.fromOffset(14, 72), Size = UDim2.fromOffset(54, 434) }, gui)
 		local sc = mk("UIScale", {}, panel)
 		local cam = Workspace.CurrentCamera
-		if cam then sc.Scale = math.min(1, (cam.ViewportSize.Y * 0.58) / 372) end
+		if cam then sc.Scale = math.min(1, (cam.ViewportSize.Y * 0.66) / 434) end
 		local defs = {
 			{ id = "launch", name = "DroneLancar", label = "MINI BOT", key = "Y", fn = "toggleLaunch" },
 			{ id = "target", name = "DroneAlvo", label = "ALVO", key = "U", fn = "targetButton", icon = iconTarget },
@@ -6166,7 +6506,7 @@ do
 			})
 			local slot = btn.face.Parent
 			slot.Parent = panel
-			slot.Position = UDim2.fromOffset(0, (i - 1) * 62)
+			slot.Position = UDim2.fromOffset(0, i == 1 and 0 or i * 62)
 			mk("UIScale", { Scale = 0.6 }, slot)
 			if d.icon then setIcon(btn, d.icon) end
 			btn.slot = slot
@@ -6174,6 +6514,22 @@ do
 			if i > 1 then slot.Visible = false end
 		end
 		paintBtn(ui.btns.launch, false, C_IDLE, "GUARDADO")
+
+		local edit = makeAbilityButton({
+			name = "DroneEditar",
+			label = "EDITAR",
+			key = "",
+			x = 0,
+			y = 0,
+			onDown = function() if Z.editToggle then safeCall(Z.editToggle) end end,
+		})
+		local es = edit.face.Parent
+		es.Parent = panel
+		es.Position = UDim2.fromOffset(0, 62)
+		mk("UIScale", { Scale = 0.6 }, es)
+		edit.key.Visible = false
+		edit.st.Text = "BOTÕES"
+		Z.editBtn = edit
 	end
 
 	local function refreshUi()
@@ -7399,7 +7755,8 @@ do
 	RunService:BindToRenderStep("SpiderDroneJXz", Enum.RenderPriority.Camera.Value + 2, function(dt)
 		-- modo Venom: esconde os botões e recolhe o mini bot
 		local venom = Z.venom ~= nil and Z.venom.on
-		if panel then panel.Visible = not venom end
+		local launch = panel and panel:FindFirstChild("DroneLancar")
+		if launch then launch.Visible = not venom end
 		if venom and D then pcall(Dr.reset) end
 		local ok, e = pcall(Dr.step, dt)
 		if not ok then
@@ -7687,12 +8044,54 @@ do
 	Instance.new("UIScale", g.btn.face.Parent).Scale = 0.6
 
 	-- botão TENTÁCULOS (J): recolhe atrás das costas / solta de novo
+	local function tentSound(rev)
+		pcall(function()
+			local s = Instance.new("Sound")
+			s.SoundId = "rbxassetid://126937807303854"
+			s.Volume = 1
+			s.Parent = Workspace
+			if not rev then
+				s:Play()
+				Debris:AddItem(s, 8)
+				return
+			end
+			task.spawn(function()
+				local t0 = os.clock()
+				while not s.IsLoaded and os.clock() - t0 < 3 do task.wait() end
+				local len = s.TimeLength
+				if len <= 0 then s:Destroy() return end
+				Debris:AddItem(s, len + 2)
+				s.PlaybackSpeed = -1
+				s.TimePosition = len
+				s:Play()
+				task.wait(0.15)
+				if not s.Parent then return end
+				if s.PlaybackSpeed >= 0 or s.TimePosition >= len - 0.05 then
+					s:Stop()
+					s.PlaybackSpeed = 1
+					local pos = len
+					local last = os.clock()
+					s.TimePosition = pos
+					s:Play()
+					while s.Parent and pos > 0 do
+						task.wait()
+						local now = os.clock()
+						pos = pos - (now - last)
+						last = now
+						s.TimePosition = math.max(pos, 0)
+					end
+					s:Stop()
+				end
+			end)
+		end)
+	end
+
 	Z.tentToggle = function()
 		if not (Z.venom and Z.venom.on) then return end
 		Z.tentHide = not Z.tentHide
 		Z.tbtn.st.Text = Z.tentHide and "GUARDADOS" or "SOLTOS"
 		Z.paint(Z.tbtn, not Z.tentHide)
-		playSound(Config.SoundShoot, 0.6, Z.tentHide and 0.45 or 0.6)
+		tentSound(Z.tentHide)
 	end
 	Z.tbtn = makeAbilityButton({
 		name = "Tentaculos",
@@ -8049,12 +8448,14 @@ _G.__SPIDER_JXZ_CLEANUP = function()
 	pcall(fullReset)
 	for _, cn in ipairs(conns) do pcall(function() cn:Disconnect() end) end
 	if Sw.folder then pcall(function() Sw.folder:Destroy() end) end
+	pcall(function() Z.editDestroy() end)
 	pcall(function() gui:Destroy() end)
 	pcall(function() Z.sn.board:Destroy() end)
 	pcall(function() Z.sn.cc:Destroy() end)
 	pcall(function() Z.sn.full:Destroy() end)
 	pcall(Z.mask.destroy)
 	pcall(Z.outfit.restore)
+	pcall(function() Z.tk.reset() end)
 	pcall(function() Z.venom.destroy() end)
 	_G.__SPIDER_JXZ_CLEANUP = nil
 end
@@ -8066,6 +8467,383 @@ pcall(function()
 		Duration = 5,
 	})
 end)
+
+;(function()
+	local Http = game:GetService("HttpService")
+	local GuiService = game:GetService("GuiService")
+	local FILE = "SpiderBotoes_JXz.json"
+	local WHITE = Color3.fromRGB(240, 242, 248)
+	local DARK = Color3.fromRGB(10, 11, 16)
+	local RED = Color3.fromRGB(235, 40, 60)
+	local BLUE = Color3.fromRGB(60, 140, 255)
+	local data = {}
+	local over, veil, bar2, info, sel
+	local ghosts, edConns = {}, {}
+	local drag
+	local dirty = false
+
+	local function new(class, props, parent)
+		local o = Instance.new(class)
+		for k, v in pairs(props) do o[k] = v end
+		o.Parent = parent
+		return o
+	end
+
+	pcall(function()
+		if isfile and not isfile(FILE) then return end
+		local t = Http:JSONDecode(readfile(FILE))
+		if type(t) == "table" then
+			for id, v in pairs(t) do
+				if type(v) == "table" then
+					data[id] = { x = tonumber(v.x) or 0, y = tonumber(v.y) or 0, s = clamp(tonumber(v.s) or 1, 0.5, 2.2) }
+				end
+			end
+		end
+	end)
+
+	local function save()
+		local ok = pcall(function() writefile(FILE, Http:JSONEncode(data)) end)
+		if ok then dirty = false end
+		return ok
+	end
+
+	local function pgui() return getGuiParent() end
+	local function inBar(n) return function() return bar:FindFirstChild(n) end end
+	local function inDrone(n) return function()
+		local p = gui:FindFirstChild("Drone")
+		return p and p:FindFirstChild(n)
+	end end
+	local function inGui(n) return function() return gui:FindFirstChild(n) end end
+	local function inHud(n) return function()
+		local h = pgui():FindFirstChild("SpiderDroneHUD_JXz")
+		local r = h and h:FindFirstChild("Root")
+		return r and r:FindFirstChild(n)
+	end end
+
+	local items = {
+		{ id = "Balanco", label = "BALANÇO", get = inBar("Balanco") },
+		{ id = "Escalar", label = "ESCALAR", get = inBar("Escalar") },
+		{ id = "Sprint", label = "SPRINT", get = inBar("Sprint") },
+		{ id = "Variante", label = "DUPLA", get = inBar("Variante") },
+		{ id = "Puxar", label = "PUXAR", get = inBar("Puxar") },
+		{ id = "Sensor", label = "SENSOR", get = inBar("Sensor") },
+		{ id = "Mascara", label = "MÁSCARA", get = inBar("Mascara") },
+		{ id = "DroneLancar", label = "MINI BOT", get = inDrone("DroneLancar") },
+		{ id = "DroneEditar", label = "EDITAR", get = inDrone("DroneEditar") },
+		{ id = "DroneAlvo", label = "ALVO", get = inDrone("DroneAlvo") },
+		{ id = "DroneControle", label = "CONTROLE", get = inDrone("DroneControle") },
+		{ id = "DroneVisao", label = "VISÃO", get = inDrone("DroneVisao") },
+		{ id = "DroneFiltro", label = "FILTRO", get = inDrone("DroneFiltro") },
+		{ id = "Esquivar", label = "ESQUIVAR", get = inGui("Esquivar") },
+		{ id = "Coletar", label = "COLETAR", get = inGui("Coletar") },
+		{ id = "Pular", label = "PULAR", get = function()
+			local g = pgui():FindFirstChild("AndarEmTudoGUI")
+			return g and g:FindFirstChild("Pular")
+		end },
+		{ id = "mobUp", label = "SOBE", get = inHud("mobUp") },
+		{ id = "mobDown", label = "DESCE", get = inHud("mobDown") },
+		{ id = "mobTurbo", label = "TURBO", get = inHud("mobTurbo") },
+	}
+
+	local function screen()
+		if over and over.Parent then return veil.AbsoluteSize end
+		local cam = Workspace.CurrentCamera
+		return cam and cam.ViewportSize or Vector2.new(1280, 720)
+	end
+
+	local function rect(o)
+		local p = o.Parent
+		if not p then return nil end
+		local px, py, pw, ph, k
+		if p:IsA("ScreenGui") then
+			local full = screen()
+			local top = 0
+			if not p.IgnoreGuiInset then top = GuiService:GetGuiInset().Y end
+			px, py, pw, ph, k = 0, top, full.X, full.Y - top, 1
+			if veil and p.AbsoluteSize.X > 0 then
+				local d = p.AbsolutePosition - veil.AbsolutePosition
+				px, py, pw, ph = d.X, d.Y, p.AbsoluteSize.X, p.AbsoluteSize.Y
+			end
+		else
+			local x, y, w, h, pk = rect(p)
+			if not x then return nil end
+			px, py, pw, ph, k = x, y, w, h, pk
+		end
+		local sc = o:FindFirstChildOfClass("UIScale")
+		local s = sc and sc.Scale or 1
+		local w = (o.Size.X.Scale * pw + o.Size.X.Offset * k) * s
+		local h = (o.Size.Y.Scale * ph + o.Size.Y.Offset * k) * s
+		local x = px + o.Position.X.Scale * pw + o.Position.X.Offset * k - o.AnchorPoint.X * w
+		local y = py + o.Position.Y.Scale * ph + o.Position.Y.Offset * k - o.AnchorPoint.Y * h
+		return x, y, w, h, k * s
+	end
+
+	local function parentScale(o)
+		local k, p = 1, o.Parent
+		while p and p:IsA("GuiObject") do
+			local sc = p:FindFirstChildOfClass("UIScale")
+			if sc then k = k * sc.Scale end
+			p = p.Parent
+		end
+		return math.max(k, 0.05)
+	end
+
+	local function apply(it)
+		local o = it.get()
+		if not o then return end
+		local d = data[it.id]
+		local base = o:GetAttribute("EdPos")
+		if not base then
+			if not d then return o end
+			base = o.Position
+			o:SetAttribute("EdPos", base)
+		end
+		local sc = o:FindFirstChildOfClass("UIScale")
+		if not sc then sc = new("UIScale", {}, o) end
+		local bs = o:GetAttribute("EdScale")
+		if not bs then
+			bs = sc.Scale
+			o:SetAttribute("EdScale", bs)
+		end
+		local full, k = screen(), parentScale(o)
+		sc.Scale = bs * (d and d.s or 1)
+		o.Position = base + UDim2.fromOffset((d and d.x or 0) * full.X / k, (d and d.y or 0) * full.Y / k)
+		return o
+	end
+
+	local function applyAll()
+		for _, it in ipairs(items) do pcall(apply, it) end
+	end
+
+	local function entry(id)
+		if not data[id] then data[id] = { x = 0, y = 0, s = 1 } end
+		return data[id]
+	end
+
+	local function refresh()
+		for _, g in ipairs(ghosts) do
+			local o = g.it.get()
+			local ok, x, y, w, h = pcall(function() return rect(o) end)
+			local show = o ~= nil and ok and x ~= nil
+			g.box.Visible = show
+			if show then
+				g.box.Position = UDim2.fromOffset(x, y)
+				g.box.Size = UDim2.fromOffset(w, h)
+				local on = sel == g.it
+				g.line.Color = on and RED or WHITE
+				g.line.Thickness = on and 2.5 or 1.2
+				g.box.BackgroundTransparency = on and 0.55 or 0.75
+				g.grip.BackgroundColor3 = on and RED or BLUE
+				g.box.ZIndex = on and 4 or 2
+			end
+		end
+		if info then
+			info.Text = sel and (sel.label .. "  •  " .. math.floor((data[sel.id] and data[sel.id].s or 1) * 100 + 0.5) .. "%") or "TOQUE EM UM BOTÃO"
+		end
+	end
+
+	local function resize(it, value)
+		entry(it.id).s = clamp(value, 0.5, 2.2)
+		dirty = true
+		apply(it)
+		refresh()
+	end
+
+	local function isPress(i)
+		return i.UserInputType == Enum.UserInputType.MouseButton1 or i.UserInputType == Enum.UserInputType.Touch
+	end
+
+	local function startDrag(mode, it, input)
+		if drag then return end
+		local d = it and entry(it.id)
+		local x, y, w, h
+		if it then
+			local o = it.get()
+			if not o then return end
+			x, y, w, h = rect(o)
+		end
+		drag = { mode = mode, it = it, input = input, from = input.Position, x = d and d.x, y = d and d.y, s = d and d.s, rx = x, ry = y, w = w, h = h, bar = bar2 and bar2.Position }
+	end
+
+	local function onMove(input)
+		if not drag then return end
+		local touch = drag.input.UserInputType == Enum.UserInputType.Touch
+		if touch then
+			if input ~= drag.input then return end
+		elseif input.UserInputType ~= Enum.UserInputType.MouseMovement then
+			return
+		end
+		local dx, dy = input.Position.X - drag.from.X, input.Position.Y - drag.from.Y
+		if drag.mode == "bar" then
+			bar2.Position = drag.bar + UDim2.fromOffset(dx, dy)
+			return
+		end
+		local full, d = screen(), entry(drag.it.id)
+		if drag.mode == "move" then
+			dx = clamp(dx, -drag.rx - drag.w / 2, full.X - drag.rx - drag.w / 2)
+			dy = clamp(dy, -drag.ry - drag.h / 2, full.Y - drag.ry - drag.h / 2)
+			d.x, d.y = drag.x + dx / full.X, drag.y + dy / full.Y
+			dirty = true
+			apply(drag.it)
+			refresh()
+		else
+			local grow = math.max((drag.w + dx) / math.max(drag.w, 1), (drag.h + dy) / math.max(drag.h, 1))
+			resize(drag.it, drag.s * grow)
+		end
+	end
+
+	local function onEnd(input)
+		if not drag then return end
+		local same = input == drag.input or (drag.input.UserInputType == Enum.UserInputType.MouseButton1 and input.UserInputType == Enum.UserInputType.MouseButton1)
+		if not same then return end
+		drag = nil
+		if dirty then save() end
+	end
+
+	local function paintEdit(on)
+		local b = Z.editBtn
+		if not b then return end
+		b.edge.Color = on and RED or UI.Edge
+		b.glow.BackgroundColor3 = on and RED or UI.Blue
+		b.st.Text = on and "EDITANDO" or "BOTÕES"
+		b.st.TextColor3 = on and RED or UI.Muted
+		for _, p in ipairs(b.icon) do p.BackgroundColor3 = on and RED or UI.Text end
+	end
+
+	local function close()
+		if dirty then save() end
+		Z.editing = false
+		drag, sel = nil, nil
+		for _, c in ipairs(edConns) do c:Disconnect() end
+		edConns, ghosts = {}, {}
+		if over then over:Destroy() end
+		over, veil, bar2, info = nil, nil, nil, nil
+		paintEdit(false)
+	end
+
+	local function toolButton(text, x, y, w, color, fn)
+		local b = new("TextButton", { Position = UDim2.fromOffset(x, y), Size = UDim2.fromOffset(w, 30), BackgroundColor3 = color, BorderSizePixel = 0, Text = text, TextColor3 = WHITE, Font = Enum.Font.GothamBlack, TextSize = 12, ZIndex = 11 }, bar2)
+		round(b, 9)
+		b.Activated:Connect(fn)
+		return b
+	end
+
+	local function open()
+		Z.editing = true
+		over = new("ScreenGui", { Name = "SpiderEditor_JXz", ResetOnSpawn = false, IgnoreGuiInset = true, DisplayOrder = 200, ZIndexBehavior = Enum.ZIndexBehavior.Sibling }, pgui())
+		veil = new("TextButton", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.new(0, 0, 0), BackgroundTransparency = 0.6, BorderSizePixel = 0, Text = "", AutoButtonColor = false }, over)
+		for _, it in ipairs(items) do
+			local box = new("TextButton", { BackgroundColor3 = DARK, BorderSizePixel = 0, AutoButtonColor = false, Text = "", ZIndex = 2 }, over)
+			round(box, 10)
+			local line = stroke(box, WHITE, 1.2, 0)
+			new("TextLabel", { AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -2), Size = UDim2.new(1, -4, 0, 12), BackgroundTransparency = 1, Text = it.label, TextColor3 = WHITE, TextStrokeTransparency = 0.3, Font = Enum.Font.GothamBlack, TextScaled = true, ZIndex = 3 }, box)
+			local grip = new("TextButton", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(1, 1), Size = UDim2.fromOffset(20, 20), BorderSizePixel = 0, AutoButtonColor = false, Text = "", ZIndex = 5 }, box)
+			round(grip, 10)
+			stroke(grip, WHITE, 1.5, 0)
+			for i = 0, 2 do
+				new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(7 + i * 3, 13 - i * 3), Size = UDim2.fromOffset(3, 3), BackgroundColor3 = WHITE, BorderSizePixel = 0, ZIndex = 6 }, grip)
+			end
+			box.InputBegan:Connect(function(i)
+				if not isPress(i) then return end
+				sel = it
+				startDrag("move", it, i)
+				refresh()
+			end)
+			grip.InputBegan:Connect(function(i)
+				if not isPress(i) then return end
+				sel = it
+				startDrag("size", it, i)
+				refresh()
+			end)
+			ghosts[#ghosts + 1] = { it = it, box = box, line = line, grip = grip }
+		end
+
+		bar2 = new("Frame", { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 10), Size = UDim2.fromOffset(296, 104), BackgroundColor3 = DARK, BorderSizePixel = 0, Active = true, ZIndex = 10 }, over)
+		round(bar2, 14)
+		stroke(bar2, RED, 1.5, 0)
+		info = new("TextLabel", { Size = UDim2.new(1, 0, 0, 28), BackgroundTransparency = 1, TextColor3 = WHITE, Font = Enum.Font.GothamBlack, TextSize = 13, Active = true, ZIndex = 11 }, bar2)
+		info.InputBegan:Connect(function(i)
+			if isPress(i) then startDrag("bar", nil, i) end
+		end)
+		local grey = Color3.fromRGB(34, 36, 48)
+		toolButton("−", 10, 32, 60, grey, function()
+			if sel then resize(sel, entry(sel.id).s - 0.1) save() end
+		end)
+		toolButton("+", 76, 32, 60, grey, function()
+			if sel then resize(sel, entry(sel.id).s + 0.1) save() end
+		end)
+		toolButton("RESETAR ESTE", 142, 32, 144, grey, function()
+			if not sel then return end
+			data[sel.id] = nil
+			apply(sel)
+			save()
+			refresh()
+		end)
+		toolButton("RESETAR TUDO", 10, 68, 134, grey, function()
+			data = {}
+			applyAll()
+			save()
+			refresh()
+		end)
+		toolButton("SALVAR E SAIR", 150, 68, 136, RED, function()
+			if not save() then dbg("writefile indisponível: posições valem só nesta sessão") end
+			close()
+		end)
+
+		edConns[#edConns + 1] = UIS.InputChanged:Connect(onMove)
+		edConns[#edConns + 1] = UIS.InputEnded:Connect(onEnd)
+		edConns[#edConns + 1] = RunService.RenderStepped:Connect(refresh)
+		paintEdit(true)
+		refresh()
+	end
+
+	Z.editToggle = function()
+		if Z.editing then close() else open() end
+	end
+	Z.editDestroy = close
+
+	if Z.editBtn then
+		local holder = Z.editBtn.face:FindFirstChild("Icone")
+		if holder then
+			for _, c in ipairs(holder:GetChildren()) do c:Destroy() end
+			local parts = {}
+			local function px(parent, w, h, x, y, color, r, rot)
+				local f = new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, x, 0.5, y), Size = UDim2.fromOffset(w, h), BackgroundColor3 = color, BorderSizePixel = 0, Rotation = rot or 0 }, parent)
+				if r then round(f, r) end
+				return f
+			end
+			local function ink(...)
+				local f = px(...)
+				parts[#parts + 1] = f
+				return f
+			end
+			for _, sx in ipairs({ -1, 1 }) do
+				for _, sy in ipairs({ -1, 1 }) do
+					ink(holder, 10, 3, sx * 16, sy * 17, UI.Text, 1)
+					ink(holder, 3, 10, sx * 19.5, sy * 13.5, UI.Text, 1)
+				end
+			end
+			local pen = new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(10, 34), BackgroundTransparency = 1, Rotation = 45 }, holder)
+			ink(pen, 10, 6, 0, -13, UI.Text, 3)
+			px(pen, 10, 2, 0, -9, UI.Red)
+			ink(pen, 10, 16, 0, 0, UI.Text)
+			px(pen, 2, 16, 0, 0, UI.Face)
+			for i, w in ipairs({ 8, 6, 4 }) do ink(pen, w, 2, 0, 7 + i * 2, UI.Text) end
+			px(pen, 2, 3, 0, 15.5, UI.Red, 1)
+			Z.editBtn.icon = parts
+		end
+	end
+
+	local acc = 0
+	track(RunService.Heartbeat:Connect(function(dt)
+		acc = acc + dt
+		if acc < 1 or drag then return end
+		acc = 0
+		applyAll()
+	end))
+	task.defer(applyAll)
+end)()
+
 
 end, debug.traceback)
 if not ok0 then

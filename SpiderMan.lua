@@ -106,6 +106,31 @@ local Config = {
 	DualAirGround = 3.5,
 	DualAirSpin = 1,
 
+	GlideKey = Enum.KeyCode.P,
+	SoundPull = "rbxassetid://70842048363619",
+	SoundPullVol = 1,
+	GlideWebWidth = 0.07,
+	GlideWebSag = 0.035,
+	GlideWebInset = 0.55,
+	GlideWebLeg = 0.7,
+	GlideWebLegGap = 0.55,
+	GlideWebFlutter = 0.22,
+	GlideSpeed = 78,
+	GlideMinSpeed = 34,
+	GlideMaxSpeed = 175,
+	GlideEnergy = 52,
+	GlideDrag = 0.55,
+	GlideSink = 0.07,
+	GlideTurn = 1.7,
+	GlideThrust = 16,
+	GlidePitchRate = 2.2,
+	GlideMaxClimb = 0.55,
+	GlideMaxDive = 1.2,
+	GlideLaunchUp = 46,
+	GlideLaunchForward = 34,
+	GlideOpenTime = 0.35,
+	GlideWing = 0.35,
+
 	SoundShoot = "rbxassetid://125810333784296",
 	SoundShootVol = 0.8,
 
@@ -494,7 +519,7 @@ local Sw = {
 	flyT = 0, flyDur = 0.14, startPos = nil, len = 0,
 }
 
-local Z = { on = false, extra = {} }
+local Z = { on = false, extra = {}, gl = { on = false, open = 0, t = 0, speed = 0, gamma = 0, bank = 0, steer = 0 } }
 local Dr = { out = false, ctrl = false }
 
 local function newFolder()
@@ -1489,6 +1514,7 @@ end)()
 
 local function climbToggle()
 	if Dr.ctrl then return end
+	if Z.gl.on then Z.gl.stop("air") end
 	if Z.drop then Z.drop() end
 	if Cl.isOn() then Cl.set(false) return end
 	local ch, hum = charParts()
@@ -1889,6 +1915,25 @@ local function poseStep(dt)
 		leg[-1].h = V3(24 - w1 * 14 - 30 * fall, 0, -7 - 7 * fall)
 		leg[-1].k = -52 + w2 * 16
 		leg[-1].a = -14
+
+	elseif ph == "glide" then
+		springy = true
+		local gl = Z.gl
+		local o = sm01(gl.open)
+		local fl = sin(now * 8.5) * 0.6 + sin(now * 4.7 + 1.3) * 0.4
+		local sp = clamp(speed / 120, 0, 1)
+		pitch = (-1.36 + clamp(gam, -1, 0.7) * 0.8) * o + 0.3 * (1 - o)
+		roll = gl.bank
+		waistX = -5 * o
+		waistY = -gl.steer * 9 * o
+		for _, sd in ipairs({ 1, -1 }) do
+			local into = clamp(-gl.bank * sd, -1, 1)
+			arm[sd].s = V3(-(12 + 10 * into) * o + fl * sd * 2.5 * sp, 0, sd * (24 + (64 - 6 * into) * o + fl * 3 * sp))
+			arm[sd].e = 5 * o + fl * sd * 3 * sp
+			leg[sd].h = V3((-6 - 6 * into) * o - fl * 4 * sp, 0, sd * (5 + 24 * o))
+			leg[sd].k = -6 * o
+			leg[sd].a = -32 * o
+		end
 
 	elseif ph == "land" then
 		local f = sm01(P.t / 0.12) * (1 - sm01((P.t - 0.18) / 0.18))
@@ -2303,6 +2348,7 @@ local swingPress, swingRelease
 swingPress = function()
 	safeCall(function()
 		if Dr.ctrl then return end
+		if Z.gl.on then Z.gl.stop("air") end
 		climbExitToSwing()
 		if Z.pullOn then
 			Z.grab()
@@ -2633,7 +2679,7 @@ Z.grab = function()
 		end
 	end
 	Z.g = g
-	playSound(Config.SoundShoot, Config.SoundShootVol, 1)
+	playSound(Config.SoundPull, Config.SoundPullVol, 1)
 end
 
 Z.letGo = function()
@@ -3337,6 +3383,7 @@ do
 		Z.drop()
 		if Cl.isOn() then Cl.set(false) end
 		if Sw.on then releaseWeb(true) end
+		if Z.gl.on then Z.gl.stop("air") end
 		local from = Sn.pos or (hrp.Position + hrp.CFrame.LookVector * 5)
 		local d = hrp.Position - from
 		d = V3(d.X, 0, d.Z)
@@ -6447,6 +6494,516 @@ do
 	end)
 end
 
+do
+	local g = Z.gl
+
+	local function topOf(p) return p.CFrame * V3(0, p.Size.Y / 2, 0) end
+	local function botOf(p) return p.CFrame * V3(0, -p.Size.Y / 2, 0) end
+
+	local function sidePoints(ch, r15, sd)
+		local pre = sd == 1 and "Right" or "Left"
+		if r15 then
+			local ua = ch:FindFirstChild(pre .. "UpperArm")
+			local hd = ch:FindFirstChild(pre .. "Hand")
+			local ul = ch:FindFirstChild(pre .. "UpperLeg")
+			local ft = ch:FindFirstChild(pre .. "Foot")
+			if not (ua and hd and ul and ft) then return nil end
+			return topOf(ua), botOf(hd), topOf(ul), botOf(ft)
+		end
+		local arm = ch:FindFirstChild(pre .. " Arm")
+		local leg = ch:FindFirstChild(pre .. " Leg")
+		if not (arm and leg) then return nil end
+		return topOf(arm), botOf(arm), topOf(leg), botOf(leg)
+	end
+
+	local function tri(a, b, c, w1, w2)
+		local ab, ac, bc = b - a, c - a, c - b
+		local abd, acd, bcd = ab:Dot(ab), ac:Dot(ac), bc:Dot(bc)
+		if abd > acd and abd > bcd then
+			c, a = a, c
+		elseif acd > bcd and acd > abd then
+			a, b = b, a
+		end
+		ab, ac, bc = b - a, c - a, c - b
+		local cr = ac:Cross(ab)
+		if cr.Magnitude < 1e-3 or bc.Magnitude < 1e-3 then
+			w1.Size = V3(0.05, 0.05, 0.05)
+			w2.Size = V3(0.05, 0.05, 0.05)
+			return
+		end
+		local right = cr.Unit
+		local up = bc:Cross(right).Unit
+		local back = bc.Unit
+		local height = math.abs(ab:Dot(up))
+		w1.Size = V3(0.05, math.max(height, 0.05), math.max(math.abs(ab:Dot(back)), 0.05))
+		w2.Size = V3(0.05, math.max(height, 0.05), math.max(math.abs(ac:Dot(back)), 0.05))
+		w1.CFrame = CFrame.fromMatrix((a + b) / 2, right, up, back)
+		w2.CFrame = CFrame.fromMatrix((a + c) / 2, -right, up, -back)
+	end
+
+	local webLines
+	local function webTopology()
+		if webLines then return webLines end
+		local lines = {}
+		local function straight(x1, y1, x2, y2, n)
+			local pts = {}
+			for i = 0, n do
+				local a = i / n
+				pts[#pts + 1] = { x1 + (x2 - x1) * a, y1 + (y2 - y1) * a }
+			end
+			lines[#lines + 1] = pts
+		end
+		straight(0, 0, 1, 0, 4)
+		straight(0, 0, 0, 1, 8)
+		straight(1, 0, 0, 1, 4)
+		local N, K = 5, 6
+		for i = 1, N do
+			local t = i / (N + 1)
+			straight(0, t, t, 0, 4)
+		end
+		local sag = Config.GlideWebSag
+		for k = 1, K - 1 do
+			local r = k / K
+			local hx, hy = 1 - r, r
+			local pts = {}
+			for i = 1, N do
+				local t0, t1 = i / (N + 1), (i + 1) / (N + 1)
+				local ax, ay = hx * t0, hy * t0
+				local bx, by = hx * t1, hy * t1
+				local cx = (ax + bx) / 2 - sag * 1.4142
+				local cy = (ay + by) / 2 + sag * 1.4142
+				if i == 1 then pts[#pts + 1] = { ax, ay } end
+				pts[#pts + 1] = { 0.25 * ax + 0.5 * cx + 0.25 * bx, 0.25 * ay + 0.5 * cy + 0.25 * by }
+				pts[#pts + 1] = { bx, by }
+			end
+			lines[#lines + 1] = pts
+		end
+		webLines = lines
+		return lines
+	end
+
+	g.clear = function()
+		g.wings = false
+		g.panels, g.holder = nil, nil
+		if g.folder then
+			pcall(function() g.folder:Destroy() end)
+			g.folder = nil
+		end
+		if g.trails then
+			for _, t in ipairs(g.trails) do
+				for _, o in ipairs(t) do pcall(function() o:Destroy() end) end
+			end
+			g.trails = nil
+		end
+	end
+
+	g.build = function()
+		g.clear()
+		local f = Instance.new("Folder")
+		f.Name = "SpiderGlide_JXz"
+		f.Parent = Workspace
+		g.folder = f
+
+		g.panels = {}
+		local lines = webTopology()
+		for _, sd in ipairs({ 1, -1 }) do
+			local p = Instance.new("Part")
+			p.Name = "AsaTeia"
+			p.Anchored = true
+			p.CanCollide = false
+			p.CanQuery = false
+			p.CanTouch = false
+			p.Massless = true
+			p.CastShadow = false
+			p.Transparency = 1
+			p.Size = V3(0.2, 0.2, 0.2)
+			p.Parent = f
+			local nodes, beams = {}, {}
+			for _, pts in ipairs(lines) do
+				local prev
+				for _, pc in ipairs(pts) do
+					local ca, cb = clamp(pc[1], 0, 1), clamp(pc[2], 0, 1)
+					local at = Instance.new("Attachment")
+					at.Parent = p
+					nodes[#nodes + 1] = { att = at, a = ca, b = cb, w = 2 * math.sqrt(ca * cb), ph = ca * 5 + cb * 3 }
+					if prev then
+						local bm = Instance.new("Beam")
+						bm.Attachment0 = prev
+						bm.Attachment1 = at
+						bm.FaceCamera = true
+						bm.Segments = 1
+						bm.Width0 = Config.GlideWebWidth
+						bm.Width1 = Config.GlideWebWidth
+						bm.LightEmission = 0.6
+						bm.LightInfluence = 0
+						bm.Color = ColorSequence.new(Config.WebColor)
+						bm.Transparency = NumberSequence.new(1)
+						bm.Parent = p
+						beams[#beams + 1] = bm
+					end
+					prev = at
+				end
+			end
+			g.panels[sd] = { part = p, nodes = nodes, beams = beams, fade = -1 }
+		end
+
+		g.trails = {}
+		local ch = player.Character
+		if ch then
+			for _, sd in ipairs({ 1, -1 }) do
+				local pre = sd == 1 and "Right" or "Left"
+				local hd = ch:FindFirstChild(pre .. "Hand") or ch:FindFirstChild(pre .. " Arm")
+				if hd then
+					local a0 = Instance.new("Attachment")
+					a0.Name = "SpiderGlideA0"
+					a0.Position = V3(0.5, -hd.Size.Y * 0.5, 0)
+					a0.Parent = hd
+					local a1 = Instance.new("Attachment")
+					a1.Name = "SpiderGlideA1"
+					a1.Position = V3(-0.5, -hd.Size.Y * 0.5, 0)
+					a1.Parent = hd
+					local tr = Instance.new("Trail")
+					tr.Attachment0 = a0
+					tr.Attachment1 = a1
+					tr.Lifetime = 0.4
+					tr.FaceCamera = true
+					tr.LightEmission = 0.7
+					tr.LightInfluence = 0
+					tr.Color = ColorSequence.new(Config.WebColor)
+					tr.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.45), NumberSequenceKeypoint.new(1, 1) })
+					tr.Enabled = false
+					tr.Parent = hd
+					g.trails[#g.trails + 1] = { a0, a1, tr }
+				end
+			end
+		end
+		g.wings = true
+	end
+
+	g.render = function(dt)
+		if not g.wings then return end
+		if not g.on and g.open <= 0.01 then
+			g.clear()
+			return
+		end
+		local ch = player.Character
+		if not (ch and Rig and Rig.ch == ch and g.panels) then return end
+		local o = sm01(g.open)
+		g.wt = (g.wt or 0) + dt
+		local tt = g.wt
+		local R = {}
+		for _, sd in ipairs({ 1, -1 }) do
+			local sh, wr, hp, an = sidePoints(ch, Rig.isR15, sd)
+			R[sd] = sh and { sh, wr, hp, an } or false
+		end
+		if R[1] and R[-1] then
+			local midS = (R[1][1] + R[-1][1]) / 2
+			local midH = (R[1][3] + R[-1][3]) / 2
+			local downv = midH - midS
+			if downv.Magnitude > 0.5 then
+				local down = downv.Unit
+				local ins = Config.GlideWebInset
+				for _, sd in ipairs({ 1, -1 }) do
+					local pn = g.panels[sd]
+					local sh, wr, hp, an = R[sd][1], R[sd][2], R[sd][3], R[sd][4]
+					local lat = sh - midS
+					if pn and lat.Magnitude > 0.2 then
+						local out = lat.Unit
+						local Bs = midS + lat * 0.667 + down * ins + out * 0.05
+						local Bh = midH + (hp - midH) * 2 + out * 0.05
+						local P1 = wr + down * ins
+						local legv = an - hp
+						local legd = legv.Magnitude > 0.1 and legv.Unit or down
+						local perp = out - legd * out:Dot(legd)
+						perp = perp.Magnitude > 0.1 and perp.Unit or out
+						local Ba = hp:Lerp(an, Config.GlideWebLeg) + perp * Config.GlideWebLegGap
+						local d1 = (Bh - Bs).Magnitude
+						local d2 = (Ba - Bh).Magnitude
+						if d1 + d2 > 0.8 then
+							local bh = clamp(d1 / (d1 + d2), 0.08, 0.92)
+							local P1o = Bs:Lerp(P1, o)
+							local nrm = (P1 - Bs):Cross(Ba - Bs)
+							nrm = nrm.Magnitude > 0.01 and nrm.Unit or V3(0, 1, 0)
+							local amp = Config.GlideWebFlutter * o
+							for _, nd in ipairs(pn.nodes) do
+								local beta = nd.b
+								local Bp
+								if beta <= bh then
+									Bp = Bs:Lerp(Bh, beta / bh)
+								else
+									Bp = Bh:Lerp(Ba, (beta - bh) / (1 - bh))
+								end
+								local Hp = P1o:Lerp(Ba, beta)
+								local sv = beta < 0.999 and clamp(nd.a / (1 - beta), 0, 1) or 0
+								local wv = amp * nd.w * (sin(tt * 7 + nd.ph) + 0.5 * sin(tt * 13 + nd.ph * 1.7))
+								nd.att.WorldPosition = Bp:Lerp(Hp, sv) + nrm * wv
+							end
+							if pn.fade ~= o then
+								pn.fade = o
+								local ts = NumberSequence.new(1 - o)
+								for _, bm in ipairs(pn.beams) do bm.Transparency = ts end
+							end
+						end
+					end
+				end
+			end
+		end
+		if g.trails then
+			local on = g.on and o > 0.5
+			for _, t in ipairs(g.trails) do
+				if t[3] and t[3].Parent then t[3].Enabled = on end
+			end
+		end
+	end
+
+	g.btn = makeAbilityButton({
+		name = "Planador",
+		label = "PLANADOR",
+		key = "P",
+		x = -81,
+		y = 42,
+		onDown = function() safeCall(g.toggle) end,
+	})
+	g.btn.st.Text = "DESLIGADO"
+	Instance.new("UIScale", g.btn.face.Parent).Scale = 0.6
+
+	do
+		local holder = g.btn.face:FindFirstChild("Icone")
+		local parts = {}
+		if holder then
+			for _, c in ipairs(holder:GetChildren()) do c:Destroy() end
+			local ic = Instance.new("Frame")
+			ic.AnchorPoint = Vector2.new(0.5, 0.5)
+			ic.Position = UDim2.fromScale(0.5, 0.5)
+			ic.Size = UDim2.fromOffset(44, 34)
+			ic.BackgroundTransparency = 1
+			ic.Parent = holder
+			local function bar(w, h, x, y, rot)
+				local f = Instance.new("Frame")
+				f.AnchorPoint = Vector2.new(0.5, 0.5)
+				f.Position = UDim2.fromOffset(x, y)
+				f.Size = UDim2.fromOffset(w, h)
+				f.Rotation = rot
+				f.BackgroundColor3 = UI.Text
+				f.BorderSizePixel = 0
+				f.Parent = ic
+				round(f, 2)
+				parts[#parts + 1] = f
+			end
+			bar(5, 22, 22, 17, 0)
+			for _, sd in ipairs({ 1, -1 }) do
+				for _, spec in ipairs({ { 20, 6 }, { 17, 26 }, { 13, 46 } }) do
+					local L, ang = spec[1], rad(spec[2])
+					local cx = 22 + sd * (3 + cos(ang) * L / 2)
+					local cy = 21 - sin(ang) * L / 2
+					bar(L, 3, cx, cy, -sd * spec[2])
+				end
+			end
+		end
+		g.btn.icon = parts
+	end
+
+	g.paint = function(on)
+		local b = g.btn
+		if not b then return end
+		local tw = TweenInfo.new(0.15, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+		TweenService:Create(b.edge, tw, { Color = on and UI.Blue or UI.Edge }):Play()
+		TweenService:Create(b.glow, tw, { BackgroundColor3 = UI.Blue, Size = on and UDim2.new(1, -28, 0, 4) or UDim2.new(0.55, 0, 0, 4) }):Play()
+		b.st.Text = on and "PLANANDO" or "DESLIGADO"
+		b.st.TextColor3 = on and UI.Blue or UI.Muted
+		for _, p in ipairs(b.icon) do
+			TweenService:Create(p, tw, { BackgroundColor3 = on and UI.Blue or UI.Text }):Play()
+		end
+	end
+
+	g.start = function()
+		local ch, hum, hrp = charParts()
+		if not ch or hum.Sit or Dr.ctrl or g.on then return end
+		if Cl.isOn() then return end
+		if Sw.on then releaseWeb(true) end
+		if not engage() then return end
+
+		local v = hrp.AssemblyLinearVelocity
+		local hv = V3(v.X, 0, v.Z)
+		local grounded = hum.FloorMaterial ~= Enum.Material.Air or groundNear(hrp, hum, 1.2)
+		local heading
+		if hv.Magnitude > 10 then
+			heading = hv.Unit
+		else
+			local cam = Workspace.CurrentCamera
+			local cl = cam and cam.CFrame.LookVector or hrp.CFrame.LookVector
+			heading = V3(cl.X, 0, cl.Z)
+			if heading.Magnitude < 0.05 then
+				local hl = hrp.CFrame.LookVector
+				heading = V3(hl.X, 0, hl.Z)
+			end
+			heading = heading.Magnitude > 0.01 and heading.Unit or V3(0, 0, -1)
+		end
+
+		hum.PlatformStand = true
+		if grounded then
+			v = heading * Config.GlideLaunchForward + V3(0, Config.GlideLaunchUp, 0)
+			hrp.CFrame = hrp.CFrame + V3(0, 0.6, 0)
+		end
+		P.yaw = atan2(-heading.X, -heading.Z)
+		hrp.CFrame = CFrame.new(hrp.Position) * CFrame.Angles(0, P.yaw, 0)
+		hrp.AssemblyAngularVelocity = V3(0, 0, 0)
+		hrp.AssemblyLinearVelocity = v
+
+		g.on = true
+		g.t = 0
+		g.open = 0
+		g.bank, g.steer = 0, 0
+		g.speed = clamp(v.Magnitude, Config.GlideMinSpeed * 1.05, Config.GlideMaxSpeed)
+		g.gamma = atan2(v.Y, math.max(V3(v.X, 0, v.Z).Magnitude, 1))
+
+		P.flip, P.flipT = 0, 0
+		P.want = true
+		setPhase("glide")
+		g.build()
+		g.paint(true)
+		playSound(Config.SoundShoot, 0.55, 1.35)
+	end
+
+	g.stop = function(reason)
+		if not g.on then return end
+		g.on = false
+		g.paint(false)
+		local ch, hum, hrp = charParts()
+		if not ch then return end
+		hum.PlatformStand = false
+		hrp.CFrame = CFrame.new(hrp.Position) * CFrame.Angles(0, P.yaw, 0)
+		hrp.AssemblyAngularVelocity = V3(0, 0, 0)
+		local v = hrp.AssemblyLinearVelocity
+		if reason == "ground" then
+			P.fall = math.max(0, -v.Y)
+			hrp.AssemblyLinearVelocity = V3(v.X * 0.6, math.min(v.Y, 0) * 0.15, v.Z * 0.6)
+			pcall(function() hum:ChangeState(Enum.HumanoidStateType.Landed) end)
+			if P.fall >= Config.LandAnimMinFall * 0.7 then
+				P.flip = 0
+				setPhase("land")
+			else
+				P.want = false
+			end
+		else
+			pcall(function() hum:ChangeState(Enum.HumanoidStateType.Freefall) end)
+			P.air0 = os.clock()
+			P.fall = 0
+			P.flip = 0
+			setPhase("air")
+		end
+	end
+
+	g.toggle = function()
+		if g.on then g.stop("air") else g.start() end
+	end
+
+	g.reset = function()
+		local was = g.on
+		g.on = false
+		g.open = 0
+		g.bank, g.steer = 0, 0
+		g.clear()
+		pcall(g.paint, false)
+		if was then
+			pcall(function()
+				local _, hum = charParts()
+				if hum then hum.PlatformStand = false end
+			end)
+		end
+		if P.phase == "glide" then P.want = false end
+	end
+
+	g.destroy = function()
+		g.reset()
+		pcall(function() g.btn.face.Parent:Destroy() end)
+	end
+
+	g.step = function(dt)
+		if not g.on then
+			if g.open > 0 then g.open = math.max(0, g.open - dt / (Config.GlideOpenTime * 0.7)) end
+			return
+		end
+		local ch, hum, hrp = charParts()
+		if not ch then
+			g.reset()
+			return
+		end
+		if Sw.on or Cl.isOn() or Dr.ctrl or hum.Sit then
+			g.stop("air")
+			return
+		end
+		if not P.engaged then
+			if not engage() then
+				g.stop("air")
+				return
+			end
+		end
+		P.want = true
+		if P.phase ~= "glide" then setPhase("glide") end
+		if not hum.PlatformStand then hum.PlatformStand = true end
+
+		g.t = g.t + dt
+		g.open = math.min(1, g.open + dt / Config.GlideOpenTime)
+
+		local md = hum.MoveDirection
+		local steer, fwd = 0, 0
+		if md.Magnitude > 0.1 then
+			local lm = hrp.CFrame:VectorToObjectSpace(V3(md.X, 0, md.Z))
+			steer = clamp(lm.X * 1.3, -1, 1)
+			fwd = clamp(-lm.Z, -1, 1)
+		end
+		local cam = Workspace.CurrentCamera
+		local pin = 0
+		if cam then pin = clamp((cam.CFrame.LookVector.Y + 0.12) * 1.7, -1, 1) end
+		local target = pin >= 0 and pin * Config.GlideMaxClimb or pin * Config.GlideMaxDive
+
+		g.gamma = g.gamma + (target - g.gamma) * (1 - exp(-Config.GlidePitchRate * dt))
+		local stall = clamp((Config.GlideMinSpeed - g.speed) / Config.GlideMinSpeed, 0, 1)
+		local geff = g.gamma - Config.GlideSink - stall * 1.0
+		local acc = -sin(geff) * Config.GlideEnergy - (g.speed - Config.GlideSpeed) * Config.GlideDrag + fwd * Config.GlideThrust
+		g.speed = clamp(g.speed + acc * dt, 18, Config.GlideMaxSpeed)
+
+		g.steer = g.steer + (steer - g.steer) * math.min(1, dt * 5)
+		g.bank = g.bank + ((-g.steer * 0.8) - g.bank) * math.min(1, dt * 4)
+		P.yaw = P.yaw - g.steer * Config.GlideTurn * dt * (0.7 + 0.3 * clamp(g.speed / Config.GlideSpeed, 0, 1.5))
+
+		local dir = V3(-sin(P.yaw), 0, -cos(P.yaw))
+		local vel = dir * (g.speed * cos(geff)) + V3(0, g.speed * sin(geff), 0)
+		local pos = hrp.Position
+		local rp = raycastParams()
+
+		if g.t > 0.12 and vel.Magnitude > 1 then
+			local ahead = Workspace:Raycast(pos, vel.Unit * (vel.Magnitude * dt * 2 + 3.5), rp)
+			if ahead then
+				local n = ahead.Normal
+				if n.Y > 0.6 then
+					hrp.AssemblyLinearVelocity = vel
+					g.stop("ground")
+					return
+				end
+				local slide = vel - n * vel:Dot(n)
+				hrp.AssemblyLinearVelocity = slide * 0.35 + n * 10
+				g.stop("wall")
+				return
+			end
+		end
+		if g.t > 0.3 then
+			local legH = (Rig and Rig.isR15) and hum.HipHeight or 2
+			local dl = hrp.Size.Y / 2 + legH + 1.4 + math.max(0, -vel.Y) * dt * 2
+			if Workspace:Raycast(pos, V3(0, -dl, 0), rp) then
+				hrp.AssemblyLinearVelocity = vel
+				g.stop("ground")
+				return
+			end
+		end
+
+		hrp.AssemblyLinearVelocity = vel
+		hrp.CFrame = CFrame.new(pos) * CFrame.Angles(0, P.yaw, 0)
+		hrp.AssemblyAngularVelocity = V3(0, 0, 0)
+	end
+end
+
 track(UIS.InputBegan:Connect(function(input, gp)
 	if gp or Dr.ctrl then return end
 	if input.KeyCode == Config.SenseKey then safeCall(Z.sn.toggle) end
@@ -6456,6 +7013,7 @@ track(UIS.InputBegan:Connect(function(input, gp)
 	if input.KeyCode == Config.Key then swingPress() end
 	if input.KeyCode == Config.ClimbKey then safeCall(climbToggle) end
 	if input.KeyCode == Config.SprintKey then safeCall(sprintToggle) end
+	if input.KeyCode == Config.GlideKey then safeCall(Z.gl.toggle) end
 end))
 track(UIS.InputEnded:Connect(function(input)
 	if input.KeyCode == Config.Key then swingRelease() end
@@ -6463,12 +7021,18 @@ end))
 
 track(UIS.JumpRequest:Connect(function()
 	if Sw.on and not Sw.flying then releaseWeb(true) end
+	if Z.gl.on and Z.gl.t > 0.35 then Z.gl.stop("air") end
 end))
 
 track(RunService.Stepped:Connect(function(_, dt)
 	dt = math.clamp(dt or 1 / 60, 1 / 240, 0.05)
 	local ok1, e1 = pcall(swingPhysics, dt)
 	if not ok1 then dbg("erro fisica: " .. tostring(e1)) end
+	local okG, eG = pcall(Z.gl.step, dt)
+	if not okG then
+		dbg("erro planador: " .. tostring(eG))
+		pcall(Z.gl.reset)
+	end
 	local ok4, e4 = pcall(spStep)
 	if not ok4 then dbg("erro sprint: " .. tostring(e4)) end
 	local ok2, e2 = pcall(poseStep, dt)
@@ -6483,6 +7047,7 @@ end))
 RunService:BindToRenderStep("SpiderJXz", Enum.RenderPriority.Camera.Value + 1, function(dt)
 	dt = math.min(dt, 1 / 20)
 	pcall(fovStep, dt)
+	pcall(Z.gl.render, dt)
 	pcall(Z.aim)
 	pcall(Z.camStep, dt)
 	local ok6, e6 = pcall(Z.sn.step, dt)
@@ -6492,6 +7057,7 @@ RunService:BindToRenderStep("SpiderJXz", Enum.RenderPriority.Camera.Value + 1, f
 end)
 
 local function fullReset()
+	pcall(Z.gl.reset)
 	pcall(Dr.reset)
 	pcall(Z.drop)
 	pcall(spRestore)
@@ -6529,6 +7095,7 @@ end))
 
 _G.__SPIDER_JXZ_CLEANUP = function()
 	pcall(Dr.destroy)
+	pcall(Z.gl.destroy)
 	Sp.on = false
 	pcall(spRestore)
 	pcall(spStopTrack)
@@ -6553,7 +7120,7 @@ end
 pcall(function()
 	game:GetService("StarterGui"):SetCore("SendNotification", {
 		Title = "Homem-Aranha",
-		Text = "Pronto! E = teia, R = dupla, T = puxar, G = sensor, F = esquivar, Q = escalar, Shift = sprint, Y = mini bot, U = alvo, I = controlar mini bot, V = camera 1a/3a.",
+		Text = "Pronto! E = teia, R = dupla, T = puxar, G = sensor, F = esquivar, Q = escalar, P = planador de teia, Shift = sprint, Y = mini bot, U = alvo, I = controlar mini bot, V = camera 1a/3a.",
 		Duration = 5,
 	})
 end)

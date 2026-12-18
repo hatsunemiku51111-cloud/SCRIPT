@@ -4315,9 +4315,10 @@ do
 				end
 			end
 			if not planted then c.foot, c.tp = nil, 1 end
+			local hinfo -- Collect: dados extras do tentáculo (nil = comportamento antigo)
 			if Z.tk and not grabbing then
-				local a1, a2, a3 = Z.tk.pose(i, p0, right * s, top * up)
-				if a1 then p1, p2, p3, hold, planted = a1, a2, a3, 1, false end
+				local a1, a2, a3, a4 = Z.tk.pose(i, p0, right * s, top * up)
+				if a1 then p1, p2, p3, hold, planted, hinfo = a1, a2, a3, 1, false, a4 end
 			end
 
 			local n = #c
@@ -4330,23 +4331,44 @@ do
 					for k = 1, n do c.node[k], c.v[k] = p0, Vector3.zero end
 				end
 				local prev = p0
+				local split = (hinfo and hinfo.wrap) and (n - 6) or n
+				local wsum, wcount = Vector3.zero, 0
 				for k = 1, n do
 					local t = k / n * grow
-					local u = 1 - t
-					local goal = p0 * (u * u * u) + p1 * (3 * u * u * t) + p2 * (3 * u * t * t) + p3 * (t * t * t)
+					local goal
+					if k <= split then
+						local tb = k / split * grow
+						local u = 1 - tb
+						goal = p0 * (u * u * u) + p1 * (3 * u * u * tb) + p2 * (3 * u * tb * tb) + p3 * (tb * tb * tb)
+					else
+						-- trecho final: espiral em volta do centro da peça (a "enrolada")
+						local j = (k - split) / 6
+						local ang = hinfo.a0 + j * 8.8
+						local off = (hinfo.u * math.cos(ang) + hinfo.v * math.sin(ang)) * hinfo.r * (1 - 0.12 * j) + hinfo.dir * ((j * 2 - 1) * hinfo.r * 0.8)
+						goal = (p3 + hinfo.dir * (j * 0.35)):Lerp(hinfo.ctr + off, hinfo.wrap)
+					end
 					-- onda orgânica que viaja da raiz até a ponta
-					local amp = math.sin(t * math.pi) * (1 - hold) * (planted and 0.15 or 0.55)
-					goal += (right * math.sin(V.t * 3 - t * 6 + i) + top * math.cos(V.t * 2.4 - t * 5 + i * 2)) * amp
+					local amp = math.sin(t * math.pi) * (hinfo and hinfo.wave or (1 - hold) * (planted and 0.15 or 0.55))
+					if k <= split then
+						goal += (right * math.sin(V.t * 3 - t * 6 + i) + top * math.cos(V.t * 2.4 - t * 5 + i * 2)) * amp
+					end
 					goal += drag * t * t * (planted and 0.1 or 1)
+					if hinfo then goal -= Vector3.yAxis * (hinfo.sag * t * t) end -- peso da peça
 					local stiff = 260 - 190 * t + hold * 200
 					if planted then stiff = 200 + 300 * t end
+					if hinfo then stiff = hinfo.k * (1 - 0.55 * t) end
+					local dmp = hinfo and hinfo.zeta or 1.1
 					local pos, v = c.node[k] + carry, c.v[k]
 					for _ = 1, 2 do
-						v += ((goal - pos) * stiff - v * (1.1 * math.sqrt(stiff))) * (h / 2)
+						v += ((goal - pos) * stiff - v * (dmp * math.sqrt(stiff))) * (h / 2)
 						pos += v * (h / 2)
 					end
 					if planted and k == n then pos, v = goal, Vector3.zero end
 					c.node[k], c.v[k] = pos, v
+					if k > split then
+						wsum += pos - goal
+						wcount += 1
+					end
 
 					local len = (pos - prev).Magnitude
 					local p = c[k]
@@ -4359,6 +4381,10 @@ do
 						p.Transparency = 1
 					end
 					prev = pos
+				end
+				-- centro real da enrolada = alvo + atraso médio dos nós (a peça fica pendurada aqui)
+				if wcount > 0 then
+					Z.tk.tip[i], Z.tk.tipT[i] = hinfo.ctr + wsum / wcount, os.clock()
 				end
 			end
 		end
@@ -4431,7 +4457,7 @@ end
 
 ;(function()
 	local V = Z.venom
-	local T = { held = {}, hits = {}, grip = {}, seen = setmetatable({}, { __mode = "k" }) }
+	local T = { held = {}, hits = {}, grip = {}, follow = {}, tip = {}, tipT = {}, seen = setmetatable({}, { __mode = "k" }) }
 	Z.tk = T
 
 	local cbtn = Instance.new("TextButton")
@@ -4456,6 +4482,52 @@ end
 		edge.Color = on and Color3.fromRGB(235, 40, 60) or Color3.fromRGB(90, 92, 105)
 		cbtn.Text = on and "ARREMESSAR\n[C]" or "COLETAR\n[C]"
 	end
+
+	-- ===== BOTÃO DEFESA (ocupa o lugar do SENSOR, que não existe no Venom) =====
+	T.guardOn = true
+	local dbtn = makeAbilityButton({
+		name = "Defesa",
+		label = "DEFESA",
+		key = "G",
+		x = -22,
+		y = 42,
+		onDown = function() safeCall(T.toggleGuard) end,
+	})
+	Instance.new("UIScale", dbtn.face.Parent).Scale = 0.6
+	dbtn.face.Parent.Visible = false
+	T.dbtn = dbtn
+	do -- ícone de escudo no lugar da aranha
+		local holder = dbtn.face:FindFirstChild("Icone")
+		local parts = {}
+		if holder then
+			for _, c in ipairs(holder:GetChildren()) do c:Destroy() end
+			local function box(w, h, x, y, rot, col, tint)
+				local f = Instance.new("Frame")
+				f.AnchorPoint = Vector2.new(0.5, 0.5)
+				f.Position = UDim2.fromOffset(x, y)
+				f.Size = UDim2.fromOffset(w, h)
+				f.Rotation = rot
+				f.BackgroundColor3 = col
+				f.BorderSizePixel = 0
+				f.Parent = holder
+				round(f, 3)
+				if tint then parts[#parts + 1] = f end
+			end
+			box(28, 20, 22, 13, 0, UI.Text, true)  -- topo do escudo
+			box(19, 19, 22, 22, 45, UI.Text, true) -- ponta do escudo
+			box(4, 18, 22, 18, 0, UI.Face, false)  -- emblema
+			box(14, 4, 22, 14, 0, UI.Face, false)
+		end
+		dbtn.icon = parts
+	end
+	T.toggleGuard = function()
+		if not V.on then return end
+		T.guardOn = not T.guardOn
+		Z.paint(dbtn, T.guardOn)
+		if not T.guardOn then T.hits = {} end
+		playSound(Config.SoundPull, 0.5, T.guardOn and 0.9 or 0.6)
+	end
+	Z.paint(dbtn, true)
 
 	local function ready()
 		local ch, hum, hrp = charParts()
@@ -4492,6 +4564,14 @@ end
 		return list
 	end
 
+	-- mira: raio saindo do CENTRO da tela (onde fica a mira)
+	local function centerRay()
+		local cam = Workspace.CurrentCamera
+		if not cam then return nil end
+		local vp = cam.ViewportSize
+		return cam:ViewportPointToRay(vp.X / 2, vp.Y / 2)
+	end
+
 	local function freeHeld(throw)
 		local ch, _, hrp = charParts()
 		local cam = Workspace.CurrentCamera
@@ -4502,16 +4582,24 @@ end
 			local ex = { ch, Sw.folder }
 			for _, h in ipairs(T.held) do ex[#ex + 1] = h.p end
 			rp.FilterDescendantsInstances = ex
-			local from, dir = cam.CFrame.Position, cam.CFrame.LookVector * 500
+			local ray = centerRay() or Ray.new(cam.CFrame.Position, cam.CFrame.LookVector)
+			local from, dir = ray.Origin, ray.Direction.Unit * 500
 			local res = Workspace:Raycast(from, dir, rp)
 			goal = res and res.Position or from + dir
 		end
 		for _, h in ipairs(T.held) do
 			if h.p.Parent then
-				h.p.CanCollide = h.col
+				if throw then
+					task.delay(0.4, function() if h.p.Parent then h.p.CanCollide = h.col end end)
+				else
+					h.p.CanCollide = h.col
+				end
 				if goal and hrp then
 					local d = goal - h.p.Position
-					if d.Magnitude > 0.1 then h.p.AssemblyLinearVelocity = d.Unit * Config.GrabThrow + Vector3.new(0, 8, 0) end
+					if d.Magnitude > 0.1 then
+						h.p.AssemblyLinearVelocity = d.Unit * Config.GrabThrow * 1.3 + Vector3.new(0, 8, 0)
+						h.p.AssemblyAngularVelocity = Vector3.new(math.random() - 0.5, math.random() - 0.5, math.random() - 0.5) * 9
+					end
 				end
 			end
 		end
@@ -4519,10 +4607,118 @@ end
 		light(false)
 	end
 
+	-- ===== REWORK DO COLLECT: tentáculos com peso, balanço e a ponta enrolando a peça =====
+	local function easeOutBack(x)
+		x = clamp(x, 0, 1)
+		return 1 + 1.8 * (x - 1) ^ 3 + 0.8 * (x - 1) ^ 2
+	end
+
+	local function aimDir(hrp)
+		local ray = centerRay()
+		return ray and ray.Direction.Unit or hrp.CFrame.LookVector
+	end
+
+	-- ponto de repouso do item (cada tentáculo tem seu lado e sua altura)
+	local function homeOf(i, hrp, extra)
+		local cf = hrp.CFrame
+		local sd = (i % 2 == 0) and 1 or -1
+		local upper = i <= 2
+		return cf.Position
+			+ cf.RightVector * sd * ((upper and 6.5 or 8.5) + extra)
+			+ cf.UpVector * ((upper and 6 or 1) + (upper and extra * 0.5 or 0))
+			+ cf.LookVector * (upper and 0.5 or 2)
+	end
+
+	local function basis(dir, upv, right)
+		local u = dir:Cross(upv)
+		if u.Magnitude < 0.2 then u = dir:Cross(right) end
+		u = u.Unit
+		return u, dir:Cross(u)
+	end
+
+	-- pose do tentáculo que SEGURA uma peça (reach -> pull -> carry -> wind)
+	local function carryPose(h, i, p0, side, vert, hrp)
+		local cf = hrp.CFrame
+		local look, right, upv = cf.LookVector, cf.RightVector, cf.UpVector
+		local info, st, clk = h.info, h.st, V.t
+		local home = homeOf(i, hrp, h.extra)
+
+		if st == "reach" then
+			-- CHICOTE: a ponta dispara até a peça e ultrapassa um pouco (easeOutBack)
+			local f = clamp(h.t / h.dur, 0, 1)
+			local tip = home:Lerp(h.p.Position, easeOutBack(f))
+			local d = tip - p0
+			info.wrap, info.k, info.zeta, info.wave, info.sag = nil, 380, 0.95, 0.5 * (1 - f), 0
+			return p0 + d * 0.2 + side * (2.5 * (1 - 0.6 * f)) + vert * (2 * (1 - 0.5 * f)),
+				p0 + d * 0.7 + side * (2 * (1 - 0.8 * f)) + vert * (1.5 * (1 - 0.8 * f)),
+				tip, info
+		end
+
+		local mix = (st == "pull") and sm01(h.pf) or 1
+		local base = (st == "pull") and h.P0:Lerp(home, mix) or home
+		local x = clamp((T.throwT or 0) / 0.9, 0, 1)
+		-- antecipação: dá um leve "empurrão" pra frente antes de puxar tudo pra trás
+		local e = (st == "wind") and (sm01(x) - 0.12 * math.sin(math.min(x / 0.35, 1) * math.pi) * (1 - x)) or 0
+		local bt = (st == "wind" and T.bangT) and clamp((os.clock() - T.bangT) / 0.2, 0, 1) or 1
+		local sd = (i % 2 == 0) and 1 or -1
+		local ctr = base + h.sw * mix
+		-- respiração/oscilação lenta (peça pesada mexe menos)
+		local idle = (1 - 0.5 * h.soft) * mix * (1 - e)
+		ctr += (right * math.sin(clk * 1.3 + h.ph) * 0.45 + upv * math.sin(clk * 1.9 + h.ph * 1.7) * 0.3 + look * math.cos(clk * 1.1 + h.ph * 0.6) * 0.35) * idle
+		-- preparando o arremesso: recua e sobe, como quem arma o golpe
+		if st == "wind" then
+			-- recua muito, sobe e abre pros lados; a tensão faz o tentáculo tremer cada vez mais
+			ctr += (-aimDir(hrp) * 16 + upv * 5 + right * sd * 4) * e
+			ctr += (right * math.sin(clk * 55) + upv * math.cos(clk * 47)) * 0.3 * e * e
+		end
+		-- BANG: trava segurando a peça e sacode forte com o impacto
+		if bt < 1 then ctr += (right * math.sin(clk * 90) + upv * math.cos(clk * 77)) * 0.9 * (1 - bt) end
+		-- nunca afunda no chão
+		local floorY = hrp.Position.Y - 1
+		if ctr.Y < floorY then ctr = Vector3.new(ctr.X, floorY, ctr.Z) end
+
+		local dvec = ctr - p0
+		local dist = dvec.Magnitude
+		local dir = dist > 0.01 and dvec / dist or look
+		local u, v = basis(dir, upv, right)
+		local p3 = ctr - dir * h.r * 0.95
+		local d = p3 - p0
+		local bow = h.swv * -0.05 -- o meio do tentáculo "arqueia" contra o balanço
+
+		info.ctr, info.dir, info.u, info.v, info.r = ctr, dir, u, v, h.r
+		info.a0 = h.ph + math.sin(clk * 0.8 + h.ph) * 0.35
+		info.wrap = (st == "pull") and h.wrap or 1
+		info.k = (st == "pull") and 260 or ((st == "wind") and (T.bangT and 520 or 300) or 210 * (1 - 0.3 * h.soft))
+		info.zeta = (st == "wind") and 1 or 0.75
+		info.wave = (st == "wind") and 0.08 or 0.22 * (1 - 0.5 * h.soft)
+		info.sag = h.sagMax * info.wrap * (1 - e)
+		return p0 + d * 0.25 + side * (2.6 + 2.2 * e) + vert * (1.7 + 1.2 * e),
+			p0 + d * 0.7 + side * (1.7 + 2 * e) + vert * 1.2 + bow,
+			p3, info
+	end
+
+	-- depois de soltar: o tentáculo chicoteia na direção do arremesso e volta
+	local function followPose(i, p0, side, vert, hrp)
+		local fo = T.follow[i]
+		local f = clamp(1 - fo.t / fo.dur, 0, 1)
+		local tip = homeOf(i, hrp, 1) + fo.aim * (32 * (1 - f) ^ 1.2)
+		local d = tip - p0
+		local info = fo.info
+		info.wrap, info.k, info.zeta, info.wave, info.sag = nil, 460, 0.6, 0.7 * (1 - f), 0
+		return p0 + d * 0.2 + side * (2.2 + 2.5 * (1 - f)) + vert * 1.8,
+			p0 + d * 0.7 + side * (1.4 + 1.5 * (1 - f)) + vert * 1,
+			tip, info
+	end
+
 	T.collect = function()
 		if #T.held > 0 then
-			freeHeld(true)
-			playSound("rbxasset://sounds/swordslash.wav", 0.7, 0.8)
+			-- ARREMESSAR: o tentáculo recua (arma o golpe) e só então solta e chicoteia
+			if T.throwT then return end
+			T.throwT, T.bangT = 0, nil
+			for _, h in ipairs(T.held) do
+				if h.st == "carry" or h.st == "pull" then h.st = "wind" end
+			end
+			playSound(Config.SoundPull, 0.6, 0.9)
 			return
 		end
 		local ch, _, hrp = ready()
@@ -4530,8 +4726,23 @@ end
 		local list = nearby(ch, hrp.Position, 35)
 		table.sort(list, function(a, b) return (a.Position - hrp.Position).Magnitude < (b.Position - hrp.Position).Magnitude end)
 		for i = 1, math.min(4, #list) do
-			T.held[i] = { p = list[i], col = list[i].CanCollide }
-			list[i].CanCollide = false
+			local p = list[i]
+			local dist = (p.Position - hrp.Position).Magnitude
+			local soft = clamp(p.AssemblyMass / 400, 0, 1) ^ 0.6 -- 0 leve ... 1 pesado
+			T.held[i] = {
+				p = p, col = p.CanCollide,
+				st = "reach", t = -(i - 1) * 0.07, -- cada tentáculo sai um pouquinho depois do outro
+				dur = clamp(0.16 + dist / 110, 0.2, 0.5),
+				pullDur = clamp(0.28 + dist / 90, 0.3, 0.65),
+				pf = 0, wrap = 0, soft = soft, sagMax = 0.35 + 1.5 * soft,
+				r = clamp(p.Size.Magnitude * 0.28, 0.7, 2.4),
+				extra = math.min(p.Size.Magnitude * 0.3, 6),
+				w = 5.4 / (1 + 0.25 * soft), z = 0.16 + 0.1 * soft, -- pêndulo: freq. e amortecimento
+				sw = Vector3.zero, swv = Vector3.zero, aS = Vector3.zero,
+				tv = hrp.AssemblyLinearVelocity,
+				ph = math.random() * 6.28,
+				info = {},
+			}
 		end
 		if #T.held > 0 then
 			light(true)
@@ -4552,7 +4763,9 @@ end
 		if hit and ((hit.p and hit.p.Parent) or hit.pos) then
 			goal = (hit.p and hit.p.Parent) and hit.p.Position or hit.pos
 		elseif T.held[i] and T.held[i].p.Parent then
-			goal = T.held[i].p.Position
+			return carryPose(T.held[i], i, p0, side, vert, hrp)
+		elseif T.follow[i] then
+			return followPose(i, p0, side, vert, hrp)
 		elseif Z.gl.on then
 			local flap = math.sin(V.t * 4) * 0.5
 			goal = cf.Position + right * sd * (upper and 9 or 6) - look * (upper and 0 or 4) + cf.UpVector * ((upper and 2 or -1) + flap)
@@ -4583,6 +4796,7 @@ end
 	T.reset = function()
 		freeHeld(false)
 		T.hits, T.grip = {}, {}
+		T.follow, T.throwT, T.bangT = {}, nil, nil
 		T.cush, T.cushHit = false, false
 	end
 
@@ -4606,6 +4820,7 @@ end
 	end
 
 	T.guard = function(threat, src, vel)
+		if not T.guardOn then return end
 		local ch, hum, hrp = charParts()
 		if not (V.on and ch and hum and hrp) or hum.Health <= 0 or Dr.ctrl then return end
 		local now = os.clock()
@@ -4662,13 +4877,40 @@ end
 
 	local function step(dt)
 		cbtn.Visible = V.on
+		dbtn.face.Parent.Visible = V.on
 		local ch, hum, hrp = charParts()
 		if not (V.on and ch and hum and hrp) or hum.Health <= 0 or Z.tentHide then
 			if #T.held > 0 then T.reset() end
 			T.hits, T.grip = {}, {}
+			T.follow, T.throwT, T.bangT = {}, nil, nil
 			return
 		end
 		if not Sw.on then T.grip = {} end
+
+		local now = os.clock()
+		local dtS = math.max(dt, 1 / 240)
+
+		-- arremesso: espera o tentáculo armar o golpe, solta e deixa o chicote de follow-through
+		if T.throwT then
+			T.throwT += dt
+			if T.throwT >= 0.9 and not T.bangT then
+				T.bangT = os.clock()
+				playSound(Config.SoundShoot, 1, 0.5)
+				playSound(Config.SoundPull, 1, 0.35)
+			end
+			if T.throwT >= 1.1 then
+				local count, aim = #T.held, aimDir(hrp)
+				T.throwT, T.bangT = nil, nil
+				for _, h in ipairs(T.held) do T.seen[h.p] = os.clock() + 1.5 end
+				freeHeld(true)
+				playSound("rbxasset://sounds/swordslash.wav", 0.7, 0.8)
+				for i = 1, count do T.follow[i] = { t = 0.9, dur = 0.9, aim = aim, info = {} } end
+			end
+		end
+		for i, fo in pairs(T.follow) do
+			fo.t -= dt
+			if fo.t <= 0 then T.follow[i] = nil end
+		end
 
 		for i = #T.held, 1, -1 do
 			local h = T.held[i]
@@ -4677,20 +4919,70 @@ end
 				if p.Parent then p.CanCollide = h.col end
 				table.remove(T.held, i)
 			else
-				-- cada item fica seguro na ponta do seu tentáculo (sem orbitar)
-				local sd = (i % 2 == 0) and 1 or -1
-				local upper = i <= 2
-				local cf = hrp.CFrame
-				local extra = math.min(p.Size.Magnitude * 0.3, 6) -- peça grande fica mais afastada
-				local breathe = math.sin(V.t * 2 + i * 1.7) * 0.35
-				local goal = cf.Position
-					+ cf.RightVector * sd * ((upper and 6.5 or 8.5) + extra)
-					+ cf.UpVector * ((upper and 6 or 1) + breathe + (upper and extra * 0.5 or 0))
-					+ cf.LookVector * (upper and 0.5 or 2)
-				local v = (goal - p.Position) * 16
-				if v.Magnitude > 160 then v = v.Unit * 160 end
-				p.AssemblyLinearVelocity = v + hrp.AssemblyLinearVelocity
-				p.AssemblyAngularVelocity = Vector3.zero
+				h.t += dt
+				if h.st == "reach" then
+					-- a ponta chegou: agarra a peça e começa a puxar
+					if h.t >= h.dur then
+						h.st, h.pf, h.wrap, h.P0 = "pull", 0, 0, p.Position
+						p.CanCollide = false
+						playSound(Config.SoundPull, 0.45, 1.25)
+					end
+				else
+					if h.st == "pull" then
+						h.pf = math.min(h.pf + dt / h.pullDur, 1)
+						h.wrap = math.min(h.wrap + dt / 0.22, 1)
+						if h.pf >= 1 then h.st = "carry" end
+					end
+
+					-- PÊNDULO: a peça balança com a aceleração do ponto de repouso (andar, virar, pular, teia)
+					local H = homeOf(i, hrp, h.extra)
+					if h.lastH and (H - h.lastH).Magnitude < 25 then
+						local vH = (H - h.lastH) / dtS
+						if h.lastVH then
+							local a = (vH - h.lastVH) / dtS
+							if a.Magnitude > 160 then a = a.Unit * 160 end
+							h.aS = h.aS:Lerp(a, 1 - math.exp(-16 * dtS))
+						end
+						h.lastVH = vH
+					else
+						h.lastVH = nil
+					end
+					h.lastH = H
+					h.swv += (-(h.w * h.w) * h.sw - 2 * h.z * h.w * h.swv - h.aS) * dtS
+					h.sw += h.swv * dtS
+					local m = h.sw.Magnitude
+					if m > 4.5 then
+						local nrm = h.sw / m
+						h.sw = nrm * 4.5
+						local out = h.swv:Dot(nrm)
+						if out > 0 then h.swv -= nrm * out end
+					end
+
+					-- a peça fica presa no CENTRO DA ENROLADA (o que o tentáculo realmente está segurando)
+					local stamp = T.tipT[i]
+					local target
+					if stamp and now - stamp < 0.12 then
+						target = T.tip[i]
+						if stamp ~= h.stamp then
+							if h.stamp and h.lastTip then
+								h.tv = h.tv:Lerp((target - h.lastTip) / math.max(stamp - h.stamp, 1 / 120), 0.5)
+							end
+							h.stamp, h.lastTip = stamp, target
+						end
+					else
+						local k = (h.st == "pull") and sm01(h.pf) or 1
+						target = ((h.st == "pull") and h.P0:Lerp(H, k) or H) + h.sw * k
+						h.stamp, h.lastTip = nil, nil
+						h.tv = h.tv:Lerp(hrp.AssemblyLinearVelocity, 0.3)
+					end
+					local vel = (target - p.Position) * 20 + h.tv
+					if vel.Magnitude > 240 then vel = vel.Unit * 240 end
+					p.AssemblyLinearVelocity = vel
+					-- giro leve: a peça inclina junto com o balanço
+					local spin = Vector3.yAxis:Cross(h.swv) * 0.25 + Vector3.yAxis * (math.sin(V.t * 0.9 + h.ph) * 0.6)
+					if spin.Magnitude > 4 then spin = spin.Unit * 4 end
+					p.AssemblyAngularVelocity = spin
+				end
 			end
 		end
 		if #T.held == 0 then
@@ -4702,7 +4994,7 @@ end
 			if h.t <= 0 then T.hits[i] = nil end
 		end
 
-		do -- defesa dos tentáculos: sempre ativa no Venom
+		if T.guardOn then -- defesa dos tentáculos (botão DEFESA liga/desliga)
 			local busy = {}
 			for _, h in ipairs(T.held) do busy[h.p] = true end
 			for _, p in ipairs(nearby(ch, hrp.Position, 18)) do
@@ -8459,7 +8751,9 @@ end
 
 track(UIS.InputBegan:Connect(function(input, gp)
 	if gp or Dr.ctrl then return end
-	if input.KeyCode == Config.SenseKey then safeCall(Z.sn.toggle) end
+	if input.KeyCode == Config.SenseKey then
+		if Z.venom and Z.venom.on and Z.tk and Z.tk.toggleGuard then safeCall(Z.tk.toggleGuard) else safeCall(Z.sn.toggle) end
+	end
 	if input.KeyCode == Config.DodgeKey and Z.sn.on then safeCall(Z.sn.dodge) end
 	if input.KeyCode == Config.DualKey then safeCall(Z.toggle) end
 	if input.KeyCode == Config.GrabKey then safeCall(Z.togglePull) end
@@ -8610,6 +8904,7 @@ end
 			{ "R", p("Teia dupla", "Double Web"), p("Liga ou desliga a variante de teia dupla.", "Turns the double-web variant on or off.") },
 			{ "T", p("Puxar", "Pull"), p("Puxa com a teia o alvo ou objeto mirado.", "Yanks the aimed target or object toward you with a web.") },
 			{ "G", p("Sentido Aranha", "Spider-Sense"), p("Liga ou desliga o sensor de perigo. Ele também ativa sozinho em alta velocidade.", "Toggles the danger sensor. It also switches on by itself at high speed.") },
+			{ "G", p("Defesa (Venom)", "Defense (Venom)"), p("No modo Venom, liga ou desliga a defesa automática dos tentáculos.", "In Venom mode, toggles the tentacles' automatic defense.") },
 			{ "F", p("Esquivar", "Dodge"), p("Desvia de projéteis. Só funciona com o sensor (G) ligado.", "Evades projectiles. Only works with the sense (G) turned on.") },
 			{ "Q", p("Escalar", "Climb"), p("Gruda e anda em paredes. Aperte de novo para soltar.", "Stick to walls and walk on them. Press again to let go.") },
 			{ "Shift", p("Sprint", "Sprint"), p("Liga ou desliga a corrida rápida.", "Toggles fast running.") },

@@ -1,3 +1,4 @@
+-- AVISO: NÃO ADICIONAR COMENTÁRIOS NESTE CÓDIGO.
 local ok0, err0 = xpcall(function()
 
 local Players = game:GetService("Players")
@@ -4146,9 +4147,6 @@ do
 			if not build(ch) then clear() return end
 			Config.WebColor, Config.SprintSpeed = BLACK, 54
 			V.on, V.dir, V.roar = true, 1, 1.6
-			panel.Visible = true
-			cc = Instance.new("ColorCorrectionEffect")
-			cc.Parent = game:GetService("Lighting")
 			playSound(Config.SoundPull, 1, 0.45)
 		else
 			V.on, V.dir = false, -1
@@ -4164,7 +4162,7 @@ do
 
 	V.blast = function()
 		local ch, _, hrp = charParts()
-		if not (V.on and ch) or V.fury < 100 then return end
+		if not (V.on and ch) then return end
 		V.fury, V.burst, V.roar = 0, 0.6, 1
 		playSound(Config.SoundPull, 1, 0.35)
 		playSound(Config.SoundShoot, 1, 0.5)
@@ -4234,14 +4232,6 @@ do
 		end
 		if fire == 1 then V.fury -= dt * 30 end
 		V.fury = clamp(V.fury, 0, 100)
-		fill.Size = UDim2.fromScale(V.fury / 100, 1)
-		title.Text = fire == 1 and "VENOM  •  FOGO!" or (V.fury >= 100 and "EXPLOSÃO PRONTA  [K]" or (V.fury < 15 and "VENOM  •  COM FOME" or "VENOM"))
-		if cc then
-			local hungry = V.fury < 15
-			cc.Brightness = hungry and -0.06 or 0
-			cc.Saturation = hungry and -0.35 or 0
-			cc.Contrast = hungry and 0.12 or 0
-		end
 		if fire == 1 and math.random() < 0.25 then
 			for _, p in ipairs(details) do p.Transparency = 1 end
 		end

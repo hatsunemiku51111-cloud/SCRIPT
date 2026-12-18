@@ -1,3 +1,12 @@
+-- AVISO: NÃO ADICIONE COMENTÁRIOS NESTE SCRIPT.
+
+
+
+
+
+
+
+
 local Players    = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local Debris     = game:GetService("Debris")
@@ -26,6 +35,9 @@ local CONFIG = {
     RaioSimulacao = 1e9,
     Cor = Color3.fromRGB(120, 220, 255),
     Transparencia = 0.35,
+    DistanciaMax = 250,
+    AvisoBarreira = 0.8,
+    CorBarreira = Color3.fromRGB(255, 80, 110),
 }
 
 local BIND = "GhostSoulUpdate"
@@ -366,6 +378,37 @@ local function bodyExtra(s, name, clk)
     return ang(x, y, z), push
 end
 
+local BASE_TINT = Color3.fromRGB(170, 205, 255)
+
+local function overLimit(s, pos)
+    return (pos - s.startCF.Position).Magnitude > CONFIG.DistanciaMax
+end
+
+local function barrierPatch(pos, normal)
+    local life = 0.9
+    local part = holder(life)
+    part.Shape = Enum.PartType.Cylinder
+    part.Material = Enum.Material.Neon
+    part.Color = CONFIG.CorBarreira
+    part.Size = Vector3.new(0.2, 4, 4)
+    part.CFrame = CFrame.lookAt(pos, pos + normal) * CFrame.Angles(0, math.rad(90), 0)
+    animate(life, function(p, e)
+        if not part.Parent then return end
+        local d = 4 + 40 * e
+        part.Size = Vector3.new(0.2, d, d)
+        part.Transparency = 0.35 + 0.65 * p
+    end)
+    burst(pos, 12, 5)
+end
+
+local function barrierFx(s, k, dt)
+    local warn = math.clamp((k - CONFIG.AvisoBarreira) / (1 - CONFIG.AvisoBarreira), 0, 1)
+    s.warn = smooth(s.warn or 0, warn, 6, dt)
+    if s.dome then s.dome.Transparency = 1 - 0.5 * s.warn end
+    if s.color then s.color.TintColor = BASE_TINT:Lerp(CONFIG.CorBarreira, s.warn * 0.6) end
+    if s.beam then s.beam.Color = ColorSequence.new(WHITE, CONFIG.Cor:Lerp(CONFIG.CorBarreira, s.warn)) end
+end
+
 local function isNPC(model)
     local m = model
     while m and m ~= workspace do
@@ -387,15 +430,19 @@ local function findTarget(s)
             end
         end
     end
-    local best, dist = nil, CONFIG.AlcancePossuir
+    local best, dist, blocked = nil, CONFIG.AlcancePossuir, false
     for _, h in ipairs(s.npcs) do
         local r = h.Parent and h.Health > 0 and (h.RootPart or h.Parent.PrimaryPart)
         if r then
             local d = (r.Position - s.pos).Magnitude
-            if d < dist then best, dist = h, d end
+            if d < CONFIG.AlcancePossuir and overLimit(s, r.Position) then
+                blocked = true
+            elseif d < dist then
+                best, dist = h, d
+            end
         end
     end
-    return best
+    return best, best == nil and blocked
 end
 
 local function setMark(s, model)
@@ -650,7 +697,7 @@ local ICONS = {
 
 local function iconFor(text)
     for _, m in ipairs({ { "PERDIDO", "skull" }, { "RECONECTAR", "link" }, { "SPRINT", "bolt" },
-        { "SAIR", "exit" }, { "POSSUIR", "eye" }, { "ALVO", "eye" }, { "VOLT", "back" } }) do
+        { "SAIR", "exit" }, { "POSSUIR", "eye" }, { "ALVO", "eye" }, { "VIS", "eye" }, { "VOLT", "back" } }) do
         if text:find(m[1], 1, true) then return m[2] end
     end
     return "ghost"
@@ -789,12 +836,113 @@ local function scanTarget(model, root)
         #sc > 0 and table.concat(sc, ",") or "nenhum", tostring(aboveAnch))
 end
 
+local btnView
+
+local function endView(s)
+    local v = s and s.view
+    if not v then return end
+    s.view = nil
+    for _, part in ipairs(v.hidden) do
+        if part.Parent then part.LocalTransparencyModifier = 0 end
+    end
+    v.ui:Destroy()
+    s.soul.Parent = workspace
+    local cam = workspace.CurrentCamera
+    if cam then
+        cam.CameraType = Enum.CameraType.Custom
+        cam.CameraSubject = s.camPart
+        cam.FieldOfView = s.fov
+    end
+    btnView.Text = "VISÃO"
+    flash(0.4)
+end
+
+local function blink(v)
+    for _, lid in ipairs(v.lids) do
+        lid.Size = UDim2.fromScale(1, 0.52)
+        TweenService:Create(lid, TweenInfo.new(0.55, Enum.EasingStyle.Sine), { Size = UDim2.fromScale(1, 0) }):Play()
+    end
+end
+
+local function toggleView()
+    local s = S
+    if not s or state ~= "ghost" then return end
+    if s.view then endView(s) return end
+    local hum = findTarget(s)
+    local head = hum and hum.Parent:FindFirstChild("Head")
+    if not head then return end
+
+    local ui = Instance.new("ScreenGui")
+    ui.Name = "GhostViewGUI"
+    ui.ResetOnSpawn = false
+    ui.IgnoreGuiInset = true
+    ui.DisplayOrder = 1
+    pcall(function() ui.ScreenInsets = Enum.ScreenInsets.None end)
+    pcall(function() ui.SafeAreaCompatibility = Enum.SafeAreaCompatibility.None end)
+    ui.Parent = gui.Parent
+
+    local function panel(anchor, pos, size, color)
+        local f = Instance.new("Frame")
+        f.AnchorPoint, f.Position, f.Size = anchor, pos, size
+        f.BackgroundColor3, f.BorderSizePixel = color, 0
+        f.Parent = ui
+        return f
+    end
+
+    for _, e in ipairs({ { 0, 0, 0 }, { 1, 0, 180 }, { 0, 0, 90 }, { 0, 1, -90 } }) do
+        local side = e[3] == 0 or e[3] == 180
+        local f = panel(Vector2.new(e[1], e[2]), UDim2.fromScale(e[1], e[2]),
+            side and UDim2.fromScale(0.22, 1) or UDim2.fromScale(1, 0.22), DARK)
+        local g = Instance.new("UIGradient")
+        g.Rotation = e[3]
+        g.Transparency = NumberSequence.new(0.1, 1)
+        g.Parent = f
+    end
+
+    local lids = {
+        panel(Vector2.new(0, 0), UDim2.fromScale(0, 0), UDim2.fromScale(1, 0), Color3.new()),
+        panel(Vector2.new(0, 1), UDim2.fromScale(0, 1), UDim2.fromScale(1, 0), Color3.new()),
+    }
+    label(ui, UDim2.new(0.5, -150, 0.08, 0), UDim2.fromOffset(300, 34), 30).Text = "Olhos de " .. hum.Parent.Name
+
+    s.view = { hum = hum, head = head, ui = ui, lids = lids, hidden = {}, cf = head.CFrame, t = 0, nextBlink = 4 }
+    for _, d in ipairs(hum.Parent:GetDescendants()) do
+        if d:IsA("BasePart") and (d == head or d:FindFirstAncestorOfClass("Accessory")) then
+            table.insert(s.view.hidden, d)
+        end
+    end
+    if s.mark then setMark(s, nil) end
+    s.soul.Parent = nil
+    s.vel = Vector3.zero
+    btnView.Text = "SAIR DA VISÃO"
+    blink(s.view)
+    flash(0.6)
+end
+
+local function viewFrame(s, dt)
+    local v = s.view
+    if not (v.head.Parent and v.hum.Parent) or v.hum.Health <= 0 then endView(s) return end
+    local cam = workspace.CurrentCamera
+    v.t += dt
+    for _, part in ipairs(v.hidden) do part.LocalTransparencyModifier = 1 end
+    v.cf = v.cf:Lerp(v.head.CFrame, 1 - math.exp(-14 * dt))
+    cam.CameraType = Enum.CameraType.Scriptable
+    cam.CFrame = v.cf * CFrame.new(0, 0.15, -0.35)
+    cam.FieldOfView = smooth(cam.FieldOfView, 82 + math.sin(v.t * 2.4) * 1.5, 6, dt)
+    if v.t >= v.nextBlink then
+        v.nextBlink = v.t + 3 + math.random() * 4
+        blink(v)
+    end
+end
+
 local function possess()
     if state == "possuindo" or state == "entrando" then release() return end
     if state ~= "ghost" then return end
     local s = S
+    endView(s)
     local h = findTarget(s)
     if not h then return end
+    barrierFx(s, 0, 1)
     local r = h.RootPart or h.Parent.PrimaryPart
     local plr = Players:GetPlayerFromCharacter(h.Parent)
     s.target = { hum = h, model = h.Parent, root = r, speed = h.WalkSpeed, anchored = r.Anchored,
@@ -934,7 +1082,22 @@ local function updatePossession(s, hum, dt)
     else
         local fast = sprintOn or UIS:IsKeyDown(Enum.KeyCode.LeftShift)
         t.hum.WalkSpeed = math.max(t.speed, 16) * (fast and 2 or 1)
-        t.hum:Move(hum.MoveDirection, false)
+        local md = hum.MoveDirection
+        local off = t.root.Position - s.startCF.Position
+        local lim = CONFIG.DistanciaMax
+        local dist = off.Magnitude
+        if dist >= lim then
+            local n = off / dist
+            local out = md:Dot(n)
+            if out > 0 then md = md - n * out end
+            md = Vector3.new(md.X, 0, md.Z)
+            if os.clock() - (s.patchAt or 0) > 0.4 then
+                s.patchAt = os.clock()
+                barrierPatch(s.startCF.Position + n * lim, -n)
+            end
+            if dist > lim + 12 then release() return end
+        end
+        t.hum:Move(md, false)
         if s.wantJump then
             s.wantJump = false
             t.hum.Jump = true
@@ -999,6 +1162,8 @@ local function cleanup()
     RunService:UnbindFromRenderStep(BIND)
     local s = S
     if s then endLink(s) end
+    if s then endView(s) end
+    btnView.Visible = false
     S, state = nil, "off"
     sprintOn = false
     if btnSprint then btnSprint.Visible = false end
@@ -1010,7 +1175,7 @@ local function cleanup()
     if s.animate and s.animate.Parent and not s.dead then s.animate.Disabled = false end
     if s.fov and workspace.CurrentCamera then workspace.CurrentCamera.FieldOfView = s.fov end
     if s.stepped then s.stepped:Disconnect() end
-    for _, obj in ipairs({ s.soul, s.camPart, s.cordAtt, s.color }) do
+    for _, obj in ipairs({ s.soul, s.camPart, s.cordAtt, s.color, s.barrier }) do
         if obj then obj:Destroy() end
     end
     if s.root and s.root.Parent and not s.dead then s.root.Anchored = s.wasAnchored end
@@ -1465,6 +1630,21 @@ local function activate()
     S.camPart = camPart
     workspace.CurrentCamera.CameraSubject = camPart
 
+    local barrier = Instance.new("Part")
+    barrier.Anchored, barrier.CanCollide, barrier.CanQuery, barrier.CanTouch = true, false, false, false
+    barrier.Transparency, barrier.Size = 1, Vector3.one
+    barrier.CFrame = CFrame.new(root.Position)
+    barrier.Parent = workspace
+    local dome = Instance.new("SphereHandleAdornment")
+    dome.Adornee = barrier
+    dome.Radius = CONFIG.DistanciaMax
+    dome.Color3 = CONFIG.CorBarreira
+    dome.Transparency = 1
+    dome.ZIndex = 1
+    dome.AlwaysOnTop = false
+    dome.Parent = barrier
+    S.barrier, S.dome = barrier, dome
+
     local color = Instance.new("ColorCorrectionEffect")
     color.Parent = Lighting
     S.color = color
@@ -1597,6 +1777,8 @@ local function activate()
         if not s then return end
         if not (s.root.Parent and s.soulRoot.Parent) or hum.Health <= 0 then cleanup() return end
         s.clock += dt
+        btnView.Visible = state == "ghost"
+        if s.view then viewFrame(s, dt) return end
 
         if state == "voltando" then returnFrame(s, dt) return end
         if state == "morrendo" then deathFrame(s, hum, dt) return end
@@ -1627,9 +1809,9 @@ local function activate()
             end
 
         elseif state == "ghost" then
-            local near = findTarget(s)
+            local near, blocked = findTarget(s)
             setMark(s, near and near.Parent)
-            btnPoss.Text = near and "👁 POSSUIR" or "👁 SEM ALVO"
+            btnPoss.Text = near and "👁 POSSUIR" or blocked and "🚫 BARREIRA" or "👁 SEM ALVO"
 
             local cam = workspace.CurrentCamera
             local camCF = cam.CFrame
@@ -1653,6 +1835,26 @@ local function activate()
 
             s.vel = s.vel:Lerp(dir * maxSpeed, 1 - math.exp(-(moving and 4 or 2.8) * dt))
             s.pos += s.vel * dt
+
+            do
+                local off = s.pos - s.startCF.Position
+                local dist = off.Magnitude
+                local lim = CONFIG.DistanciaMax
+                if dist > lim then
+                    local n = off / dist
+                    s.pos = s.startCF.Position + n * lim
+                    local out = s.vel:Dot(n)
+                    if out > 0 then s.vel -= n * out end
+                    if os.clock() - (s.patchAt or 0) > 0.35 then
+                        s.patchAt = os.clock()
+                        barrierPatch(s.pos, -n)
+                        s.shake = math.max(s.shake, math.clamp(out / 60, 0.1, 0.6))
+                    end
+                    dist = lim
+                end
+                barrierFx(s, dist / lim, dt)
+                s.shake = smooth(s.shake, 0, 6, dt)
+            end
 
             local mag = s.vel.Magnitude
             speed = math.clamp(mag / CONFIG.Velocidade, 0, 1)
@@ -1685,7 +1887,7 @@ local function activate()
         end
 
         s.soulRoot.CFrame = cf
-        s.camPart.CFrame = CFrame.new(cf.Position + Vector3.new(0, 1.5, 0))
+        s.camPart.CFrame = CFrame.new(cf.Position + Vector3.new(0, 1.5, 0) + randomDir() * s.shake)
 
         local j = s.soulJoints
         local idle = 1 - s.move
@@ -1720,6 +1922,8 @@ end
 
 local function comeBack()
     if state ~= "ghost" then return end
+    endView(S)
+    barrierFx(S, 0, 1)
     state = "voltando"
     S.t = 0
     S.fromCF = S.soulRoot.CFrame
@@ -1740,6 +1944,7 @@ end
 gui = Instance.new("ScreenGui")
 gui.Name = "GhostGUI"
 gui.ResetOnSpawn = false
+gui.DisplayOrder = 5
 local ok, hidden = pcall(function() return gethui() end)
 gui.Parent = ok and hidden or player:WaitForChild("PlayerGui")
 
@@ -1762,6 +1967,10 @@ btnPoss = makeButton("👁 POSSUIR", UDim2.fromOffset(140, 54), UDim2.new(1, -15
 btnPoss.Visible = false
 btnPoss.Activated:Connect(possess)
 
+btnView = makeButton("VISÃO", UDim2.fromOffset(140, 54), UDim2.new(1, -156, 0.38, 124))
+btnView.Visible = false
+btnView.Activated:Connect(toggleView)
+
 dbg = Instance.new("TextLabel")
 dbg.Size, dbg.Position = UDim2.fromOffset(190, 200), UDim2.new(1, -206, 0.38, 122)
 dbg.TextWrapped = true
@@ -1778,6 +1987,7 @@ btnMain.Activated:Connect(toggle)
 table.insert(connections, UIS.InputBegan:Connect(function(input, processed)
     if not processed and input.KeyCode == CONFIG.Tecla then toggle() end
     if not processed and input.KeyCode == CONFIG.TeclaPossuir then possess() end
+    if not processed and input.KeyCode == Enum.KeyCode.V then toggleView() end
 end))
 table.insert(connections, UIS.JumpRequest:Connect(function()
     if state == "possuindo" and S and S.target then S.wantJump = true end

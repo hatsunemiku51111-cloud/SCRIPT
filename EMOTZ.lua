@@ -37,12 +37,14 @@ local EMOTES_TOGGLE = {
 	["Braços Cruzados"] = true, ["Deitado de Frente"] = true,
 	Sentar = true, Ajoelhar = true, Dormir = true, Dormir2 = true, Relaxar = true,
 	["Pirulito"] = true, ["Gatinho"] = true, Treino = true, Teleporte = true,
+	["Boquinha M"] = true, ["Boquinha F"] = true,
 }
 
 local EMOTES_IMOVEIS = {
 	Sentido = true, ["Braços Cruzados"] = true, ["Deitado de Frente"] = true,
 	Sentar = true, Ajoelhar = true, Dormir = true, Dormir2 = true, Relaxar = true,
 	["Pirulito"] = true, ["Gatinho"] = true, Treino = true, Kamehameha = true,
+	["Boquinha M"] = true, ["Boquinha F"] = true,
 }
 
 local EMOTES_CORPO = {
@@ -52,7 +54,7 @@ local EMOTES_CORPO = {
 
 local EMOTES_BAIXOS = {
 	Sentar = -1.5, Ajoelhar = -1.2, Dormir = -2.5, Dormir2 = -2.5,
-	["Gatinho"] = -0.9,
+	["Gatinho"] = 0, -- pose já tem a descida embutida (torso pz -1.59); -0.9 afundava membros no chão
 }
 
 local DORMIR = {
@@ -375,32 +377,93 @@ local defaultEmotes = {
 		pernaDir = { x = 0, y = 0, z = 0, px = 0, py = 0, pz = 0 }, pernaEsq = { x = 0, y = 0, z = 0, px = 0, py = 0, pz = 0 }
 	},
 
-	["Gatinho"] = {
-		animado = true, duracao = 1, loop = true, suave = true,
-		usa = { cabeca = true, torso = true, pernas = true },
+	-- DUPLA: EU = "Boquinha M" | BONECO = "Boquinha F"
+	["Boquinha M"] = {
+		animado = true, duracao = 2, loop = true, suave = true,
+		dupla = { parceiro = "Boquinha F", dist = 3, lado = 0, altura = 0, giro = 180, toque = true },
+		usa = { bracoDir = true, bracoEsq = true, cabeca = true, torso = true, pernas = true },
 		frames = {
 			{ t = 0,
+				usa = { bracoDir = true, bracoEsq = true, cabeca = true, torso = true, pernas = true },
+				dir = { x = -11, y = 33, z = 69, px = 0.14, py = -0.11, pz = 0 }, palmaDir = { x = 0, y = 0, z = 0 },
+				dedosDir = { {10,10}, {10,10}, {10,10}, {10,10}, {10,10} }, afastDir = 0,
+				esq = { x = -11, y = -33, z = -69, px = -0.14, py = -0.11, pz = 0 }, palmaEsq = { x = 0, y = 0, z = 0 },
+				dedosEsq = { {10,10}, {10,10}, {10,10}, {10,10}, {10,10} }, afastEsq = 0,
+				cabeca = { x = 37, y = 0, z = 0, px = 0, py = 0, pz = 0 }, torso = { x = -13, y = 0, z = 0, px = 0, py = 0, pz = 0 },
+				pernaDir = { x = -6, y = -18, z = -13, px = 0, py = 0, pz = 0 }, pernaEsq = { x = -6, y = 18, z = 13, px = 0, py = 0, pz = 0 } },
+			{ t = 1,
+				usa = { bracoDir = true, bracoEsq = true, cabeca = true, torso = true, pernas = true },
+				dir = { x = -23, y = 37, z = 88, px = 0, py = -0.4, pz = 0 }, palmaDir = { x = 0, y = 0, z = 0 },
+				dedosDir = { {10,10}, {10,10}, {10,10}, {10,10}, {10,10} }, afastDir = 0,
+				esq = { x = -23, y = -37, z = -88, px = 0, py = -0.4, pz = 0 }, palmaEsq = { x = 0, y = 0, z = 0 },
+				dedosEsq = { {10,10}, {10,10}, {10,10}, {10,10}, {10,10} }, afastEsq = 0,
+				cabeca = { x = 45, y = 0, z = 0, px = 0, py = 0, pz = 0 }, torso = { x = -13, y = 0, z = 0, px = 0, py = 0, pz = 0 },
+				pernaDir = { x = -6, y = -18, z = -13, px = 0, py = 0, pz = 0 }, pernaEsq = { x = -6, y = 18, z = 13, px = 0, py = 0, pz = 0 } },
+		},
+	},
+	-- BONECO = "Boquinha F"
+	["Boquinha F"] = {
+		animado = true, duracao = 2, loop = true, suave = true,
+		parceiroDe = "Boquinha M",
+		usa = { bracoDir = true, bracoEsq = true, cabeca = true, torso = true, pernas = true },
+		frames = {
+			{ t = 0,
+				usa = { bracoDir = true, bracoEsq = true, cabeca = true, torso = true, pernas = true },
+				dir = { x = -4, y = 21, z = 73, px = 0, py = 0, pz = 0 }, palmaDir = { x = 0, y = 0, z = 0 },
+				dedosDir = { {10,10}, {10,10}, {10,10}, {10,10}, {10,10} }, afastDir = 0,
+				esq = { x = -4, y = -21, z = -73, px = 0, py = 0, pz = 0 }, palmaEsq = { x = 0, y = 0, z = 0 },
+				dedosEsq = { {10,10}, {10,10}, {10,10}, {10,10}, {10,10} }, afastEsq = 0,
+				cabeca = { x = 25, y = 0, z = 0, px = 0, py = 0, pz = 0 }, torso = { x = -13, y = 0, z = 0, px = 0, py = -1.19, pz = -1.5 },
+				pernaDir = { x = -1, y = 19, z = -100, px = 0.3, py = -0.08, pz = 0 }, pernaEsq = { x = -1, y = -19, z = 100, px = -0.3, py = -0.08, pz = 0 } },
+			{ t = 1,
+				usa = { bracoDir = true, bracoEsq = true, cabeca = true, torso = true, pernas = true },
+				dir = { x = -4, y = 21, z = 95, px = 0, py = 0, pz = -0.13 }, palmaDir = { x = 0, y = 0, z = 0 },
+				dedosDir = { {10,10}, {10,10}, {10,10}, {10,10}, {10,10} }, afastDir = 0,
+				esq = { x = -4, y = -21, z = -95, px = 0, py = 0, pz = -0.13 }, palmaEsq = { x = 0, y = 0, z = 0 },
+				dedosEsq = { {10,10}, {10,10}, {10,10}, {10,10}, {10,10} }, afastEsq = 0,
+				cabeca = { x = 25, y = 0, z = 0, px = 0, py = 0, pz = 0 }, torso = { x = 2, y = 0, z = 0, px = 0, py = -1.19, pz = -1.78 },
+				pernaDir = { x = -1, y = 19, z = -88, px = 0.71, py = 0.24, pz = 0 }, pernaEsq = { x = -1, y = -19, z = 88, px = -0.71, py = 0.24, pz = 0 } },
+		},
+	},
+
+	["Gatinho"] = {
+		animado = true, duracao = 1, loop = true, suave = false,
+		usa = { bracoDir = true, bracoEsq = true, cabeca = true, torso = true, pernas = true },
+		frames = {
+			{ t = 0,
+				usa = { bracoDir = true, bracoEsq = true, cabeca = true, torso = true, pernas = true },
 				dir = { x = -82, y = -106, z = 74, px = 0.78, py = 0.58, pz = 0.25 }, palmaDir = { x = 0, y = 0, z = -8 },
 				dedosDir = { {90,79,0,23,-50,0,0,0}, {90,90,8,2,54,0,0,0}, {90,90,1,1,38,0,0,0}, {90,90,1,4,37,0,0,0}, {90,90,0,6,43,0,0,0} }, afastDir = 0,
 				esq = { x = -82, y = 106, z = -74, px = -0.78, py = 0.58, pz = 0.25 }, palmaEsq = { x = 0, y = 0, z = 8 },
 				dedosEsq = { {90,79,0,23,-50,0,0,0}, {90,90,8,2,54,0,0,0}, {90,90,1,1,38,0,0,0}, {90,90,1,4,37,0,0,0}, {90,90,0,6,43,0,0,0} }, afastEsq = 0,
-				cabeca = { x = -109, y = 0, z = 0, px = 0, py = 0, pz = 0.35 }, torso = { x = 115, y = 0, z = -1, px = 0, py = 0, pz = -0.74 },
+				cabeca = { x = -109, y = 0, z = 0, px = 0, py = 0, pz = 0.35 }, torso = { x = 115, y = 0, z = -1, px = 0, py = 0, pz = -1.59 },
 				pernaDir = { x = -15, y = -9, z = 117, px = -0.14, py = -0.18, pz = 0.19 }, pernaEsq = { x = -15, y = 9, z = -117, px = 0.14, py = -0.18, pz = 0.19 } },
-			{ t = 0.5,
+			{ t = 0.48,
+				usa = { bracoDir = true, bracoEsq = true, cabeca = true, torso = true, pernas = true },
+				dir = { x = -82, y = -106, z = 74, px = 0.78, py = 0.58, pz = 0.25 }, palmaDir = { x = 0, y = 0, z = -8 },
+				dedosDir = { {90,79,0,23,-50,0,0,0}, {90,90,8,2,54,0,0,0}, {90,90,1,1,38,0,0,0}, {90,90,1,4,37,0,0,0}, {90,90,0,6,43,0,0,0} }, afastDir = 0,
+				esq = { x = -82, y = 106, z = -74, px = -0.78, py = 0.58, pz = 0.25 }, palmaEsq = { x = 0, y = 0, z = 8 },
+				dedosEsq = { {90,79,0,23,-50,0,0,0}, {90,90,8,2,54,0,0,0}, {90,90,1,1,38,0,0,0}, {90,90,1,4,37,0,0,0}, {90,90,0,6,43,0,0,0} }, afastEsq = 0,
+				cabeca = { x = -109, y = 0, z = 0, px = 0, py = 0, pz = 0.35 }, torso = { x = 115, y = 0, z = -1, px = 0, py = 0, pz = -1.59 },
+				pernaDir = { x = -15, y = -9, z = 117, px = -0.14, py = -0.18, pz = 0.19 }, pernaEsq = { x = -15, y = 9, z = -117, px = 0.14, py = -0.18, pz = 0.19 } },
+			{ t = 0.51,
+				usa = { bracoDir = true, bracoEsq = true, cabeca = true, torso = true, pernas = true },
 				dir = { x = -90, y = -119, z = 92, px = 0.75, py = 0.85, pz = 0.25 }, palmaDir = { x = 0, y = 0, z = -8 },
 				dedosDir = { {90,79,0,23,-50,0,0,0}, {90,90,8,2,54,0,0,0}, {90,90,1,1,38,0,0,0}, {90,90,1,4,37,0,0,0}, {90,90,0,6,43,0,0,0} }, afastDir = 0,
 				esq = { x = -90, y = 119, z = -92, px = -0.75, py = 0.85, pz = 0.25 }, palmaEsq = { x = 0, y = 0, z = 8 },
 				dedosEsq = { {90,79,0,23,-50,0,0,0}, {90,90,8,2,54,0,0,0}, {90,90,1,1,38,0,0,0}, {90,90,1,4,37,0,0,0}, {90,90,0,6,43,0,0,0} }, afastEsq = 0,
-				cabeca = { x = -109, y = 0, z = 0, px = 0, py = 0, pz = 0.35 }, torso = { x = 120.99, y = 0, z = -1, px = 0, py = -0.28, pz = -0.74 },
+				cabeca = { x = -109, y = 0, z = 0, px = 0, py = 0, pz = 0.35 }, torso = { x = 120.99, y = 0, z = -1, px = 0, py = -0.28, pz = -1.6 },
 				pernaDir = { x = -15, y = -9, z = 114.01, px = -0.01, py = -0.18, pz = 0.19 }, pernaEsq = { x = -15, y = 9, z = -114.01, px = 0.01, py = -0.18, pz = 0.19 } },
 		},
 	},
 
 	["Treino"] = {
 		animado = true, duracao = 1, loop = true, suave = true,
-		usa = { cabeca = true, torso = true, pernas = true },
+		dupla = { parceiro = "Gatinho", dist = 2.5, lado = 0, altura = 0, giro = 0, toque = true },
+		usa = { bracoDir = true, bracoEsq = true, cabeca = true, torso = true, pernas = true },
 		frames = {
 			{ t = 0,
+				usa = { bracoDir = true, bracoEsq = true, cabeca = true, torso = true, pernas = true },
 				dir = { x = -4, y = 27, z = 50, px = -0.06, py = -0.22, pz = 0.1 }, palmaDir = { x = 0, y = 0, z = 0 },
 				dedosDir = { {17,20,0,-14,-64,0,0,0}, {10,17,0,-11,41,0,0,0}, {10,22,-8,-4,39,0,0,0}, {10,34,-16,-11,0,0,0,0}, {10,28,-20,-13,-17,0,0,0} }, afastDir = 0,
 				esq = { x = -4, y = -27, z = -50, px = 0.06, py = -0.22, pz = 0.1 }, palmaEsq = { x = 0, y = 0, z = 0 },
@@ -408,6 +471,7 @@ local defaultEmotes = {
 				cabeca = { x = -17, y = 0, z = 0, px = 0, py = 0, pz = 0 }, torso = { x = 20, y = 0, z = 0, px = 0, py = 0, pz = 0 },
 				pernaDir = { x = -1, y = 1, z = 31, px = 0.02, py = -0.01, pz = 0 }, pernaEsq = { x = -1, y = -1, z = -31, px = -0.02, py = -0.01, pz = 0 } },
 			{ t = 0.5,
+				usa = { bracoDir = true, bracoEsq = true, cabeca = true, torso = true, pernas = true },
 				dir = { x = -1, y = 33, z = 22, px = 0, py = -0.26, pz = 0 }, palmaDir = { x = 0, y = 0, z = 0 },
 				dedosDir = { {10,34,0,0,-71,0,0,0}, {10,26,0,0,35,0,0,0}, {10,22,0,0,27,0,0,0}, {10,34,-25,-7,0,0,0,0}, {10,36,-28,-4,-19,0,0,0} }, afastDir = 0,
 				esq = { x = -1, y = -33, z = -22, px = 0, py = -0.26, pz = 0 }, palmaEsq = { x = 0, y = 0, z = 0 },
@@ -1423,7 +1487,7 @@ local function atualizarEmotesAnimados()
 	end
 	for nome, d in pairs(defaultEmotes) do
 		if d.animado and d.frames and #d.frames > 0 then
-			local tempo = agora - ((nome == currentEmote) and emoteAnimInicio or 0)
+			local tempo = agora - (((nome == currentEmote) or (d.parceiroDe ~= nil and d.parceiroDe == currentEmote)) and emoteAnimInicio or 0)
 			if nome == "Gatinho" then
 				tempo = gatoSync.inicio and gatoSync.fase or 0
 			elseif nome == "Treino" then
@@ -1542,7 +1606,7 @@ do
 		listar = function()
 			local n = {}
 			for nome, d in pairs(defaultEmotes) do
-				if type(d) == "table" and (d.dir or d.frames) and not d.loco then n[#n + 1] = nome end
+				if type(d) == "table" and (d.dir or d.frames) and not d.loco and not d.parceiroDe then n[#n + 1] = nome end
 			end
 			table.sort(n)
 			return n
@@ -1755,28 +1819,30 @@ local function fixaNoMundo(c0, T, D)
 	return c0:Inverse() * R * D:Inverse() * R:Inverse() * c0 * T
 end
 
-local function calcularPoseCustom()
+local function calcularPoseCustom(src, cfg)
+	src = src or customPose
+	cfg = cfg or animConfig
 	local P = poseVazia()
-	if animConfig.direita then
+	if cfg.direita then
 		P.wR = 1
-		P.R = cfBraco(customPose.direita.braco)
+		P.R = cfBraco(src.direita.braco)
 	end
-	if animConfig.esquerda then
+	if cfg.esquerda then
 		P.wL = 1
-		P.L = cfBraco(customPose.esquerda.braco)
+		P.L = cfBraco(src.esquerda.braco)
 	end
-	if animConfig.cabeca then
+	if cfg.cabeca then
 		P.wN = 1
-		P.N = cfRot(customPose.cabeca)
+		P.N = cfRot(src.cabeca)
 	end
-	if animConfig.torso then
+	if cfg.torso then
 		P.wB = 1
-		P.B = cfPerna(customPose.torso)
+		P.B = cfPerna(src.torso)
 	end
-	if animConfig.pernas then
+	if cfg.pernas then
 		P.wP = 1
-		P.PR = cfPerna(customPose.pernaDir)
-		P.PL = cfPerna(customPose.pernaEsq)
+		P.PR = cfPerna(src.pernaDir)
+		P.PL = cfPerna(src.pernaEsq)
 	end
 	return P
 end
@@ -4798,6 +4864,34 @@ T.Icones = (function()
 			{"l",17.4,6.8,20,4.2,1.8,"grn","T0.8","grnO"},
 			{"l",16.4,7.4,18.2,9.2,0.7,"grnD","D",false},
 		},
+		["Boquinha M"] = {
+			{"c",12,12,22.6,"blue",0.9,"blueO"},
+			{"a",12,12,9.6,20,95,1.7,"blueD",false,false},
+			{"a",12,12,9.6,205,250,1.2,"blueL",false,false},
+			{"l",12,10,12,16,3,"wh","T0.8","blueO"},
+			{"l",12,11.2,7.6,14.4,2.2,"wh","T0.8","blueO"},
+			{"l",12,11.2,16.4,14.4,2.2,"wh","T0.8","blueO"},
+			{"l",12,16,9.8,20.4,2.4,"wh","T0.8","blueO"},
+			{"l",12,16,14.2,20.4,2.4,"wh","T0.8","blueO"},
+			{"c",12,6.6,5,"wh","T0.8","blueO"},
+			{"l",10.4,6.4,10.4,6.5,1,"dk","D",false},
+			{"l",13.6,6.4,13.6,6.5,1,"dk","D",false},
+		},
+		["Boquinha F"] = {
+			{"c",12,12,22.6,"pink",0.9,"pinkO"},
+			{"a",12,12,9.6,20,95,1.7,"pinkD",false,false},
+			{"a",12,12,9.6,205,250,1.2,"pinkL",false,false},
+			{"l",12,13.2,12,18,3,"wh","T0.8","pinkO"},
+			{"l",12,14.2,8,16.8,2.2,"wh","T0.8","pinkO"},
+			{"l",12,14.2,16,16.8,2.2,"wh","T0.8","pinkO"},
+			{"l",12,18,8.6,20.6,2.4,"wh","T0.8","pinkO"},
+			{"l",12,18,15.4,20.6,2.4,"wh","T0.8","pinkO"},
+			{"c",12,10.2,5,"wh","T0.8","pinkO"},
+			{"c",9.4,7.8,2.6,"pinkD","T0.6","pinkO"},
+			{"c",14.6,7.8,2.6,"pinkD","T0.6","pinkO"},
+			{"l",10.6,10,10.6,10.1,1,"dk","D",false},
+			{"l",13.4,10,13.4,10.1,1,"dk","D",false},
+		},
 		["Teleporte"] = {
 			{"r",1.4,1.4,21.2,21.2,6.4,"purD",0.9,"purO"},
 			{"r",1.4,1.4,21.2,18.4,6.4,"pur",0,false},
@@ -5354,6 +5448,8 @@ local EMOTES = {
 	{ nome = "Pirulito", icone = "🍭", cat = "Extra", toggle = true },
 	{ nome = "Gatinho", icone = "🐱", cat = "Extra", toggle = true },
 	{ nome = "Treino", icone = "🏋️", cat = "Extra", toggle = true },
+	{ nome = "Boquinha M", icone = "🕺", cat = "Extra", toggle = true },
+	{ nome = "Boquinha F", icone = "💃", cat = "Extra", toggle = true },
 	{ nome = "Kamehameha", icone = "🌀", cat = "Habilidades", toggle = true },
 	{ nome = "Teleporte", icone = "✨", cat = "Habilidades", toggle = true },
 	{ nome = "Lapse Azul", icone = "🔵", cat = "Habilidades", toggle = true },
@@ -10526,7 +10622,7 @@ closeDevBtn.MouseButton1Click:Connect(fecharDev)
 trocarBtn.MouseButton1Click:Connect(function() DevSelector.Visible = true end)
 
 do
-	local TL_W, TL_H = 380, 202
+	local TL_W, TL_H = 380, 268
 	local anim = {
 		nome = "MinhaAnimacao",
 		duracao = 2,
@@ -10536,7 +10632,22 @@ do
 		tempo = 0,
 		tocando = false,
 		sel = nil,
+		dupla = { ativo = false, edit = "eu", dist = 3, lado = 0, altura = 0, giro = 180, toque = false, zx = 0, zy = 0, zd = 0, zr = 0 },
 	}
+
+	local DUA = {}
+
+	local function chavePose()
+		return "pose"
+	end
+
+	local function chaveUsa()
+		return "usa"
+	end
+
+	local function usaDe(k)
+		return k[chaveUsa()] or k.usa
+	end
 
 	local TLWin = frame({
 		Name = "AnimadorTL", AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -12, 1, -12), Size = UDim2.fromOffset(TL_W, TL_H),
@@ -10547,7 +10658,7 @@ do
 
 	local tlHead = frame({ BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 34), Parent = TLWin })
 	makeDraggable(TLWin, tlHead)
-	txt({ Text = "ANIMADOR", Font = F.GothamBold, TextSize = 11, TextColor3 = T.warn, Position = UDim2.fromOffset(14, 10), Size = UDim2.fromOffset(100, 14), Parent = tlHead })
+	local tlTitulo = txt({ Text = "ANIMADOR", Font = F.GothamBold, TextSize = 11, TextColor3 = T.warn, Position = UDim2.fromOffset(14, 10), Size = UDim2.fromOffset(76, 14), Parent = tlHead })
 	local info = txt({ Text = "0 keys", TextSize = 10, TextColor3 = T.dim, TextXAlignment = CENTER, Position = UDim2.fromOffset(144, 125), Size = UDim2.fromOffset(40, 14), ZIndex = 3, Parent = TLWin })
 
 	local function caixa(props)
@@ -10615,6 +10726,8 @@ do
 	local function rigFechar()
 		rigMenu.Visible = false
 		if VEL.menu then VEL.menu.Visible = false end
+		if VEL.dupMenu then VEL.dupMenu.Visible = false end
+		if VEL.impMenu then VEL.impMenu.Visible = false end
 		rigCatcher.Visible = false
 	end
 	local function rigAbrir()
@@ -10693,8 +10806,8 @@ do
 		return r
 	end
 
-	local function suavizar(u)
-		if anim.suave then return u * u * (3 - 2 * u) end
+	local function suavizar(u, C)
+		if (C or anim).suave then return u * u * (3 - 2 * u) end
 		return u
 	end
 
@@ -10702,27 +10815,33 @@ do
 		table.sort(anim.keys, function(a, b) return a.t < b.t end)
 	end
 
-	local function poseEm(tempo)
-		local ks = anim.keys
+	local function poseDaKey(k, ch)
+		return k[ch] or k.pose
+	end
+
+	local function poseEm(tempo, ch, C)
+		ch = ch or chavePose()
+		C = C or anim
+		local ks = C.keys
 		local n = #ks
 		if n == 0 then return nil end
-		if n == 1 or tempo <= ks[1].t then return ks[1].pose end
+		if n == 1 or tempo <= ks[1].t then return poseDaKey(ks[1], ch) end
 		local ultimo = ks[n]
 		if tempo >= ultimo.t then
-			if anim.loop and anim.duracao > ultimo.t + 0.001 then
-				local u = clamp((tempo - ultimo.t) / (anim.duracao - ultimo.t), 0, 1)
-				return lerpTab(ultimo.pose, ks[1].pose, suavizar(u))
+			if C.loop and C.duracao > ultimo.t + 0.001 then
+				local u = clamp((tempo - ultimo.t) / (C.duracao - ultimo.t), 0, 1)
+				return lerpTab(poseDaKey(ultimo, ch), poseDaKey(ks[1], ch), suavizar(u, C))
 			end
-			return ultimo.pose
+			return poseDaKey(ultimo, ch)
 		end
 		for i = 1, n - 1 do
 			local a, b = ks[i], ks[i + 1]
 			if tempo >= a.t and tempo <= b.t then
 				local u = (tempo - a.t) / math.max(b.t - a.t, 0.0001)
-				return lerpTab(a.pose, b.pose, suavizar(u))
+				return lerpTab(poseDaKey(a, ch), poseDaKey(b, ch), suavizar(u, C))
 			end
 		end
-		return ultimo.pose
+		return poseDaKey(ultimo, ch)
 	end
 
 	local function aplicarPose(p)
@@ -10764,20 +10883,24 @@ do
 		end
 	end
 
-	local function keyBase(tempo)
-		local base = anim.keys[1]
-		for _, k in ipairs(anim.keys) do
+	local function keyBase(tempo, C)
+		local ks = (C or anim).keys
+		local base = ks[1]
+		for _, k in ipairs(ks) do
 			if k.t <= tempo + 0.001 then base = k end
 		end
 		return base
 	end
+
+	local function completarKey() end
 
 	local function sincronizarUsa()
 		if anim.tocando then return end
 		local k = keyExata(anim.tempo)
 		if not k then return end
 		local u = usaDosChips()
-		if not usaIgual(k.usa, u) then k.usa = u end
+		local cu = chaveUsa()
+		if not usaIgual(k[cu], u) then k[cu] = u end
 	end
 
 	sincronizarUsaAnim = sincronizarUsa
@@ -10917,6 +11040,7 @@ do
 		info.Text = #anim.keys .. (#anim.keys == 1 and " key" or " keys")
 		durLbl.Text = string.format("/ %.2fs", anim.duracao)
 		durBox.Text = string.format("%.1fs", anim.duracao)
+		if DUA.pintarInfo then DUA.pintarInfo() end
 	end
 
 	VEL.redesenhar = desenhar
@@ -10940,11 +11064,11 @@ do
 		aplicarPose(poseEm(anim.tempo))
 		local ke = keyExata(anim.tempo)
 		if ke then
-			aplicarUsaNosChips(ke.usa)
+			aplicarUsaNosChips(usaDe(ke))
 			VEL.aplicar(ke.vel)
 		elseif anim.tocando then
 			local kb = keyBase(anim.tempo)
-			if kb then aplicarUsaNosChips(kb.usa) VEL.aplicar(kb.vel) end
+			if kb then aplicarUsaNosChips(usaDe(kb)) VEL.aplicar(kb.vel) end
 		end
 		do
 			local kv = ke or keyBase(anim.tempo)
@@ -10952,6 +11076,7 @@ do
 		end
 		cursor.Position = UDim2.fromScale(clamp(anim.tempo / anim.duracao, 0, 1), 0.5)
 		timeBox.Text = string.format("%.2f", anim.tempo)
+		DUA.atualizarPrevia()
 		if reconstruir then rebuildTab() end
 	end
 
@@ -11054,13 +11179,17 @@ do
 			if math.abs(k.t - t) < 0.02 then existente = k end
 		end
 		if existente then
-			existente.pose = copiaProfunda(customPose)
-			existente.usa = usaDosChips()
+			existente[chavePose()] = copiaProfunda(customPose)
+			existente[chaveUsa()] = usaDosChips()
 			existente.vel = VEL.v
 			existente.itensVis = ItensEmote.visNorm(customPose.itensVis)
+			completarKey(existente, t)
 			anim.sel = existente
 		else
-			local k = { t = t, pose = copiaProfunda(customPose), usa = usaDosChips(), vel = VEL.v, itensVis = ItensEmote.visNorm(customPose.itensVis) }
+			local k = { t = t, vel = VEL.v, itensVis = ItensEmote.visNorm(customPose.itensVis) }
+			k[chavePose()] = copiaProfunda(customPose)
+			k[chaveUsa()] = usaDosChips()
+			completarKey(k, t)
 			table.insert(anim.keys, k)
 			ordenar()
 			anim.sel = k
@@ -11109,7 +11238,7 @@ do
 	copyBtn.MouseButton1Click:Connect(function()
 		local fonte = anim.sel
 		if not fonte or not table.find(anim.keys, fonte) then fonte = keyNoTempo(anim.tempo) end
-		clipPose = copiaProfunda(fonte and fonte.pose or customPose)
+		clipPose = copiaProfunda(fonte and (fonte[chavePose()] or fonte.pose) or customPose)
 		pasteBtn.TextColor3 = T.ok
 		copyBtn.Text = "Copiado"
 		T.Icones.lado(copyBtn, "_check", 16, 2, 19)
@@ -11126,12 +11255,16 @@ do
 		local t = math.floor(anim.tempo * 100 + 0.5) / 100
 		local k = keyNoTempo(t)
 		if k then
-			k.pose = copiaProfunda(clipPose)
-			k.usa = usaDosChips()
+			k[chavePose()] = copiaProfunda(clipPose)
+			k[chaveUsa()] = usaDosChips()
 			k.vel = VEL.v
 			k.itensVis = ItensEmote.visNorm(customPose.itensVis)
+			completarKey(k, t)
 		else
-			k = { t = t, pose = copiaProfunda(clipPose), usa = usaDosChips(), vel = VEL.v, itensVis = ItensEmote.visNorm(customPose.itensVis) }
+			k = { t = t, vel = VEL.v, itensVis = ItensEmote.visNorm(customPose.itensVis) }
+			k[chavePose()] = copiaProfunda(clipPose)
+			k[chaveUsa()] = usaDosChips()
+			completarKey(k, t)
 			table.insert(anim.keys, k)
 			ordenar()
 		end
@@ -11139,6 +11272,545 @@ do
 		desenhar()
 		irPara(t, true)
 	end)
+
+	local duplaBtn = btn({ Text = "Dupla", Font = F.GothamBold, TextSize = 11, Position = UDim2.fromOffset(12, 198), Size = UDim2.fromOffset(84, 28), Parent = TLWin }, { round(8) })
+	local editBtn = btn({ Text = "Editando: Eu", Font = F.GothamBold, TextSize = 11, Position = UDim2.fromOffset(100, 198), Size = UDim2.fromOffset(156, 28), Parent = TLWin }, { round(8) })
+	local posBtn = btn({ Text = "Posição", Font = F.GothamBold, TextSize = 11, Position = UDim2.fromOffset(260, 198), Size = UDim2.fromOffset(108, 28), Parent = TLWin }, { round(8) })
+	DUA.importBtn = btn({ Text = "Importar", Font = F.GothamBold, TextSize = 11, Position = UDim2.fromOffset(12, 232), Size = UDim2.fromOffset(84, 28), Parent = TLWin }, { round(8) })
+	DUA.infoPar = txt({ Text = "", TextSize = 10, TextColor3 = T.dim, TextTruncate = Enum.TextTruncate.AtEnd, Position = UDim2.fromOffset(104, 238), Size = UDim2.fromOffset(264, 16), Parent = TLWin })
+	for _, b in ipairs({ duplaBtn, editBtn, posBtn, DUA.importBtn }) do hoverFX(b, T.surface2, T.surface3) end
+
+	DUA.CAMPOS = { "nome", "duracao", "loop", "suave", "keys", "tempo", "sel", "loco", "locoProps", "locoSuave", "origem", "base" }
+
+	function DUA.nova()
+		return { ativo = false, edit = "eu", dist = 3, lado = 0, altura = 0, giro = 180, toque = false, zx = 0, zy = 0, zd = 0, zr = 0, outro = nil }
+	end
+
+	function DUA.snap()
+		local c = {}
+		for _, f in ipairs(DUA.CAMPOS) do c[f] = anim[f] end
+		return c
+	end
+
+	function DUA.aplicar(c)
+		for _, f in ipairs(DUA.CAMPOS) do anim[f] = c[f] end
+	end
+
+	function DUA.ctxEu()
+		local d = anim.dupla
+		if d.edit == "par" and d.outro then return d.outro end
+		return anim
+	end
+
+	function DUA.ctxPar()
+		local d = anim.dupla
+		if d.edit == "par" then return anim end
+		return d.outro
+	end
+
+	function DUA.nomeParceiro()
+		local pc = DUA.ctxPar()
+		local o = pc and pc.origem
+		local eu = DUA.ctxEu().nome
+		if o and o ~= eu and defaultEmotes[o] and not defaultEmotes[o].parceiroDe then return o end
+		return eu .. " (P2)"
+	end
+
+	function DUA.pintarInfo()
+		local d = anim.dupla
+		local pc = DUA.ctxPar()
+		if d.ativo and pc then
+			local src = pc.origem and (" de " .. pc.origem) or ""
+			DUA.infoPar.Text = string.format("Boneco%s: %d keys, %.1fs", src, #pc.keys, pc.duracao)
+		elseif d.ativo then
+			DUA.infoPar.Text = "Boneco vazio: use Importar ou grave keys"
+		else
+			DUA.infoPar.Text = "Ative a Dupla pra animar o boneco"
+		end
+	end
+
+	function DUA.pintar()
+		local d = anim.dupla
+		local par = d.ativo and d.edit == "par"
+		duplaBtn.TextColor3 = d.ativo and T.ok or T.dim
+		if d.ativo then T.Icones.direita(duplaBtn, "_check", 12, 2, 8) else T.Icones.limpar(duplaBtn) end
+		editBtn.Text = (d.edit == "par") and "Editando: Boneco" or "Editando: Eu"
+		editBtn.TextColor3 = d.ativo and ((d.edit == "par") and T.warn or T.ok) or T.dim
+		posBtn.TextColor3 = d.ativo and T.text or T.dim
+		DUA.importBtn.TextColor3 = d.ativo and T.text or T.dim
+		tlTitulo.Text = par and "BONECO" or "ANIMADOR"
+		tlTitulo.TextColor3 = par and T.ok or T.warn
+		nomeBox.TextEditable = not par
+		DUA.pintarInfo()
+	end
+
+	function DUA.resetar()
+		anim.dupla = DUA.nova()
+		if KAME.DUPLA then KAME.DUPLA.previa = nil end
+		DUA.pintar()
+	end
+
+	function DUA.espelhar(p)
+		local function invRot(t)
+			return { x = t.x, y = 0 - t.y, z = 0 - t.z, px = 0 - (t.px or 0), py = t.py or 0, pz = t.pz or 0 }
+		end
+		local function lado(h)
+			local o = { braco = invRot(h.braco), palma = { x = h.palma.x, y = 0 - h.palma.y, z = 0 - h.palma.z }, dedos = {}, afastamento = h.afastamento or 0 }
+			for i = 1, 5 do o.dedos[i] = copiaDedo(h.dedos[i]) end
+			return o
+		end
+		return {
+			direita = lado(p.esquerda), esquerda = lado(p.direita),
+			cabeca = invRot(p.cabeca), torso = invRot(p.torso),
+			pernaDir = invRot(p.pernaEsq), pernaEsq = invRot(p.pernaDir),
+		}
+	end
+
+	function DUA.frameParaPose(f)
+		local function lado(braco, palma, dedos, afast)
+			local h = { braco = copiaPerna(braco), palma = copia3(palma), dedos = {}, afastamento = afast or 0 }
+			for i = 1, 5 do h.dedos[i] = copiaDedo(dedos and dedos[i]) end
+			return h
+		end
+		return {
+			direita = lado(f.dir, f.palmaDir, f.dedosDir, f.afastDir),
+			esquerda = lado(f.esq, f.palmaEsq, f.dedosEsq, f.afastEsq),
+			cabeca = copiaPerna(f.cabeca),
+			torso = copiaPerna(f.torso),
+			pernaDir = copiaPerna(f.pernaDir),
+			pernaEsq = copiaPerna(f.pernaEsq),
+		}
+	end
+
+	function DUA.ctxDeEmote(d, nome, origem)
+		local estatico = not (d.frames and #d.frames > 0)
+		local fontes = estatico and { d } or d.frames
+		local usaEstatico = {
+			bracoDir = true, bracoEsq = true,
+			cabeca = naoZero(copiaPerna(d.cabeca)), torso = naoZero(copiaPerna(d.torso)),
+			pernas = naoZero(copiaPerna(d.pernaDir)) or naoZero(copiaPerna(d.pernaEsq)),
+		}
+		local keys = {}
+		for _, f in ipairs(fontes) do
+			keys[#keys + 1] = {
+				t = estatico and 0 or (f.t or 0),
+				pose = DUA.frameParaPose(f),
+				usa = USA.norm(f.usa) or USA.norm(estatico and (d.usa or usaEstatico) or d.usa) or USA.norm({}),
+			}
+		end
+		table.sort(keys, function(a, b) return a.t < b.t end)
+		local ctx = {
+			nome = nome, duracao = estatico and 2 or (d.duracao or 1), loop = estatico or d.loop == true, suave = d.suave == true,
+			keys = keys, tempo = 0, sel = keys[1], origem = origem,
+		}
+		if origem then
+			local refs = {}
+			for i, k in ipairs(keys) do refs[i] = { k = k, t = k.t, pose = k.pose, usa = k.usa } end
+			ctx.base = { duracao = ctx.duracao, loop = ctx.loop, suave = ctx.suave, refs = refs }
+		end
+		return ctx
+	end
+
+	function DUA.intacto(c)
+		local b = c and c.base
+		if not (b and c.origem) then return false end
+		if c.duracao ~= b.duracao or c.loop ~= b.loop or c.suave ~= b.suave or #c.keys ~= #b.refs then return false end
+		for i, r in ipairs(b.refs) do
+			local k = c.keys[i]
+			if not k or k ~= r.k or k.t ~= r.t or k.pose ~= r.pose or k.usa ~= r.usa then return false end
+		end
+		return true
+	end
+
+	DUA.PRESET = {
+		Gatinho = { dist = 2.5, lado = 0, altura = 0, giro = 0 },
+		Treino = { dist = -2.5, lado = 0, altura = 0, giro = 0 },
+	}
+
+	function DUA.copiaDoEu(espelhado)
+		sincronizarUsa()
+		local eu = DUA.ctxEu()
+		local keys = {}
+		for i, k in ipairs(eu.keys) do
+			local u = USA.norm(k.usa) or USA.norm(usaDosChips())
+			local pose = copiaProfunda(k.pose)
+			if espelhado then
+				pose = DUA.espelhar(pose)
+				u = { bracoDir = u.bracoEsq, bracoEsq = u.bracoDir, cabeca = u.cabeca, torso = u.torso, pernas = u.pernas }
+			end
+			keys[i] = { t = k.t, pose = pose, usa = u }
+		end
+		return {
+			nome = eu.nome .. " (P2)", duracao = eu.duracao, loop = eu.loop, suave = eu.suave,
+			keys = keys, tempo = 0, sel = keys[1], origem = nil,
+		}
+	end
+
+	function DUA.carregarDupla(d)
+		local dd = DUA.nova()
+		anim.dupla = dd
+		local cfg = d.dupla
+		local pn = type(cfg) == "table" and cfg.parceiro or nil
+		local toqueCfg = type(cfg) == "table" and cfg.toque == true
+		if not pn then
+			-- emote sem "dupla" própria (ex.: Gatinho): procura quem aponta pra ele (ex.: Treino)
+			for nome, ed in pairs(defaultEmotes) do
+				if type(ed) == "table" and type(ed.dupla) == "table" and ed.dupla.parceiro == anim.nome and nome ~= anim.nome then
+					pn = nome
+					toqueCfg = ed.dupla.toque == true
+					cfg = DUA.PRESET[nome] or { dist = -(ed.dupla.dist or 3), lado = 0, altura = 0, giro = ed.dupla.giro or 0 }
+					break
+				end
+			end
+		end
+		local pd = pn and defaultEmotes[pn] or nil
+		if pd and pd.frames and #pd.frames > 0 then
+			dd.ativo = true
+			dd.dist, dd.lado, dd.altura, dd.giro = cfg.dist or 3, cfg.lado or 0, cfg.altura or 0, cfg.giro or 180
+			dd.toque = toqueCfg
+			local zn = type(d.dupla) == "table" and d.dupla.zona or nil
+			if type(zn) == "table" then dd.zx, dd.zy, dd.zd, dd.zr = zn.x or 0, zn.y or 0, zn.z or 0, zn.raio or 0 end
+			dd.outro = DUA.ctxDeEmote(pd, anim.nome .. " (P2)", pn)
+		end
+		if KAME.DUPLA then KAME.DUPLA.previa = nil end
+		DUA.pintar()
+	end
+
+	function DUA.tempoNoOutro(oc)
+		local t = anim.tempo
+		if oc.duracao > 0.001 then
+			if oc.loop then t = t % oc.duracao else t = math.min(t, oc.duracao) end
+		end
+		return t
+	end
+
+	function DUA.atualizarPrevia()
+		local DU = KAME.DUPLA
+		if not DU then return end
+		local d = anim.dupla
+		if not (d.ativo and TLWin.Visible) then
+			DU.previa = nil
+			return
+		end
+		local par = d.edit == "par"
+		local oc = d.outro
+		-- o clone mostra o contexto que está no BONECO: em "Editando: Boneco" é o que o painel edita (ao vivo), senão o outro
+		local cc = par and anim or oc
+		local fr
+		if cc and #cc.keys > 0 then
+			local t = DUA.tempoNoOutro(cc)
+			local p = poseEm(t, "pose", cc)
+			local kb = keyBase(t, cc)
+			if p then
+				fr = DU.poseParaFrame(p, kb and kb.usa or nil)
+			end
+		end
+		if not fr then
+			fr = DU.poseParaFrame(DUA.frameParaPose({}), { bracoDir = false, bracoEsq = false, cabeca = false, torso = false, pernas = false })
+		end
+		local real = (not par) and DUA.intacto(cc) and cc.origem or nil
+		if real == "Gatinho" or real == "Treino" then real = nil end
+		local nomeBoneco = cc and (cc.origem or (par and cc.nome) or nil) or nil
+		if type(nomeBoneco) == "string" then nomeBoneco = (nomeBoneco:gsub(" %(P2%)$", "")) end
+		local baixo = nomeBoneco and EMOTES_BAIXOS[nomeBoneco] or nil
+		DU.previa = {
+			emote = real,
+			frame = (not real) and fr or nil,
+			frameVivo = par and function() return DU.poseParaFrame(customPose, usaDosChips()) end or nil,
+			cfg = { dist = d.dist, lado = d.lado, altura = d.altura, giro = d.giro },
+			baixo = baixo,
+			inverso = false,
+			valida = function() return TLWin.Visible and anim.dupla.ativo == true end,
+		}
+	end
+
+	function DUA.trocarEdicao(novo)
+		local d = anim.dupla
+		if not d.ativo or d.edit == novo or not d.outro then return end
+		anim.tocando = false
+		atualizarPlay()
+		sincronizarUsa()
+		local atual = DUA.snap()
+		local alvo = d.outro
+		if novo == "par" then alvo.nome = DUA.nomeParceiro() end
+		alvo.tempo = atual.tempo
+		d.outro = atual
+		DUA.aplicar(alvo)
+		d.edit = novo
+		atualizarToggles()
+		nomeBox.Text = anim.nome
+		desenhar()
+		DUA.pintar()
+		irPara(anim.tempo, true)
+		local kk = keyExata(anim.tempo) or keyBase(anim.tempo)
+		if kk then aplicarUsaNosChips(usaDe(kk)) end
+	end
+
+	function DUA.voltarParaEu()
+		if anim.dupla.edit == "par" then DUA.trocarEdicao("eu") end
+	end
+
+	function DUA.definirBoneco(ctx)
+		local d = anim.dupla
+		if not d.ativo then return end
+		anim.tocando = false
+		atualizarPlay()
+		if d.edit == "par" then
+			ctx.nome = DUA.nomeParceiro()
+			ctx.tempo = anim.tempo
+			DUA.aplicar(ctx)
+			atualizarToggles()
+			nomeBox.Text = anim.nome
+			desenhar()
+			DUA.pintar()
+			irPara(anim.tempo, true)
+		else
+			ctx.nome = anim.nome .. " (P2)"
+			d.outro = ctx
+			DUA.pintar()
+			irPara(anim.tempo, false)
+		end
+	end
+
+	duplaBtn.MouseButton1Click:Connect(function()
+		anim.tocando = false
+		atualizarPlay()
+		sincronizarUsa()
+		local d = anim.dupla
+		if d.ativo then
+			if d.edit == "par" then DUA.trocarEdicao("eu") end
+			d.ativo = false
+			local DU = KAME.DUPLA
+			if DU then
+				DU.previa = nil
+				if DU.removerAgora then DU.removerAgora() end
+			end
+		else
+			if anim.loco then return end
+			d.ativo = true
+			d.edit = "eu"
+			if not d.outro then d.outro = DUA.copiaDoEu(false) end
+		end
+		local kk = keyExata(anim.tempo) or keyBase(anim.tempo)
+		if kk then aplicarUsaNosChips(usaDe(kk)) end
+		DUA.pintar()
+		irPara(anim.tempo, true)
+	end)
+
+	editBtn.MouseButton1Click:Connect(function()
+		DUA.trocarEdicao((anim.dupla.edit == "eu") and "par" or "eu")
+	end)
+
+	do
+		local menu = frame({
+			Name = "DuplaMenu", AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -12, 0, 194), Size = UDim2.fromOffset(204, 216),
+			BackgroundColor3 = T.surface, Active = true, Visible = false, ZIndex = 30, Parent = TLWin,
+		}, { round(12), outline(T.stroke, 1, 0.1) })
+		VEL.dupMenu = menu
+		txt({ Text = "POSIÇÃO DO BONECO", Font = F.GothamBold, TextSize = 9, TextColor3 = T.dim, Position = UDim2.fromOffset(12, 10), Size = UDim2.fromOffset(180, 14), ZIndex = 31, Parent = menu })
+
+		local CAMPOS = {
+			{ "dist", "Distância", -30, 30 },
+			{ "lado", "Lado", -30, 30 },
+			{ "altura", "Altura", -10, 10 },
+			{ "giro", "Giro (°)", -360, 360 },
+		}
+		local caixas = {}
+		for i, c in ipairs(CAMPOS) do
+			local y = 28 + (i - 1) * 27
+			txt({ Text = c[2], TextSize = 11, TextColor3 = T.sub, Position = UDim2.fromOffset(12, y + 3), Size = UDim2.fromOffset(90, 18), ZIndex = 31, Parent = menu })
+			local box = caixa({ Text = "", Position = UDim2.fromOffset(108, y), Size = UDim2.fromOffset(84, 24), ZIndex = 31, Parent = menu })
+			caixas[c[1]] = box
+			box.FocusLost:Connect(function()
+				local v = tonumber(box.Text)
+				if v then anim.dupla[c[1]] = math.floor(clamp(v, c[3], c[4]) * 100 + 0.5) / 100 end
+				box.Text = fmt(anim.dupla[c[1]])
+				DUA.atualizarPrevia()
+			end)
+		end
+
+		local toqueBtn = btn({ Text = "", Font = F.GothamBold, TextSize = 10, Position = UDim2.fromOffset(12, 137), Size = UDim2.fromOffset(180, 22), ZIndex = 31, Parent = menu }, { round(8) })
+		hoverFX(toqueBtn, T.surface2, T.surface3)
+		local zonaMenos = btn({ Text = "-", Font = F.GothamBold, TextSize = 13, Position = UDim2.fromOffset(12, 163), Size = UDim2.fromOffset(30, 22), ZIndex = 31, Parent = menu }, { round(8) })
+		local zonaMais = btn({ Text = "+", Font = F.GothamBold, TextSize = 13, Position = UDim2.fromOffset(162, 163), Size = UDim2.fromOffset(30, 22), ZIndex = 31, Parent = menu }, { round(8) })
+		local zonaTxt = txt({ Text = "", Font = F.GothamMedium, TextSize = 10, TextColor3 = T.dim, TextXAlignment = CENTER, Position = UDim2.fromOffset(46, 163), Size = UDim2.fromOffset(112, 22), ZIndex = 31, Parent = menu })
+		hoverFX(zonaMenos, T.surface2, T.surface3)
+		hoverFX(zonaMais, T.surface2, T.surface3)
+		local function pintarToque()
+			local d = anim.dupla
+			local on = d.toque == true
+			toqueBtn.Text = on and "Touch TP: LIGADO" or "Touch TP: desligado"
+			toqueBtn.TextColor3 = on and T.ok or T.dim
+			zonaTxt.Text = ((d.zr or 0) > 0) and ("Zona clicável: raio " .. fmt(d.zr)) or "Zona clicável: corpo todo"
+			zonaTxt.TextColor3 = on and T.sub or T.dim
+			zonaMenos.TextColor3 = on and T.text or T.dim
+			zonaMais.TextColor3 = on and T.text or T.dim
+		end
+		toqueBtn.MouseButton1Click:Connect(function()
+			if not anim.dupla.ativo then return end
+			anim.dupla.toque = not (anim.dupla.toque == true)
+			pintarToque()
+		end)
+		zonaMais.MouseButton1Click:Connect(function()
+			local d = anim.dupla
+			if not (d.ativo and d.toque) then return end
+			d.zr = ((d.zr or 0) <= 0) and 1.5 or math.min(6, d.zr + 0.25)
+			pintarToque()
+		end)
+		zonaMenos.MouseButton1Click:Connect(function()
+			local d = anim.dupla
+			if not (d.ativo and d.toque) then return end
+			local n = (d.zr or 0) - 0.25
+			d.zr = (n < 0.5) and 0 or n
+			pintarToque()
+		end)
+
+		function DUA.sincCaixas()
+			for chave, box in pairs(caixas) do
+				if not box:IsFocused() then box.Text = fmt(anim.dupla[chave]) end
+			end
+			pintarToque()
+		end
+
+		local espBtn = btn({ Text = "Copiar espelhado do outro", Font = F.GothamBold, TextSize = 10, Position = UDim2.fromOffset(12, 189), Size = UDim2.fromOffset(180, 22), ZIndex = 31, Parent = menu }, { round(8) })
+		hoverFX(espBtn, T.surface2, T.surface3)
+		espBtn.MouseButton1Click:Connect(function()
+			local d = anim.dupla
+			if not d.ativo then return end
+			anim.tocando = false
+			atualizarPlay()
+			local oc = d.outro
+			if not (oc and #oc.keys > 0) then return end
+			local outra = poseEm(DUA.tempoNoOutro(oc), "pose", oc)
+			if not outra then return end
+			aplicarPose(DUA.espelhar(outra))
+			rebuildTab()
+			espBtn.Text = "Aplicado: toque em Key"
+			task.delay(1.2, function() espBtn.Text = "Copiar espelhado do outro" end)
+		end)
+
+		posBtn.MouseButton1Click:Connect(function()
+			if menu.Visible then rigFechar() return end
+			rigFechar()
+			if not anim.dupla.ativo then return end
+			DUA.sincCaixas()
+			rigCatcher.Visible = true
+			menu.Visible = true
+		end)
+	end
+
+	do
+		local IW, IH = 204, 186
+		local menu = frame({
+			Name = "ImportMenu", AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 12, 0, 194), Size = UDim2.fromOffset(IW, IH),
+			BackgroundColor3 = T.surface, Active = true, Visible = false, ZIndex = 30, Parent = TLWin,
+		}, { round(12), outline(T.stroke, 1, 0.1) })
+		VEL.impMenu = menu
+		txt({ Text = "IMPORTAR NO BONECO", Font = F.GothamBold, TextSize = 9, TextColor3 = T.dim, Position = UDim2.fromOffset(12, 9), Size = UDim2.fromOffset(180, 14), ZIndex = 31, Parent = menu })
+		local busca = caixa({ Text = "", PlaceholderText = "buscar emote", TextXAlignment = LEFT, Position = UDim2.fromOffset(10, 28), Size = UDim2.fromOffset(IW - 20, 24), ZIndex = 31, Parent = menu })
+		local rolagem = new("ScrollingFrame", {
+			BackgroundTransparency = 1, BorderSizePixel = 0, Position = UDim2.fromOffset(10, 58), Size = UDim2.fromOffset(IW - 20, IH - 66),
+			CanvasSize = UDim2.new(), AutomaticCanvasSize = Enum.AutomaticSize.Y, ScrollBarThickness = 3,
+			ScrollBarImageColor3 = T.stroke, ScrollingDirection = Enum.ScrollingDirection.Y, ZIndex = 31, Parent = menu,
+		}, { lista(3) })
+
+		local function linha(texto, ordem, cor, acao)
+			local b = btn({
+				Text = texto, Font = F.GothamMedium, TextSize = 11, TextColor3 = cor or T.text, TextXAlignment = LEFT,
+				TextTruncate = Enum.TextTruncate.AtEnd, LayoutOrder = ordem, Size = UDim2.new(1, -4, 0, 24), ZIndex = 32, Parent = rolagem,
+			}, { round(7), padding(8, 0, 4, 0) })
+			hoverFX(b, T.surface2, T.surface3)
+			b.MouseButton1Click:Connect(function()
+				rigFechar()
+				acao()
+			end)
+		end
+
+		local function reconstruir()
+			for _, c in ipairs(rolagem:GetChildren()) do
+				if c:IsA("GuiButton") then c:Destroy() end
+			end
+			local filtro = string.lower(busca.Text or "")
+			local ordem = 0
+			if filtro == "" then
+				ordem += 1
+				linha("Copiar do Eu (igual)", ordem, T.ok, function() DUA.definirBoneco(DUA.copiaDoEu(false)) end)
+				ordem += 1
+				linha("Copiar do Eu (espelhado)", ordem, T.ok, function() DUA.definirBoneco(DUA.copiaDoEu(true)) end)
+			end
+			local nomes = {}
+			for nome, ed in pairs(defaultEmotes) do
+				if type(ed) == "table" and (ed.dir or ed.frames) and not ed.loco then nomes[#nomes + 1] = nome end
+			end
+			table.sort(nomes)
+			for _, nome in ipairs(nomes) do
+				if filtro == "" or string.find(string.lower(nome), filtro, 1, true) then
+					ordem += 1
+					linha(nome, ordem, T.text, function()
+						sincronizarUsa()
+						local pre = DUA.PRESET[nome]
+						if pre then
+							for chave, v in pairs(pre) do anim.dupla[chave] = v end
+						end
+						DUA.definirBoneco(DUA.ctxDeEmote(defaultEmotes[nome], "", nome))
+					end)
+				end
+			end
+		end
+		busca:GetPropertyChangedSignal("Text"):Connect(reconstruir)
+
+		DUA.importBtn.MouseButton1Click:Connect(function()
+			if menu.Visible then rigFechar() return end
+			rigFechar()
+			if not anim.dupla.ativo then return end
+			busca.Text = ""
+			reconstruir()
+			rigCatcher.Visible = true
+			menu.Visible = true
+		end)
+	end
+
+	KAME.editorAnimAberto = function() return TLWin.Visible == true end
+
+	-- setas 3D (KAME.SETAS): lê/escreve a posição do boneco e a zona de toque direto no estado do animador
+	KAME.gizmoDupla = {
+		visivel = function() return TLWin.Visible == true and anim.dupla.ativo == true end,
+		dados = function() return anim.dupla end,
+		mudou = function()
+			if DUA.sincCaixas then DUA.sincCaixas() end
+			DUA.atualizarPrevia()
+		end,
+	}
+
+	-- editando o BONECO: meu corpo mostra a pose do "Eu", então a altura (Gatinho abaixado) segue o emote do Eu
+	KAME.nomeCorpoEditor = function()
+		if not TLWin.Visible then return nil end
+		local d = anim.dupla
+		if not (d and d.ativo and d.edit == "par") then return nil end
+		local n = d.outro and d.outro.origem
+		if type(n) == "string" and defaultEmotes[n] then return n end
+		return nil
+	end
+
+	-- pose (e quais partes) do "Eu" que o meu corpo mostra enquanto o painel edita o BONECO
+	KAME.poseCorpoEditor = function()
+		if not TLWin.Visible then return nil end
+		local d = anim.dupla
+		if not (d and d.ativo and d.edit == "par" and d.outro) then return nil end
+		local oc = d.outro
+		local cfgOff = { direita = false, esquerda = false, cabeca = false, torso = false, pernas = false }
+		if #oc.keys == 0 then return DUA.frameParaPose({}), cfgOff end
+		local t = DUA.tempoNoOutro(oc)
+		local p = poseEm(t, "pose", oc)
+		if not p then return DUA.frameParaPose({}), cfgOff end
+		local kb = keyBase(t, oc)
+		local u = USA.norm(kb and kb.usa) or USA.norm({})
+		return p, { direita = u.bracoDir, esquerda = u.bracoEsq, cabeca = u.cabeca, torso = u.torso, pernas = u.pernas }
+	end
+
+	TLWin:GetPropertyChangedSignal("Visible"):Connect(function() DUA.atualizarPrevia() end)
+
+	DUA.pintar()
 
 	function anim.locoLua()
 		if #anim.keys == 0 then return "-- adicione pelo menos 1 keyframe (Key)" end
@@ -11212,9 +11884,10 @@ do
 		return table.concat(l, "\n")
 	end
 
-	local function gerarAnimLua()
-		if #anim.keys == 0 then return "-- adicione pelo menos 1 keyframe (Key)" end
-		if anim.loco then return anim.locoLua() end
+	local function gerarAnimLuaUm(parceiro)
+		local C = parceiro and DUA.ctxPar() or DUA.ctxEu()
+		if not C or #C.keys == 0 then return "-- adicione pelo menos 1 keyframe (Key)" end
+		if not parceiro and C.loco then return anim.locoLua() end
 
 		local function v3(t) return string.format("{ x = %s, y = %s, z = %s }", fmt(t.x), fmt(t.y), fmt(t.z)) end
 		local function br(t) return string.format("{ x = %s, y = %s, z = %s, px = %s, py = %s, pz = %s }", fmt(t.x), fmt(t.y), fmt(t.z), fmt(t.px or 0), fmt(t.py or 0), fmt(t.pz or 0)) end
@@ -11232,20 +11905,37 @@ do
 		end
 
 		sincronizarUsa()
+		local pc = DUA.ctxPar()
 		local linhas = {}
-		linhas[#linhas + 1] = string.format('["%s"] = {', anim.nome)
-		linhas[#linhas + 1] = string.format("\tanimado = true, duracao = %s, loop = %s, suave = %s,", fmt(anim.duracao), tostring(anim.loop), tostring(anim.suave))
-		linhas[#linhas + 1] = "\t" .. USA.texto(USA.uniao(anim.keys, usaDosChips())) .. ","
-		local itensTxt = ItensEmote.texto(customPose.itens, "\t")
-		if itensTxt then linhas[#linhas + 1] = itensTxt .. "," end
+		if parceiro then
+			local origemP = pc and pc.origem
+			linhas[#linhas + 1] = string.format('-- BONECO = emote "%s" (editado no boneco)', origemP or "sem origem")
+		else
+			linhas[#linhas + 1] = string.format('-- EU = emote "%s"', C.nome)
+		end
+		linhas[#linhas + 1] = string.format('["%s"] = {', parceiro and DUA.nomeParceiro() or C.nome)
+		linhas[#linhas + 1] = string.format("\tanimado = true, duracao = %s, loop = %s, suave = %s,", fmt(C.duracao), tostring(C.loop == true), tostring(C.suave == true))
+		if parceiro then
+			if string.find(DUA.nomeParceiro(), " (P2)", 1, true) then
+				linhas[#linhas + 1] = string.format('\tparceiroDe = "%s",', DUA.ctxEu().nome)
+			end
+		elseif anim.dupla.ativo and pc and #pc.keys > 0 then
+			local dd = anim.dupla
+			linhas[#linhas + 1] = string.format('\tdupla = { parceiro = "%s", dist = %s, lado = %s, altura = %s, giro = %s%s },', DUA.nomeParceiro(), fmt(dd.dist), fmt(dd.lado), fmt(dd.altura), fmt(dd.giro), (dd.toque and (", toque = true" .. (((dd.zr or 0) > 0) and string.format(", zona = { x = %s, y = %s, z = %s, raio = %s }", fmt(dd.zx or 0), fmt(dd.zy or 0), fmt(dd.zd or 0), fmt(dd.zr)) or "")) or ""))
+		end
+		linhas[#linhas + 1] = "\t" .. USA.texto(USA.uniao(C.keys, usaDosChips())) .. ","
+		if not parceiro then
+			local itensTxt = ItensEmote.texto(customPose.itens, "\t")
+			if itensTxt then linhas[#linhas + 1] = itensTxt .. "," end
+		end
 		linhas[#linhas + 1] = "\tframes = {"
-		for _, k in ipairs(anim.keys) do
+		for _, k in ipairs(C.keys) do
 			local P = k.pose
 			local D, E = P.direita, P.esquerda
 			linhas[#linhas + 1] = string.format("\t\t{ t = %s,", fmt(k.t))
 			linhas[#linhas + 1] = "\t\t\t" .. USA.texto(k.usa or usaDosChips()) .. ","
-			if k.vel ~= nil then linhas[#linhas + 1] = "\t\t\tvel = " .. fmt(k.vel) .. "," end
-			do
+			if k.vel ~= nil and not parceiro then linhas[#linhas + 1] = "\t\t\tvel = " .. fmt(k.vel) .. "," end
+			if not parceiro then
 				local vt = ItensEmote.visTexto(k.itensVis, #customPose.itens)
 				if vt then linhas[#linhas + 1] = "\t\t\t" .. vt .. "," end
 			end
@@ -11259,6 +11949,17 @@ do
 		linhas[#linhas + 1] = "\t},"
 		linhas[#linhas + 1] = "},"
 		return table.concat(linhas, "\n")
+	end
+
+	local function gerarAnimLua()
+		local principal = gerarAnimLuaUm(false)
+		local pc = DUA.ctxPar()
+		local eu = DUA.ctxEu()
+		if anim.dupla.ativo and not eu.loco and #eu.keys > 0 and pc and #pc.keys > 0 then
+			local cab = string.format('-- DUPLA: EU = "%s" | BONECO = "%s"  (atualizar os DOIS emotes)', eu.nome, pc.origem or "sem origem")
+			return cab .. "\n" .. principal .. "\n" .. gerarAnimLuaUm(true)
+		end
+		return principal
 	end
 
 	expBtn.MouseButton1Click:Connect(function()
@@ -11323,10 +12024,12 @@ do
 	function animNovo(nome)
 		anim.tocando = false
 		atualizarPlay()
+		DUA.voltarParaEu()
 		anim.loco, anim.locoProps, anim.locoSuave = nil, nil, nil
 		anim.nome = nome
 		nomeBox.Text = nome
 		anim.keys = {}
+		DUA.resetar()
 		anim.sel = nil
 		anim.tempo = 0
 		cursor.Position = UDim2.fromScale(0, 0.5)
@@ -11343,6 +12046,7 @@ do
 
 		anim.tocando = false
 		atualizarPlay()
+		DUA.voltarParaEu()
 		anim.nome = nome
 		nomeBox.Text = nome
 		anim.duracao = d.duracao or 1
@@ -11375,6 +12079,8 @@ do
 			})
 		end
 		ordenar()
+
+		DUA.carregarDupla(d)
 
 		local u = d.usa or {}
 		animConfig.direita = u.bracoDir ~= false
@@ -11452,7 +12158,7 @@ end
 do
 	local extras = {}
 	for nome, d in pairs(defaultEmotes) do
-		if not jaNaListaDev[nome] and type(d) == "table" and (d.dir or d.frames) and not d.loco then extras[#extras + 1] = nome end
+		if not jaNaListaDev[nome] and type(d) == "table" and (d.dir or d.frames) and not d.loco and not d.parceiroDe then extras[#extras + 1] = nome end
 	end
 	table.sort(extras)
 	for _, nome in ipairs(extras) do
@@ -11598,7 +12304,7 @@ local function limparAgachamentoBow(character)
 	local humanoid = character:FindFirstChild("Humanoid")
 	if humanoid then
 		local originalHeight = character:GetAttribute("OriginalHipHeight")
-		humanoid.HipHeight = originalHeight or 2
+		if originalHeight then humanoid.HipHeight = originalHeight end -- sem fallback 2: R6 original é 0, 2 deixava o boneco flutuando
 		humanoid.AutoRotate = true
 		humanoid.PlatformStand = false
 	end
@@ -13176,7 +13882,7 @@ _G.__ClonesHands = (function()
 		c.fase = c.fase + dt * clamp(vel, 0, 40) * 0.55
 		local s = sin(c.fase) * c.amp
 
-		local kf = (emote == "Kamehameha") and c.kameFrame or nil
+		local kf = (emote == "Kamehameha") and c.kameFrame or c.duplaFrame
 		if c.remoto and emote ~= nil then
 			if c._emoteAnim ~= emote then
 				c._emoteAnim = emote
@@ -13438,6 +14144,214 @@ _G.__ClonesHands = (function()
 
 	return api
 end)()
+
+do
+	local DU = { clone = nil, previa = nil, removerEm = nil }
+	KAME.DUPLA = DU
+	local PREVIA = "__DuplaPrev"
+	local PADRAO = { dist = 3, lado = 0, altura = 0, giro = 180 }
+
+	defaultEmotes[PREVIA] = {
+		animado = true, duracao = 1, loop = true,
+		usa = { bracoDir = true, bracoEsq = true, cabeca = true, torso = true, pernas = true },
+	}
+	EMOTES_IMOVEIS[PREVIA] = true
+
+	for nome, d in pairs(defaultEmotes) do
+		if type(d) == "table" and type(d.dupla) == "table" and d.dupla.parceiro then
+			EMOTES_TOGGLE[nome] = true
+			if d.dupla.imovel ~= false then EMOTES_IMOVEIS[nome] = true end
+			if d.dupla.toque == true then EMOTES_TOGGLE[d.dupla.parceiro] = true end
+			local p = defaultEmotes[d.dupla.parceiro]
+			if type(p) == "table" then
+				if not EMOTE_POR_NOME[d.dupla.parceiro] then p.parceiroDe = nome end
+				EMOTES_IMOVEIS[d.dupla.parceiro] = true
+			end
+		end
+	end
+
+	local function cs() return _G.__ClonesHands end
+
+	function DU.cfRelativo(cfg)
+		local c = cfg or PADRAO
+		return CFrame.new(c.lado or PADRAO.lado, c.altura or PADRAO.altura, -(c.dist or PADRAO.dist))
+			* CFrame.Angles(0, rad(c.giro or PADRAO.giro), 0)
+	end
+
+	function DU.poseParaFrame(p, usa)
+		local function dedos(h)
+			local o = {}
+			for i = 1, 5 do o[i] = copiaDedo(h.dedos[i]) end
+			return o
+		end
+		local D, E = p.direita, p.esquerda
+		return {
+			dir = copiaProfunda(D.braco), palmaDir = copiaProfunda(D.palma), dedosDir = dedos(D), afastDir = D.afastamento or 0,
+			esq = copiaProfunda(E.braco), palmaEsq = copiaProfunda(E.palma), dedosEsq = dedos(E), afastEsq = E.afastamento or 0,
+			cabeca = copiaProfunda(p.cabeca), torso = copiaProfunda(p.torso),
+			pernaDir = copiaProfunda(p.pernaDir), pernaEsq = copiaProfunda(p.pernaEsq),
+			usa = USA.norm(usa) or USA.norm({}),
+		}
+	end
+
+	function DU.removerAgora()
+		local api = cs()
+		local c = DU.clone
+		if c and api and api.remover then pcall(api.remover, c.id) end
+		DU.clone = nil
+		DU.removerEm = nil
+	end
+
+	local NOMES_CORPO = { "HumanoidRootPart", "Torso", "Head", "Left Leg", "Right Leg", "Left Arm", "Right Arm" }
+
+	-- boneco da dupla não pode colidir com NENHUMA parte do meu corpo (inclui os braços do boneco)
+	local function semColisaoBoneco(c)
+		local meu = LocalPlayer.Character
+		if not (c and c.model and meu) then return end
+		if c.dupNCC then
+			for _, x in ipairs(c.dupNCC) do x:Destroy() end
+		end
+		c.dupNCC = {}
+		c.dupNCCChar = meu
+		for _, a in ipairs(NOMES_CORPO) do
+			local pa = c.model:FindFirstChild(a)
+			if pa and pa:IsA("BasePart") then
+				for _, b in ipairs(NOMES_CORPO) do
+					local pb = meu:FindFirstChild(b)
+					if pb and pb:IsA("BasePart") then
+						local n = Instance.new("NoCollisionConstraint")
+						n.Part0, n.Part1 = pa, pb
+						n.Parent = c.model
+						c.dupNCC[#c.dupNCC + 1] = n
+					end
+				end
+			end
+		end
+	end
+
+	local function novoClone()
+		local api = cs()
+		if not (api and api.criar and api.todos) then return nil end
+		if DU.proxTentativa and os.clock() < DU.proxTentativa then return nil end
+		local ok = api.criar("")
+		if not ok then
+			DU.proxTentativa = os.clock() + 2
+			return nil
+		end
+		local todos = api.todos()
+		local c = todos[#todos]
+		if c and not c.remoto then
+			c.nome = "Parceiro"
+			c.seguir = false
+			c.root.Anchored = true
+			semColisaoBoneco(c)
+			return c
+		end
+		return nil
+	end
+
+	local function desejado()
+		if DU.previa then
+			if DU.previa.valida and not DU.previa.valida() then
+				DU.previa = nil
+			else
+				return DU.previa.emote or PREVIA, DU.previa.cfg, DU.previa.inverso, (DU.previa.frameVivo and DU.previa.frameVivo()) or DU.previa.frame, DU.previa.baixo
+			end
+		end
+		if KAME.editorAnimAberto and KAME.editorAnimAberto() then return nil end
+		return nil
+	end
+
+	RunService.RenderStepped:Connect(function()
+		local api = cs()
+		local ch = LocalPlayer.Character
+		local raiz = ch and ch:FindFirstChild("HumanoidRootPart")
+		if not (api and raiz) then return end
+		local c = DU.clone
+		if c and not (c.model and c.model.Parent) then
+			DU.clone = nil
+			c = nil
+		end
+		local emote, cfg, inverso, frame, baixo = desejado()
+		if emote then
+			DU.removerEm = nil
+			if not c then
+				c = novoClone()
+				DU.clone = c
+			end
+			if c then
+				if c.dupNCCChar ~= ch then semColisaoBoneco(c) end
+				if c.emote ~= emote then api.setEmote(c.id, emote) end
+				c.duplaFrame = frame
+				local rel = DU.cfRelativo(cfg)
+				if inverso then rel = rel:Inverse() end
+				local alvoCF = raiz.CFrame * rel
+				local rp = RaycastParams.new()
+				rp.FilterType = Enum.RaycastFilterType.Exclude
+				rp.FilterDescendantsInstances = { ch, c.model }
+				local hit = workspace:Raycast(alvoCF.Position + Vector3.new(0, 6, 0), Vector3.new(0, -60, 0), rp)
+				if hit then
+					local hip = baixo or (ch:GetAttribute("OriginalHipHeight") or 0)
+					local alt = (cfg and cfg.altura or 0) * (inverso and -1 or 1)
+					local y = hit.Position.Y + 3 + hip + alt
+					alvoCF = CFrame.new(alvoCF.Position.X, y, alvoCF.Position.Z) * alvoCF.Rotation
+				end
+				c.root.CFrame = alvoCF
+				c.root.AssemblyLinearVelocity = Vector3.zero
+				c.root.AssemblyAngularVelocity = Vector3.zero
+			end
+		elseif c then
+			if c.emote ~= nil then api.setEmote(c.id, nil) end
+			c.duplaFrame = nil
+			local editando = KAME.editorAnimAberto and KAME.editorAnimAberto()
+			DU.removerEm = editando and os.clock() or (DU.removerEm or (os.clock() + 1.5))
+			if os.clock() >= DU.removerEm then
+				api.remover(c.id)
+				DU.clone = nil
+				DU.removerEm = nil
+			end
+		end
+	end)
+
+	-- Posição do torso (px/py/pz) desloca o Torso em relação ao HRP; se ele entrar no chão ou no outro boneco,
+	-- a física empurra e o corpo gira no ar. Em poses baixas (Gatinho) e no boneco da dupla, as partes não colidem.
+	local PARTES_CORPO = { "Torso", "Head", "Left Leg", "Right Leg", "Left Arm", "Right Arm", "HumanoidRootPart" }
+	local PADRAO_COLISAO = { Torso = true, Head = true, ["Left Leg"] = true, ["Right Leg"] = true }
+	local semColisaoLigado = false
+	RunService.Stepped:Connect(function()
+		local ch = LocalPlayer.Character
+		if ch then
+			local alvo = currentEmote
+			if freezeEmote and currentEmote ~= nil and KAME.nomeCorpoEditor then
+				local okc, nc = pcall(KAME.nomeCorpoEditor)
+				if okc and type(nc) == "string" then alvo = nc end
+			end
+			local ligar = alvo ~= nil and EMOTES_BAIXOS[alvo] ~= nil
+			if ligar then
+				semColisaoLigado = true
+				for _, nome in ipairs(PARTES_CORPO) do
+					local pt = ch:FindFirstChild(nome)
+					if pt and pt:IsA("BasePart") and pt.CanCollide then pt.CanCollide = false end
+				end
+				local rt = ch:FindFirstChild("HumanoidRootPart")
+				if rt and freezeEmote then rt.AssemblyAngularVelocity = Vector3.zero end
+			elseif semColisaoLigado then
+				semColisaoLigado = false
+				for nome in pairs(PADRAO_COLISAO) do
+					local pt = ch:FindFirstChild(nome)
+					if pt and pt:IsA("BasePart") then pt.CanCollide = true end
+				end
+			end
+		end
+		local bc = DU.clone
+		if bc and bc.model and bc.model.Parent then
+			for _, nome in ipairs(PARTES_CORPO) do
+				local pt = bc.model:FindFirstChild(nome)
+				if pt and pt:IsA("BasePart") and pt.CanCollide then pt.CanCollide = false end
+			end
+		end
+	end)
+end
 
 local function limparMaos()
 	Pegar.soltar()
@@ -14124,6 +15038,8 @@ local function criarMaoDinamica(character)
 	local kameFala = kame.fala
 	local kameVfxAtualizar, kameVfxDestruir = kame.vfxAtualizar, kame.vfxDestruir
 
+	-- editando o BONECO: meu corpo mostra a pose do "Eu" (outro contexto) e o clone mostra a pose que está sendo editada
+	local poseOutraEditor, usaOutraEditor = nil, nil
 	loopConnectionRender = RunService.RenderStepped:Connect(function(dt)
 		if not character or not character.Parent or humanoid.Health <= 0 then
 			dormirDesligar()
@@ -14220,7 +15136,17 @@ local function criarMaoDinamica(character)
 		end
 		kameVfxAtualizar(kameFxFase, kameFxT, dt)
 
-		local devBaixo = freezeEmote and currentEmote ~= nil and EMOTES_BAIXOS[currentEmote] ~= nil
+		poseOutraEditor, usaOutraEditor = nil, nil
+		if freezeEmote and currentEmote ~= nil and KAME.poseCorpoEditor then
+			local okp, pp, uu = pcall(KAME.poseCorpoEditor)
+			if okp and pp then poseOutraEditor, usaOutraEditor = pp, uu end
+		end
+		local emoteCorpo = currentEmote
+		if freezeEmote and currentEmote ~= nil and KAME.nomeCorpoEditor then
+			local okc, nc = pcall(KAME.nomeCorpoEditor)
+			if okc and type(nc) == "string" then emoteCorpo = nc end
+		end
+		local devBaixo = freezeEmote and currentEmote ~= nil and EMOTES_BAIXOS[emoteCorpo] ~= nil
 		local travar = currentEmote ~= nil and EMOTES_IMOVEIS[currentEmote] == true and ((not freezeEmote and emoteTimer > 0) or devBaixo)
 		if currentEmote == "Kamehameha" and not freezeEmote then
 			travar = travar and kameParado
@@ -14314,17 +15240,17 @@ local function criarMaoDinamica(character)
 		end
 
 		local P
-		local corpoAtivo = currentEmote ~= nil and EMOTES_CORPO[currentEmote] == true
+		local corpoAtivo = emoteCorpo ~= nil and EMOTES_CORPO[emoteCorpo] == true
 
 		if corpoAplicado and not corpoAtivo then
 			limparAgachamentoBow(character)
 			corpoAplicado = false
 		end
 		if freezeEmote and currentEmote then
-			P = calcularPoseCustom()
+			P = calcularPoseCustom(poseOutraEditor, usaOutraEditor)
 			if corpoAtivo then
 
-				aplicarCorpoBow(character, humanoid, rootPart, EMOTES_BAIXOS[currentEmote] ~= nil, currentEmote)
+				aplicarCorpoBow(character, humanoid, rootPart, EMOTES_BAIXOS[emoteCorpo] ~= nil, emoteCorpo)
 				corpoAplicado = true
 			end
 		elseif currentEmote then
@@ -14398,9 +15324,11 @@ local function criarMaoDinamica(character)
 
 			local alvoBase, alvoPonta = 0, 0
 			local ext = nil
-			local poseMao = art.ehDireito and customPose.direita or customPose.esquerda
+			local cpMao = poseOutraEditor or customPose
+			local cfgMao = usaOutraEditor or animConfig
+			local poseMao = art.ehDireito and cpMao.direita or cpMao.esquerda
 			local bracoAtivo
-			if art.ehDireito then bracoAtivo = animConfig.direita else bracoAtivo = animConfig.esquerda end
+			if art.ehDireito then bracoAtivo = cfgMao.direita else bracoAtivo = cfgMao.esquerda end
 			if not freezeEmote and currentEmote and bracoLivre(currentEmote, art.ehDireito) then bracoAtivo = false end
 			local modoDev = (freezeEmote and currentEmote ~= nil and bracoAtivo)
 
@@ -14521,11 +15449,323 @@ UserInputService.InputBegan:Connect(function(input, gameProcessed)
 	end
 end)
 
+-- SETAS 3D: no Animador (Dupla ligada) aparecem setas arrastáveis no mundo pra posicionar o BONECO (onde o parceiro fica)
+-- e a ZONA DE TOQUE (onde a pessoa precisa clicar). Também desenha o destaque do Touch TP em jogo.
 do
-	local TP_DIST_MAX = 3.5  
-	local TP_DIST_ATRAS = 2.5
+	local S = {}
+	KAME.SETAS = S
+	local CAS = game:GetService("ContextActionService")
+	local CORES = {
+		x = Color3.fromRGB(255, 85, 85), y = Color3.fromRGB(90, 220, 110), z = Color3.fromRGB(80, 150, 255),
+		giro = Color3.fromRGB(255, 210, 60), zona = Color3.fromRGB(70, 225, 255),
+	}
 
-	local function cloneDoModelo(char)
+	S.pasta = Instance.new("Folder")
+	S.pasta.Name = "EmotzSetas"
+	pcall(function() S.pasta.Parent = workspace end)
+
+	function S.ancora()
+		local p = Instance.new("Part")
+		p.Name = "A"
+		p.Anchored = true
+		p.CanCollide, p.CanQuery, p.CanTouch, p.CastShadow = false, false, false, false
+		p.Transparency = 1
+		p.Size = Vector3.new(0.2, 0.2, 0.2)
+		p.CFrame = CFrame.new(0, -500, 0)
+		p.Parent = S.pasta
+		return p
+	end
+
+	function S.adorno(classe, ancora, props, cf)
+		local a = Instance.new(classe)
+		a.Adornee = ancora
+		a.AlwaysOnTop = true
+		a.ZIndex = 5
+		a.CFrame = cf or CFrame.new()
+		for k, v in pairs(props) do a[k] = v end
+		a.Parent = ancora
+		return a
+	end
+
+	local CF_CHAO = CFrame.fromMatrix(Vector3.zero, Vector3.xAxis, -Vector3.zAxis, Vector3.yAxis) -- eixo Z do cilindro vira "pra cima"
+
+	-- seta: haste + ponta escalonada, aponta pra -Z local da âncora (CFrame.lookAt)
+	function S.seta(cor, comp)
+		local o = { ancora = S.ancora(), comp = comp, adornos = {}, total = comp + 0.55, visivel = false }
+		local function add(classe, props, cf)
+			o.adornos[#o.adornos + 1] = S.adorno(classe, o.ancora, props, cf)
+		end
+		add("CylinderHandleAdornment", { Color3 = cor, Radius = 0.07, Height = comp, Transparency = 0.1 }, CFrame.new(0, 0, -comp / 2))
+		for i = 1, 3 do
+			add("CylinderHandleAdornment", { Color3 = cor, Radius = 0.26 - i * 0.07, Height = 0.18, Transparency = 0.05 }, CFrame.new(0, 0, -(comp + 0.09 + (i - 1) * 0.18)))
+		end
+		add("SphereHandleAdornment", { Color3 = cor, Radius = 0.12, Transparency = 0.2 }, CFrame.new())
+		function o.mover(origem, dir)
+			o.origem, o.dir = origem, dir
+			local up = (math.abs(dir.Y) > 0.99) and Vector3.xAxis or Vector3.yAxis
+			o.ancora.CFrame = CFrame.lookAt(origem, origem + dir, up)
+		end
+		function o.mostrar(b)
+			if o.visivel == b then return end
+			o.visivel = b
+			for _, a in ipairs(o.adornos) do a.Visible = b end
+		end
+		function o.destruir() o.ancora:Destroy() end
+		o.mostrar(true)
+		o.mostrar(false)
+		return o
+	end
+
+	-- anel/disco horizontal
+	function S.disco(cor, raio, aberto, transp)
+		local o = { ancora = S.ancora(), visivel = false }
+		o.adorno = S.adorno("CylinderHandleAdornment", o.ancora, {
+			Color3 = cor, Radius = raio, InnerRadius = aberto and (raio - 0.07) or 0, Height = aberto and 0.05 or 0.06, Transparency = transp or 0.45,
+		}, CF_CHAO)
+		function o.mover(pos) o.ancora.CFrame = CFrame.new(pos) end
+		function o.mostrar(b)
+			if o.visivel == b then return end
+			o.visivel = b
+			o.adorno.Visible = b
+		end
+		o.mostrar(true)
+		o.mostrar(false)
+		return o
+	end
+
+	function S.esfera(cor, raio, transp)
+		local o = { ancora = S.ancora(), visivel = false }
+		o.adorno = S.adorno("SphereHandleAdornment", o.ancora, { Color3 = cor, Radius = raio, Transparency = transp or 0.7 })
+		function o.mover(pos, r)
+			o.ancora.CFrame = CFrame.new(pos)
+			if r and o.adorno.Radius ~= r then o.adorno.Radius = r end
+		end
+		function o.mostrar(b)
+			if o.visivel == b then return end
+			o.visivel = b
+			o.adorno.Visible = b
+		end
+		o.mostrar(true)
+		o.mostrar(false)
+		return o
+	end
+
+	-- ---------- matemática de raio da câmera ----------
+	function S.raio(pos)
+		local r = workspace.CurrentCamera:ViewportPointToRay(pos.X, pos.Y)
+		return r.Origin, r.Direction.Unit
+	end
+
+	-- parâmetro t, ao longo da reta (p0 + t*d), do ponto mais próximo do raio (o + s*r)
+	function S.tNaReta(p0, d, o, r)
+		local w = p0 - o
+		local b = d:Dot(r)
+		local den = 1 - b * b
+		if den < 1e-4 then return nil end
+		return (b * r:Dot(w) - d:Dot(w)) / den
+	end
+
+	function S.distSegmento(a, d, len, o, r)
+		local t = S.tNaReta(a, d, o, r)
+		if not t then return math.huge end
+		t = math.clamp(t, 0, len)
+		local v = (a + d * t) - o
+		local s = v:Dot(r)
+		if s < 0 then return math.huge end
+		return (v - r * s).Magnitude, t
+	end
+
+	function S.distPonto(p, o, r)
+		local v = p - o
+		local s = v:Dot(r)
+		if s < 0 then return math.huge end
+		return (v - r * s).Magnitude
+	end
+
+	-- ---------- gizmo do Animador ----------
+	local E = { hs = {}, drag = nil, ativo = false, erro = false }
+	E.defs = {
+		{ id = "lado",   campo = "lado",   min = -30, max = 30, zona = false, cor = CORES.x, dir = function(b) return b.RightVector end },
+		{ id = "altura", campo = "altura", min = -10, max = 10, zona = false, cor = CORES.y, dir = function(b) return b.UpVector end },
+		{ id = "dist",   campo = "dist",   min = -30, max = 30, zona = false, cor = CORES.z, dir = function(b) return b.LookVector end },
+		{ id = "zx",     campo = "zx",     min = -6,  max = 6,  zona = true,  cor = CORES.x, dir = function(b) return b.RightVector end },
+		{ id = "zy",     campo = "zy",     min = -6,  max = 6,  zona = true,  cor = CORES.y, dir = function(b) return b.UpVector end },
+		{ id = "zd",     campo = "zd",     min = -6,  max = 6,  zona = true,  cor = CORES.z, dir = function(b) return b.LookVector end },
+	}
+
+	function E.criar()
+		if E.pronto then return end
+		E.pronto = true
+		for _, df in ipairs(E.defs) do
+			E.hs[df.id] = { def = df, seta = S.seta(df.cor, df.zona and 1.4 or 1.8) }
+		end
+		E.giroSeta = S.seta(CORES.giro, 1.5)
+		E.anel = S.disco(CORES.giro, 2.1, true, 0.2)
+		E.zona = S.esfera(CORES.zona, 1, 0.72)
+		E.zonaCentro = S.esfera(CORES.zona, 0.12, 0.1)
+	end
+
+	function E.ocultar()
+		E.ativo = false
+		E.drag = nil
+		if not E.pronto then return end
+		for _, h in pairs(E.hs) do h.seta.mostrar(false) end
+		E.giroSeta.mostrar(false)
+		E.anel.mostrar(false)
+		E.zona.mostrar(false)
+		E.zonaCentro.mostrar(false)
+	end
+
+	function E.contexto()
+		local h = KAME.gizmoDupla
+		if not (h and h.visivel()) then return nil end
+		local ch = LocalPlayer.Character
+		local raiz = ch and ch:FindFirstChild("HumanoidRootPart")
+		if not raiz then return nil end
+		return h.dados(), raiz.CFrame, raiz, h
+	end
+
+	function E.ponteiro(input)
+		if input and input.UserInputType == Enum.UserInputType.Touch then
+			return Vector2.new(input.Position.X, input.Position.Y)
+		end
+		return UserInputService:GetMouseLocation()
+	end
+
+	function E.tentar(input)
+		local d, base, raiz = E.contexto()
+		if not (d and E.pronto) then return false end
+		local o, r = S.raio(E.ponteiro(input))
+		local camDist = (workspace.CurrentCamera.CFrame.Position - raiz.Position).Magnitude
+		local lim = math.max(0.5, camDist * 0.04)
+		local melhor, md = nil, lim
+		for _, df in ipairs(E.defs) do
+			local s = E.hs[df.id].seta
+			if s.visivel then
+				local dist, t = S.distSegmento(s.origem, s.dir, s.total, o, r)
+				if dist < md then melhor, md = { def = df, seta = s }, dist end
+			end
+		end
+		if E.giroSeta.visivel then
+			local gs = E.giroSeta
+			local ponta = gs.origem + gs.dir * (gs.total - 0.15)
+			local dist = S.distPonto(ponta, o, r)
+			if dist < md * 1.3 then melhor, md = { giro = true, seta = gs }, dist end
+		end
+		if not melhor then return false end
+		if melhor.giro then
+			E.drag = { giro = true, py = melhor.seta.origem.Y, input = input }
+		else
+			local s = melhor.seta
+			E.drag = {
+				def = melhor.def, p0 = s.origem, dir = s.dir, input = input,
+				t0 = S.tNaReta(s.origem, s.dir, o, r) or 0, v0 = d[melhor.def.campo] or 0,
+			}
+		end
+		return true
+	end
+
+	function E.arrastar(d, base, h)
+		local dr = E.drag
+		local o, r = S.raio(E.ponteiro(dr.input))
+		if dr.giro then
+			if math.abs(r.Y) < 1e-3 then return end
+			local s = (dr.py - o.Y) / r.Y
+			if s <= 0 then return end
+			local loc = base:PointToObjectSpace(o + r * s)
+			local dx, dz = loc.X - (d.lado or 0), loc.Z + (d.dist or 0)
+			if dx * dx + dz * dz < 0.04 then return end
+			local g = math.deg(math.atan2(-dx, -dz))
+			d.giro = math.floor(g / 5 + 0.5) * 5
+		else
+			local t = S.tNaReta(dr.p0, dr.dir, o, r)
+			if not t then return end
+			local v = dr.v0 + (t - dr.t0)
+			d[dr.def.campo] = math.clamp(math.floor(v * 20 + 0.5) / 20, dr.def.min, dr.def.max)
+		end
+		if h.mudou then h.mudou() end
+	end
+
+	function E.passo()
+		local d, base, raiz, h = E.contexto()
+		if not d then
+			if E.ativo or E.pronto then E.ocultar() end
+			return
+		end
+		E.criar()
+		E.ativo = true
+		if E.drag then E.arrastar(d, base, h) end
+
+		local rel = KAME.DUPLA.cfRelativo(d)
+		local oP = base * rel
+		local oZ = base * CFrame.new(d.zx or 0, d.zy or 0, -(d.zd or 0))
+		local zonaOn = d.toque == true and (d.zr or 0) > 0
+		for _, df in ipairs(E.defs) do
+			local s = E.hs[df.id].seta
+			local ver = (not df.zona) or zonaOn
+			s.mostrar(ver)
+			if ver then s.mover((df.zona and oZ or oP).Position, df.dir(base)) end
+		end
+		local pg = oP.Position
+		local look = Vector3.new(oP.LookVector.X, 0, oP.LookVector.Z)
+		if look.Magnitude < 0.01 then look = Vector3.new(0, 0, -1) end
+		E.giroSeta.mover(pg + Vector3.new(0, 0.15, 0), look.Unit)
+		E.giroSeta.mostrar(true)
+		E.anel.mover(pg + Vector3.new(0, -1.2, 0))
+		E.anel.mostrar(true)
+		if zonaOn then
+			E.zona.mover(oZ.Position, d.zr)
+			E.zona.mostrar(true)
+			E.zonaCentro.mover(oZ.Position)
+			E.zonaCentro.mostrar(true)
+		else
+			E.zona.mostrar(false)
+			E.zonaCentro.mostrar(false)
+		end
+	end
+
+	RunService.RenderStepped:Connect(function()
+		local ok, err = pcall(E.passo)
+		if not ok and not E.erro then
+			E.erro = true
+			warn("[EMOTZ SETAS]", err)
+		end
+	end)
+
+	-- clique numa seta: sink (a câmera não gira junto); clique fora: passa pro resto
+	pcall(function()
+		CAS:BindActionAtPriority("EmotzSetas3D", function(_, estado, input)
+			if estado == Enum.UserInputState.Begin then
+				if E.drag or not E.ativo then return Enum.ContextActionResult.Pass end
+				if E.tentar(input) then return Enum.ContextActionResult.Sink end
+				return Enum.ContextActionResult.Pass
+			end
+			if E.drag and input == E.drag.input then
+				E.drag = nil
+				return Enum.ContextActionResult.Sink
+			end
+			return Enum.ContextActionResult.Pass
+		end, false, 3100, Enum.UserInputType.MouseButton1, Enum.UserInputType.Touch)
+	end)
+	UserInputService.InputEnded:Connect(function(input)
+		if E.drag and (input == E.drag.input or (input.UserInputType == Enum.UserInputType.MouseButton1 and E.drag.input.UserInputType == Enum.UserInputType.MouseButton1)) then
+			E.drag = nil
+		end
+	end)
+end
+
+-- TOUCH TP GENÉRICO: toque num jogador que está fazendo o emote de um par de dupla (dupla.toque = true)
+-- teleporta pra posição certa do par e toca o emote complementar. Liga/desliga no Animador (Dupla > Posição > Touch TP).
+-- Em jogo: quem pode ser tocado fica destacado, com o disco/seta de onde você vai ficar e a zona clicável.
+do
+	local X = { alvo = nil, alvoEmote = nil, meuEmote = nil, inicio = 0, som = nil, GRACA = 0.8, DIST = 3.5, VER = 22, prox = 0 }
+	local S = KAME.SETAS
+
+	function X.aviso(t)
+		if Pegar and Pegar.aviso then Pegar.aviso(t) end
+	end
+
+	function X.cloneDe(char)
 		local cs = _G.__ClonesHands
 		if not (cs and cs.lista) then return nil end
 		for _, c in ipairs((cs.todos or cs.lista)()) do
@@ -14534,9 +15774,8 @@ do
 		return nil
 	end
 
-	local function estaGatinho(char)
-		local clone = cloneDoModelo(char)
-		if clone then return clone.emote == "Gatinho" end
+	-- Gatinho de quem NÃO usa o script (sem clone): reconhece pela inclinação do torso
+	function X.gatinhoFisico(char)
 		local hum = char:FindFirstChildOfClass("Humanoid")
 		local torso = char:FindFirstChild("Torso") or char:FindFirstChild("UpperTorso")
 		local raiz = char:FindFirstChild("HumanoidRootPart")
@@ -14545,90 +15784,369 @@ do
 		return up < 0.5 and up > -0.85
 	end
 
-	local alvoAtual = nil
-	local modoAtual = nil
-
-	local function estaTreino(char)
-		local clone = cloneDoModelo(char)
-		return clone ~= nil and clone.emote == "Treino"
+	-- nome do emote que o alvo está fazendo agora (nil se não dá pra saber)
+	function X.emoteDe(char)
+		local clone = X.cloneDe(char)
+		if clone then return clone.emote end
+		if X.gatinhoFisico(char) then return "Gatinho" end
+		return nil
 	end
 
-	local SOM_ID = "rbxassetid://18609250427"
-	local somAtual = nil
-	local function pararSom()
-		gatoSync.inicio = nil
-		gatoSync.pendente = false
-		if somAtual then
-			pcall(function() somAtual:Stop() somAtual:Destroy() end)
-			somAtual = nil
+	-- todos os pares com toque ligado (lidos de defaultEmotes na hora: vale pra emote novo colado no script)
+	function X.pares()
+		local lista = {}
+		for nome, d in pairs(defaultEmotes) do
+			local c = type(d) == "table" and d.dupla or nil
+			if type(c) == "table" and c.toque == true and type(c.parceiro) == "string" and type(defaultEmotes[c.parceiro]) == "table" then
+				lista[#lista + 1] = { dono = nome, par = c.parceiro, cfg = c }
+			end
+		end
+		table.sort(lista, function(a, b) return a.dono < b.dono end)
+		return lista
+	end
+
+	-- decide se dá pra entrar num par com esse alvo. op.hit = ponto clicado (checa a zona), op.raio = distância máxima
+	function X.planejar(alvoChar, op)
+		local meu = LocalPlayer.Character
+		local meuRoot = meu and meu:FindFirstChild("HumanoidRootPart")
+		local alvoRoot = alvoChar and alvoChar:FindFirstChild("HumanoidRootPart")
+		if not (meuRoot and alvoRoot) then return nil end
+		local emoteAlvo = X.emoteDe(alvoChar)
+		if not emoteAlvo then return nil end
+
+		local frente = Vector3.new(alvoRoot.CFrame.LookVector.X, 0, alvoRoot.CFrame.LookVector.Z)
+		if frente.Magnitude < 0.01 then return nil end
+		frente = frente.Unit
+
+		local delta = meuRoot.Position - alvoRoot.Position
+		if Vector3.new(delta.X, 0, delta.Z).Magnitude > ((op and op.raio) or X.DIST) then return nil end
+
+		local alvoCF = CFrame.lookAt(alvoRoot.Position, alvoRoot.Position + frente)
+		local loc = alvoCF:PointToObjectSpace(meuRoot.Position)
+
+		for _, p in ipairs(X.pares()) do
+			local papel
+			if p.par == emoteAlvo then papel = "dono"       -- alvo faz o parceiro -> eu faço o emote dono
+			elseif p.dono == emoteAlvo then papel = "par"   -- alvo faz o dono -> eu faço o parceiro
+			end
+			if papel then
+				-- rel = onde o BONECO (parceiro) fica em relação ao dono, igual ao Animador
+				local rel = KAME.DUPLA.cfRelativo(p.cfg)
+				local off = (papel == "dono") and rel:Inverse() or rel -- onde EU fico em relação ao alvo
+				local zn = p.cfg.zona
+				local temZona = papel == "par" and type(zn) == "table" and (zn.raio or 0) > 0
+				local ok = true
+				if temZona then
+					-- zona de toque: o clique precisa cair dentro da esfera definida no Animador (no corpo de quem faz o emote dono)
+					if op and op.hit then
+						local zc = alvoCF * CFrame.new(zn.x or 0, zn.y or 0, -(zn.z or 0))
+						ok = (op.hit - zc.Position).Magnitude <= zn.raio
+					end
+				else
+					-- sem zona: precisa tocar do lado certo (ex.: por trás do Gatinho); deslocamento pequeno = qualquer lado
+					local ox, oz = off.Position.X, off.Position.Z
+					if (ox * ox + oz * oz) > 0.25 then
+						ok = (loc.X * ox + loc.Z * oz) >= 0
+					end
+				end
+				if ok then
+					return {
+						p = p, papel = papel, emoteAlvo = emoteAlvo, alvoCF = alvoCF, frente = frente,
+						meuEmote = (papel == "dono") and p.dono or p.par, destCF = alvoCF * off,
+						zona = temZona and zn or nil,
+					}
+				end
+			end
+		end
+		return nil
+	end
+
+	function X.soltarParceiro(char, nomeEmote)
+		local cs = _G.__ClonesHands
+		local clone = char and X.cloneDe(char)
+		if clone and not clone.remoto and cs and cs.setEmote and nomeEmote and clone.emote == nomeEmote then
+			pcall(cs.setEmote, clone.id, nil)
 		end
 	end
-	local function iniciarSom()
-		pararSom()
+
+	-- som do par Gatinho/Treino (só o par original)
+	function X.pararSom()
+		gatoSync.inicio = nil
+		gatoSync.pendente = false
+		if X.som then
+			pcall(function() X.som:Stop() X.som:Destroy() end)
+			X.som = nil
+		end
+	end
+	function X.iniciarSom()
+		X.pararSom()
 		local raiz = LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("HumanoidRootPart")
 		if not raiz then return end
 		local snd = Instance.new("Sound")
 		snd.Name = "SomGatinho"
-		snd.SoundId = SOM_ID
+		snd.SoundId = "rbxassetid://18609250427"
 		snd.Looped = true
 		snd.Volume = 0.1
 		snd.Parent = raiz
 		snd:Play()
-		somAtual = snd
+		X.som = snd
 	end
 
-	local function tentarTP(alvoChar)
+	function X.tentarTP(alvoChar, hit)
 		local meu = LocalPlayer.Character
 		local meuRoot = meu and meu:FindFirstChild("HumanoidRootPart")
-		local alvoRoot = alvoChar:FindFirstChild("HumanoidRootPart")
-		if not (meuRoot and alvoRoot) then return end
+		if not meuRoot then return end
 		if currentEmote ~= nil then return end
 
-		local frente = Vector3.new(alvoRoot.CFrame.LookVector.X, 0, alvoRoot.CFrame.LookVector.Z)
-		if frente.Magnitude < 0.01 then return end
-		frente = frente.Unit
+		local plano = X.planejar(alvoChar, { hit = hit })
+		if not plano then return end
+		local meuEmote = plano.meuEmote
+		local destCF = plano.destCF
 
-		local delta = meuRoot.Position - alvoRoot.Position
-		local plano = Vector3.new(delta.X, 0, delta.Z)
-		if plano.Magnitude > TP_DIST_MAX then return end
-		local lado = plano:Dot(frente)
+		local olhar = Vector3.new(destCF.LookVector.X, 0, destCF.LookVector.Z)
+		if olhar.Magnitude < 0.01 then olhar = plano.frente else olhar = olhar.Unit end
 
-		local destino, olhar, meuEmote, modo
-		if lado < 0 and estaGatinho(alvoChar) then
-			modo, meuEmote = "tras", "Treino"
-			destino = alvoRoot.Position - frente * TP_DIST_ATRAS
-			olhar = frente
-		elseif lado > 0 and estaTreino(alvoChar) then
-			modo, meuEmote = "frente", "Gatinho"
-			destino = alvoRoot.Position + frente * TP_DIST_ATRAS
-			olhar = frente
-		else
+		-- checa ANTES de teleportar: tocarEmote some em silêncio se Extra estiver bloqueado ou em ragdoll
+		local def = EMOTE_POR_NOME[meuEmote]
+		if def and def.cat == "Extra" and not liberadoExtra() then
+			X.aviso("Libere os emotes Extra")
+			return
+		end
+		if Ragdoll.isOn() then
+			X.aviso("Em ragdoll")
 			return
 		end
 
-		destino = Vector3.new(destino.X, meuRoot.Position.Y, destino.Z)
+		local cfAntes = meuRoot.CFrame
+		local destino = Vector3.new(destCF.Position.X, meuRoot.Position.Y, destCF.Position.Z)
 		meuRoot.CFrame = CFrame.lookAt(destino, destino + olhar)
-		alvoAtual = alvoChar
-		modoAtual = modo
+
 		tocarEmote(meuEmote)
-		iniciarSom()
-		gatoSync.emote = meuEmote
-		gatoSync.pendente = true
+		if currentEmote ~= meuEmote then
+			-- emote não começou: desfaz o teleporte pra não ficar travado do lado do parceiro
+			meuRoot.CFrame = cfAntes
+			X.aviso("Emote não iniciou")
+			return
+		end
+
+		X.alvo = alvoChar
+		X.alvoEmote = plano.emoteAlvo
+		X.meuEmote = meuEmote
+		X.inicio = os.clock()
+		if plano.p.dono == "Treino" and plano.p.par == "Gatinho" then
+			X.iniciarSom()
+			gatoSync.emote = meuEmote
+			gatoSync.pendente = true
+		end
+	end
+
+	-- ---------- destaque em jogo ----------
+	function X.fxCriar()
+		if X.fx then return X.fx end
+		local fx = {}
+		fx.hl = Instance.new("Highlight")
+		fx.hl.FillColor = Color3.fromRGB(80, 225, 255)
+		fx.hl.FillTransparency = 0.75
+		fx.hl.OutlineColor = Color3.fromRGB(255, 255, 255)
+		fx.hl.OutlineTransparency = 0
+		fx.hl.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
+		fx.hl.Enabled = false
+		fx.hl.Parent = S.pasta
+		fx.disco = S.disco(Color3.fromRGB(80, 225, 255), 1.15, false, 0.5)
+		fx.anel = S.disco(Color3.fromRGB(255, 255, 255), 1.15, true, 0.1)
+		fx.seta = S.seta(Color3.fromRGB(255, 210, 60), 1.1)
+		fx.zona = S.esfera(Color3.fromRGB(80, 225, 255), 1, 0.65)
+		X.fx = fx
+		return fx
+	end
+
+	function X.fxOcultar()
+		local fx = X.fx
+		if not fx then return end
+		fx.hl.Enabled = false
+		fx.hl.Adornee = nil
+		fx.disco.mostrar(false)
+		fx.anel.mostrar(false)
+		fx.seta.mostrar(false)
+		fx.zona.mostrar(false)
+		X.cand = nil
+	end
+
+	function X.fxPasso()
+		local meu = LocalPlayer.Character
+		local raiz = meu and meu:FindFirstChild("HumanoidRootPart")
+		if not raiz or currentEmote ~= nil or X.alvo ~= nil then
+			X.fxOcultar()
+			return
+		end
+		local agora = os.clock()
+		if agora >= X.prox then
+			X.prox = agora + 0.15
+			local melhor, md = nil, X.VER
+			local vistos = {}
+			local function cand(model)
+				if not model or model == meu or vistos[model] then return end
+				vistos[model] = true
+				local r = model:FindFirstChild("HumanoidRootPart")
+				if not r then return end
+				local dl = r.Position - raiz.Position
+				local dist = Vector3.new(dl.X, 0, dl.Z).Magnitude
+				if dist < md and X.planejar(model, { raio = X.VER }) then melhor, md = model, dist end
+			end
+			local cs = _G.__ClonesHands
+			local lista = cs and (cs.todos or cs.lista)
+			if lista then
+				for _, c in ipairs(lista()) do cand(c.model) end
+			end
+			for _, pl in ipairs(Players:GetPlayers()) do
+				if pl ~= LocalPlayer then cand(pl.Character) end
+			end
+			X.cand = melhor
+		end
+		local model = X.cand
+		local plano = model and model.Parent and X.planejar(model, { raio = X.VER })
+		if not plano then
+			X.fxOcultar()
+			return
+		end
+		local fx = X.fxCriar()
+		fx.hl.Adornee = model
+		fx.hl.Enabled = true
+		fx.hl.FillTransparency = 0.72 + 0.12 * math.sin(agora * 5)
+
+		local dest = plano.destCF.Position
+		local rp = RaycastParams.new()
+		rp.FilterType = Enum.RaycastFilterType.Exclude
+		rp.FilterDescendantsInstances = { meu, model, S.pasta }
+		local hit = workspace:Raycast(dest + Vector3.new(0, 3, 0), Vector3.new(0, -14, 0), rp)
+		local chao = hit and (hit.Position + Vector3.new(0, 0.06, 0)) or Vector3.new(dest.X, raiz.Position.Y - 2.9, dest.Z)
+		fx.disco.mover(chao)
+		fx.disco.mostrar(true)
+		fx.anel.mover(chao + Vector3.new(0, 0.02, 0))
+		fx.anel.mostrar(true)
+		local olhar = Vector3.new(plano.destCF.LookVector.X, 0, plano.destCF.LookVector.Z)
+		if olhar.Magnitude < 0.01 then olhar = plano.frente else olhar = olhar.Unit end
+		fx.seta.mover(chao + Vector3.new(0, 0.2, 0) - olhar * 0.9, olhar)
+		fx.seta.mostrar(true)
+		if plano.zona then
+			local zc = plano.alvoCF * CFrame.new(plano.zona.x or 0, plano.zona.y or 0, -(plano.zona.z or 0))
+			fx.zona.mover(zc.Position, plano.zona.raio)
+			fx.zona.mostrar(true)
+		else
+			fx.zona.mostrar(false)
+		end
+	end
+
+	-- ---------- sair de emote de dupla ----------
+	-- Saídas: pular, andar (joystick/WASD por um instante), botão "Sair da dupla", ou o parceiro parar de fazer o emote.
+	X.dn, X.dInicio, X.compVisto, X.compPerdido, X.mov, X.proxComp = nil, 0, nil, nil, nil, 0
+
+	-- nomes dos emotes complementares de `nome` (nil se `nome` não faz parte de nenhum par)
+	function X.complementos(nome)
+		local r
+		for n, d in pairs(defaultEmotes) do
+			local c = type(d) == "table" and d.dupla or nil
+			if type(c) == "table" and type(c.parceiro) == "string" then
+				if n == nome then r = r or {}; r[c.parceiro] = true end
+				if c.parceiro == nome then r = r or {}; r[n] = true end
+			end
+		end
+		return r
+	end
+
+	function X.sair()
+		local n = currentEmote
+		if n == nil then return end
+		tocarEmote(n) -- emote toggle: desliga
+		if currentEmote == n then -- não era toggle: força
+			currentEmote = nil
+			emoteTimer = 0
+			relaxTempo = 0
+			pcall(refreshAtivos)
+		end
+	end
+
+	X.sairBtn = btn({
+		Text = "✕  Sair da dupla", Font = F.GothamBold, TextSize = 12, TextColor3 = T.text, BackgroundColor3 = T.surface,
+		AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -96), Size = UDim2.fromOffset(150, 34),
+		Visible = false, ZIndex = 40, Parent = MainGui,
+	}, { round(17), outline(T.stroke, 1, 0.1) })
+	hoverFX(X.sairBtn, T.surface, T.surface3)
+	X.sairBtn.MouseButton1Click:Connect(function() X.sair() end)
+
+	function X.duplaPasso(agora)
+		local n = currentEmote
+		local comps = (n ~= nil and not freezeEmote and emoteTimer > 0) and X.complementos(n) or nil
+		if n ~= X.dn then
+			X.dn, X.dInicio, X.compVisto, X.compPerdido, X.mov = n, agora, nil, nil, nil
+		end
+		X.sairBtn.Visible = comps ~= nil
+		if not comps then return end
+
+		-- andar (joystick/WASD) por um instante sai da dupla
+		local hum = LocalPlayer.Character and LocalPlayer.Character:FindFirstChildOfClass("Humanoid")
+		if hum and hum.MoveDirection.Magnitude > 0.3 and agora - X.dInicio > 0.7 then
+			X.mov = X.mov or agora
+			if agora - X.mov > 0.3 then X.mov = nil X.sair() return end
+		else
+			X.mov = nil
+		end
+
+		-- parceiro parou o emote (ou saiu) -> sai também. (Se foi o Touch TP, o Heartbeat de baixo já cuida disso.)
+		if X.alvo == nil and agora >= X.proxComp then
+			X.proxComp = agora + 0.2
+			local meu = LocalPlayer.Character
+			local raiz = meu and meu:FindFirstChild("HumanoidRootPart")
+			local achou = false
+			local cs = _G.__ClonesHands
+			local lista = cs and (cs.todos or cs.lista)
+			if raiz and lista then
+				for _, c in ipairs(lista()) do
+					local r = c.model and c.model ~= meu and c.model:FindFirstChild("HumanoidRootPart")
+					if r and c.emote and comps[c.emote] and (r.Position - raiz.Position).Magnitude <= 14 then achou = true break end
+				end
+			end
+			if achou then
+				X.compVisto, X.compPerdido = agora, nil
+			elseif X.compVisto and agora - X.dInicio > 1 then
+				X.compPerdido = X.compPerdido or agora
+				if agora - X.compPerdido > 0.9 then X.sair() end
+			end
+		end
 	end
 
 	RunService.Heartbeat:Connect(function()
-		if not alvoAtual then
-			if somAtual then pararSom() end
+		pcall(X.duplaPasso, os.clock())
+		local ok, err = pcall(X.fxPasso)
+		if not ok and not X.erroFx then
+			X.erroFx = true
+			warn("[EMOTZ TOQUE FX]", err)
+		end
+
+		if not X.alvo then
+			if X.som then X.pararSom() end
 			return
 		end
-		local meuEmote = gatoSync.emote
-		if currentEmote ~= meuEmote then alvoAtual = nil pararSom() return end
-		local aindaOk = alvoAtual.Parent ~= nil
-			and ((modoAtual == "tras" and estaGatinho(alvoAtual)) or (modoAtual == "frente" and estaTreino(alvoAtual)))
+		local meuEmote = X.meuEmote
+		if currentEmote ~= meuEmote then
+			X.soltarParceiro(X.alvo, X.alvoEmote)
+			X.alvo = nil
+			X.pararSom()
+			return
+		end
+		if os.clock() - X.inicio < X.GRACA then return end
+		local aindaOk = X.alvo.Parent ~= nil and X.emoteDe(X.alvo) == X.alvoEmote
 		if not aindaOk then
-			alvoAtual = nil
-			pararSom()
-			tocarEmote(meuEmote)
+			X.alvo = nil
+			X.pararSom()
+			if currentEmote == meuEmote then tocarEmote(meuEmote) end
+		end
+	end)
+
+	-- pular também sai do emote de dupla (com uma folguinha pra não sair sem querer ao começar)
+	UserInputService.JumpRequest:Connect(function()
+		if X.dn ~= nil and X.dn == currentEmote and not freezeEmote and os.clock() - X.dInicio > 0.4 and X.complementos(X.dn) then
+			X.sair()
 		end
 	end)
 
@@ -14641,13 +16159,13 @@ do
 		local ray = cam:ViewportPointToRay(pos.X, pos.Y)
 		local rp = RaycastParams.new()
 		rp.FilterType = Enum.RaycastFilterType.Exclude
-		rp.FilterDescendantsInstances = { LocalPlayer.Character }
+		rp.FilterDescendantsInstances = { LocalPlayer.Character, S.pasta }
 		local res = workspace:Raycast(ray.Origin, ray.Direction * 500, rp)
 		if not (res and res.Instance) then return end
 		local char = res.Instance:FindFirstAncestorOfClass("Model")
 		if not char then return end
 		local plr = Players:GetPlayerFromCharacter(char)
-		if (plr and plr ~= LocalPlayer) or cloneDoModelo(char) then tentarTP(char) end
+		if (plr and plr ~= LocalPlayer) or X.cloneDe(char) then X.tentarTP(char, res.Position) end
 	end)
 end
 

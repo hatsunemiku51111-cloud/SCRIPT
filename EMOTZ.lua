@@ -380,7 +380,7 @@ local defaultEmotes = {
 	-- DUPLA: EU = "Boquinha M" | BONECO = "Boquinha F"
 	["Boquinha M"] = {
 		animado = true, duracao = 2, loop = true, suave = true,
-		dupla = { parceiro = "Boquinha F", dist = 3, lado = 0, altura = 0, giro = 180, toque = true },
+		dupla = { parceiro = "Boquinha F", dist = 3, lado = 0, altura = 0, giro = 180, toque = true, velPainel = true },
 		usa = { bracoDir = true, bracoEsq = true, cabeca = true, torso = true, pernas = true },
 		frames = {
 			{ t = 0,
@@ -459,7 +459,7 @@ local defaultEmotes = {
 
 	["Treino"] = {
 		animado = true, duracao = 1, loop = true, suave = true,
-		dupla = { parceiro = "Gatinho", dist = 2.5, lado = 0, altura = 0, giro = 0, toque = true },
+		dupla = { parceiro = "Gatinho", dist = 2.5, lado = 0, altura = 0, giro = 0, toque = true, velPainel = true },
 		usa = { bracoDir = true, bracoEsq = true, cabeca = true, torso = true, pernas = true },
 		frames = {
 			{ t = 0,
@@ -1379,7 +1379,8 @@ function USA.atual(d0, frame)
 	return (frame and frame.usa) or d0.usaAtual or d0.usa
 end
 
-local gatoSync = { inicio = nil, pendente = false, fase = 0, ultimo = 0, emote = "Treino" }
+local gatoSync = { inicio = nil, pendente = false, fase = 0, ultimo = 0, emote = "Treino", mult = 1, gerEmote = nil, gerFase = 0, gerUltimo = 0 }
+KAME.velParMult = function() return KAME.duplaEsperando and 0 or gatoSync.mult end
 local SYNC_ACELERA_APOS = 10  
 local SYNC_VELOCIDADE = 1.25  
 
@@ -1472,6 +1473,7 @@ local function atualizarEmotesAnimados()
 	if currentEmote ~= emoteAnimUltimo then
 		emoteAnimUltimo = currentEmote
 		emoteAnimInicio = agora
+		gatoSync.mult = 1
 	end
 	if gatoSync.pendente and currentEmote == gatoSync.emote then
 		gatoSync.inicio = emoteAnimInicio
@@ -1479,15 +1481,34 @@ local function atualizarEmotesAnimados()
 		gatoSync.ultimo = agora
 		gatoSync.pendente = false
 	end
+	local donoVel, parVel, multVel = nil, nil, gatoSync.mult
+	local defAtual = currentEmote and defaultEmotes[currentEmote]
+	local cfgVel = defAtual and defAtual.dupla
+	if type(cfgVel) == "table" and type(cfgVel.parceiro) == "string" then
+		donoVel, parVel = currentEmote, cfgVel.parceiro
+		if KAME.duplaEsperando then multVel = 0 end
+	elseif currentEmote and KAME.velDoAlvo then
+		local okV, deV, vmV = pcall(KAME.velDoAlvo)
+		if okV and deV then donoVel, parVel, multVel = deV, currentEmote, vmV or 1 end
+	end
+	if gatoSync.gerEmote ~= donoVel then
+		gatoSync.gerEmote = donoVel
+		gatoSync.gerFase = 0
+		gatoSync.gerUltimo = agora
+	end
+	local dtGer = agora - gatoSync.gerUltimo
+	gatoSync.gerUltimo = agora
+	if donoVel then gatoSync.gerFase = gatoSync.gerFase + dtGer * multVel end
 	if gatoSync.inicio then
 		local dtSync = agora - gatoSync.ultimo
 		gatoSync.ultimo = agora
 		local vel = (agora - gatoSync.inicio >= SYNC_ACELERA_APOS) and SYNC_VELOCIDADE or 1
-		gatoSync.fase = gatoSync.fase + dtSync * vel
+		gatoSync.fase = gatoSync.fase + dtSync * vel * multVel
 	end
 	for nome, d in pairs(defaultEmotes) do
 		if d.animado and d.frames and #d.frames > 0 then
 			local tempo = agora - (((nome == currentEmote) or (d.parceiroDe ~= nil and d.parceiroDe == currentEmote)) and emoteAnimInicio or 0)
+			if donoVel and (nome == donoVel or nome == parVel or d.parceiroDe == donoVel) then tempo = gatoSync.gerFase end
 			if nome == "Gatinho" then
 				tempo = gatoSync.inicio and gatoSync.fase or 0
 			elseif nome == "Treino" then
@@ -5596,6 +5617,8 @@ KAME.SAVE.provedorConfig = function()
 	return {
 		previewDev = configPreviewDev,
 		locomocao = KAME.LOCO ~= nil and KAME.LOCO.ativo == true,
+		idioma = KAME.I18N and KAME.I18N.lang or "pt",
+		maosOff = KAME.maosOff == true,
 		kamehameha = KAME.habilidade ~= nil and KAME.habilidade.ativo == true,
 		teleporte = TELE.habilidade ~= nil and TELE.habilidade.ativo == true,
 		lapseAzul = KAME.GOJO ~= nil and KAME.GOJO.ativo("Lapse Azul") == true,
@@ -5640,7 +5663,7 @@ local configOverlay = frame({
 	Visible = false, ZIndex = 60, Active = true, Parent = Menu,
 }, { round(18) })
 local configCard = frame({
-	AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(300, 196),
+	AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(300, 304),
 	BackgroundColor3 = T.surface, ZIndex = 61, Parent = configOverlay,
 }, { round(14), outline(T.stroke, 1, 0.2) })
 txt({ Text = "Configurações", Font = F.GothamBold, TextSize = 14, Position = UDim2.fromOffset(16, 12), Size = UDim2.new(1, -60, 0, 18), ZIndex = 62, Parent = configCard })
@@ -5699,6 +5722,391 @@ locoSwitch.MouseButton1Click:Connect(function()
 	KAME.SAVE.salvarConfig()
 	pintarLoco()
 end)
+
+
+;(function()
+	local L = KAME.I18N or {}
+	KAME.I18N = L
+	local cfgSalva = KAME.SAVE.dados.config
+	L.lang = (type(cfgSalva) == "table" and cfgSalva.idioma == "en") and "en" or "pt"
+	KAME.maosOff = type(cfgSalva) == "table" and cfgSalva.maosOff == true
+	L.dict = {
+		["Emotes"] = "Emotes",
+		["Passe o mouse para ver o preview"] = "Hover to see the preview",
+		["Configurações"] = "Settings",
+		["Preview do PainelDeAnimação"] = "Animation Panel preview",
+		["mostra o boneco ao editar emotes"] = "shows the dummy while editing emotes",
+		["Animações de movimento"] = "Movement animations",
+		["idle, andar, correr, pulo, queda, escalar, nadar"] = "idle, walk, run, jump, fall, climb, swim",
+		["Todos"] = "All",
+		["Favoritos"] = "Favorites",
+		["Habilidades"] = "Abilities",
+		["Nenhum favorito ainda.\nToque na estrela de um emote para fixar."] = "No favorites yet.\nTap an emote's star to pin it.",
+		["Nenhum item neste emote ainda.\nAdicione um acima para abrir a toolbox."] = "No items in this emote yet.\nAdd one above to open the toolbox.",
+		["Nenhum clone ainda.\nDigite um usuário (ou deixe vazio) e toque em Criar."] = "No clones yet.\nType a username (or leave empty) and tap Create.",
+		["O clone aparece só pra você. Skin de outro jogador funciona mesmo fora do servidor."] = "The clone only appears for you. Another player's skin works even outside the server.",
+		["Neste keyframe: VISÍVEL"] = "In this keyframe: VISIBLE",
+		["Neste keyframe: OCULTO"] = "In this keyframe: HIDDEN",
+		["Edite no animador e toque em Exportar pra me mandar. Liga/desliga na engrenagem do menu de emotes."] = "Edit in the animator and tap Export to send it to me. Toggle it in the emote menu gear.",
+		["Selecione tudo e copie. Cole dentro de defaultEmotes.\nDedo: {base, ponta} ou {base, ponta, rotX, rotY, rotZ, posX, posY, posZ}"] = "Select all and copy. Paste inside defaultEmotes.\nFinger: {base, tip} or {base, tip, rotX, rotY, rotZ, posX, posY, posZ}",
+		["Acessório e Roupa: ID do catálogo (precisa de executor com GetObjects). Mesh: MeshId, e TextureId se quiser textura. Os Exportar já levam os itens."] = "Accessory and Clothing: catalog ID (needs an executor with GetObjects). Mesh: MeshId, plus TextureId if you want a texture. Exports already include the items.",
+		["Cole o código da animação (o texto do Exportar: [\"Nome\"] = { ... }). Ele vira um emote aqui no DEV pra você ver e editar. O texto colado não é executado."] = "Paste the animation code (the Export text: [\"Name\"] = { ... }). It becomes an emote here in DEV so you can view and edit it. Pasted text is never executed.",
+		["Importar animação (colar código)"] = "Import animation (paste code)",
+		["Importar animação"] = "Import animation",
+		["Animações do jogador"] = "Player animations",
+		["Animar braço direito"] = "Animate right arm",
+		["Animar braço esquerdo"] = "Animate left arm",
+		["BRAÇO DIREITO"] = "RIGHT ARM",
+		["BRAÇO ESQUERDO"] = "LEFT ARM",
+		["CABEÇA"] = "HEAD",
+		["Cabeça"] = "Head",
+		["Braços"] = "Arms",
+		["Braço D"] = "Arm R",
+		["Braço E"] = "Arm L",
+		["Mão direita"] = "Right hand",
+		["Mão esquerda"] = "Left hand",
+		["Mãos"] = "Hands",
+		["Mãos ocupadas"] = "Hands busy",
+		["Precisa das 2 mãos"] = "Needs both hands",
+		["Controlar cabeça"] = "Control head",
+		["Controlar pernas"] = "Control legs",
+		["Controlar torso"] = "Control torso",
+		["ATIVAÇÃO"] = "ACTIVATION",
+		["Acessório"] = "Accessory",
+		["Roupa"] = "Clothing",
+		["Digite o número do ID."] = "Type the ID number.",
+		["Distância"] = "Distance",
+		["Emote não iniciou"] = "Emote did not start",
+		["Esse usuário não existe"] = "That user doesn't exist",
+		["Está preso"] = "Stuck",
+		["Frente / trás"] = "Front / back",
+		["ID do asset (número)"] = "Asset ID (number)",
+		["Já existe um emote com esse nome."] = "An emote with that name already exists.",
+		["MeshId (número)"] = "MeshId (number)",
+		["Modelo R6 inválido"] = "Invalid R6 model",
+		["Máx."] = "Max.",
+		["Máximo de "] = "Maximum of ",
+		["Médio"] = "Middle",
+		["Mín."] = "Min.",
+		["Não consegui copiar seu personagem"] = "Couldn't copy your character",
+		["Não consegui ler o clipboard. Toque no campo e cole com Ctrl+V / segurar e colar."] = "Couldn't read the clipboard. Tap the field and paste with Ctrl+V / long-press and paste.",
+		["Não deu pra criar o clone."] = "Couldn't create the clone.",
+		["Olha só isso!"] = "Look at this!",
+		["Preste atenção!"] = "Pay attention!",
+		["Vou te mostrar!"] = "I'll show you!",
+		["Hora do meu golpe!"] = "Time for my strike!",
+		["POSIÇÃO DO BONECO"] = "DUMMY POSITION",
+		["Pitch — frente / trás"] = "Pitch — forward / back",
+		["Pitch — olhar cima / baixo"] = "Pitch — look up / down",
+		["Yaw — para os lados"] = "Yaw — sideways",
+		["Yaw — virar"] = "Yaw — turn",
+		["Roll — girar"] = "Roll — spin",
+		["Roll — inclinar"] = "Roll — tilt",
+		["Posição"] = "Position",
+		["Rotação"] = "Rotation",
+		["Rápido"] = "Fast",
+		["Seu personagem não está pronto"] = "Your character isn't ready",
+		["Usuário não encontrado: usei a sua skin"] = "User not found: used your skin",
+		["Zona clicável: corpo todo"] = "Clickable zone: whole body",
+		["arraste para girar • pinça = zoom"] = "drag to rotate • pinch = zoom",
+		["arraste para girar • scroll = zoom"] = "drag to rotate • scroll = zoom",
+		["boiando na água"] = "floating on water",
+		["cole o código da animação primeiro"] = "paste the animation code first",
+		["código grande demais"] = "code too large",
+		["emotes demais de uma vez (máximo 30)"] = "too many emotes at once (max 30)",
+		["falhou: ID inválido, sem permissão ou executor sem GetObjects"] = "failed: invalid ID, no permission or executor without GetObjects",
+		["não achei nenhuma animação nesse código"] = "no animation found in that code",
+		["não encontrado neste servidor (servidor diferente?)"] = "not found on this server (different server?)",
+		["número inválido"] = "invalid number",
+		["número, ex: 24"] = "number, e.g. 24",
+		["parte do corpo não encontrada"] = "body part not found",
+		["roupa aplicada (textura 2D: sem posição/rotação/tamanho)"] = "clothing applied (2D texture: no position/rotation/size)",
+		["vale desta key até a próxima"] = "applies from this key to the next",
+		["Código inválido: "] = "Invalid code: ",
+		["Abertura"] = "Opening",
+		["ABERTURA DOS DEDOS"] = "FINGER SPREAD",
+		["ABERT."] = "OPEN",
+		["Abrir / fechar lado"] = "Open / close sides",
+		["Adicionar"] = "Add",
+		["Afastamento total"] = "Total spread",
+		["Altura"] = "Height",
+		["Anelar"] = "Ring",
+		["Mindinho"] = "Pinky",
+		["Polegar"] = "Thumb",
+		["Indicador"] = "Index",
+		["Meio"] = "Middle",
+		["Apagar"] = "Delete",
+		["Aplicado: toque em Key"] = "Applied: tap Key",
+		["Arraste para mover"] = "Drag to move",
+		["Ative a Dupla pra animar o boneco"] = "Enable Pair to animate the dummy",
+		["BONECO"] = "DUMMY",
+		["Boneco vazio: use Importar ou grave keys"] = "Empty dummy: use Import or record keys",
+		["Cancelar"] = "Cancel",
+		["Categoria Extra"] = "Extra category",
+		["Cima / baixo"] = "Up / down",
+		["Clone criado!"] = "Clone created!",
+		["Clones removidos."] = "Clones removed.",
+		["Colado do clipboard."] = "Pasted from clipboard.",
+		["Colar"] = "Paste",
+		["Convidando"] = "Inviting",
+		["Copiado"] = "Copied",
+		["Copiado!"] = "Copied!",
+		["Copiar"] = "Copy",
+		["Copiar do Eu (espelhado)"] = "Copy from Me (mirrored)",
+		["Copiar do Eu (igual)"] = "Copy from Me (same)",
+		["Copiar espelhado do outro"] = "Copy mirrored from the other",
+		["Correr"] = "Run",
+		["Andar"] = "Walk",
+		["Criando clone..."] = "Creating clone...",
+		["Criar"] = "Create",
+		["DIREITA"] = "RIGHT",
+		["ESQUERDA"] = "LEFT",
+		["Dentro / fora"] = "In / out",
+		["Desfazer"] = "Undo",
+		["Digite a senha para liberar"] = "Type the password to unlock",
+		["Digite um nome para o emote."] = "Type a name for the emote.",
+		["Dobra"] = "Bend",
+		["DOBRA"] = "BEND",
+		["Dobrar extra"] = "Extra bend",
+		["Duplicar"] = "Duplicate",
+		["Dupla"] = "Pair",
+		["Editando: Boneco"] = "Editing: Dummy",
+		["Editando: Eu"] = "Editing: Me",
+		["Em emote"] = "In emote",
+		["Em ragdoll"] = "In ragdoll",
+		["Emote do clone"] = "Clone emote",
+		["Emote: nenhum"] = "Emote: none",
+		["Entrar"] = "Enter",
+		["Entre dedos"] = "Between fingers",
+		["Escala"] = "Scale",
+		["Escolha o emote"] = "Choose the emote",
+		["Espelhar"] = "Mirror",
+		["Exportar"] = "Export",
+		["Exportar pose"] = "Export pose",
+		["Fala"] = "Speech",
+		["Fechar"] = "Close",
+		["Girar no eixo"] = "Spin on axis",
+		["Giro (°)"] = "Turn (°)",
+		["IMPORTAR NO BONECO"] = "IMPORT INTO DUMMY",
+		["Igualar X"] = "Match X",
+		["Importada"] = "Imported",
+		["Importar"] = "Import",
+		["Inverter X"] = "Flip X",
+		["Inverter Y"] = "Flip Y",
+		["Inverter Z"] = "Flip Z",
+		["Itens"] = "Items",
+		["Jogador: "] = "Player: ",
+		["Largura"] = "Width",
+		["Lado"] = "Side",
+		["Lento"] = "Slow",
+		["Libere os emotes Extra"] = "Unlock the Extra emotes",
+		["Limite de "] = "Limit of ",
+		["Mover"] = "Move",
+		["Muito pesado"] = "Too heavy",
+		["Nada perto"] = "Nothing nearby",
+		["Nenhum"] = "None",
+		["PARTES ANIMADAS"] = "ANIMATED PARTS",
+		["PERNA DIREITA"] = "RIGHT LEG",
+		["PERNA ESQUERDA"] = "LEFT LEG",
+		["Painel de velocidade: LIGADO"] = "Speed panel: ON",
+		["Painel de velocidade: desligado"] = "Speed panel: off",
+		["Parado"] = "Still",
+		["Parar"] = "Stop",
+		["Parceiro"] = "Partner",
+		["Parte do corpo"] = "Body part",
+		["Perdeu o objeto"] = "Lost the object",
+		["Perna D"] = "Leg R",
+		["Perna E"] = "Leg L",
+		["Pernas"] = "Legs",
+		["Profundidade"] = "Depth",
+		["Proporcional (os 3 eixos juntos)"] = "Proportional (all 3 axes together)",
+		["Punho / ponta"] = "Fist / tip",
+		["Raio"] = "Radius",
+		["Remover"] = "Remove",
+		["Remover todos"] = "Remove all",
+		["Resetar"] = "Reset",
+		["SOLTAR"] = "RELEASE",
+		["✕  Sair da dupla"] = "✕  Leave pair",
+		["Sem alvo"] = "No target",
+		["Senha"] = "Password",
+		["Senha incorreta"] = "Wrong password",
+		["Sentido"] = "Direction",
+		["Sim"] = "Yes",
+		["Skin de quem? (vazio = a minha)"] = "Whose skin? (empty = mine)",
+		["Suave"] = "Smooth",
+		["Sugado"] = "Sucked in",
+		["Tamanho"] = "Size",
+		["Tempo"] = "Time",
+		["Textura"] = "Texture",
+		["TextureId (opcional)"] = "TextureId (optional)",
+		["Toque onde quer ir"] = "Tap where you want to go",
+		["Touch TP: LIGADO"] = "Touch TP: ON",
+		["Touch TP: desligado"] = "Touch TP: off",
+		["Trava"] = "Lock",
+		["Trocar lados"] = "Swap sides",
+		["VELOCIDADE"] = "SPEED",
+		["Vel"] = "Speed",
+		["Zerar"] = "Zero",
+		["buscar emote"] = "search emote",
+		["carregando…"] = "loading…",
+		["minha skin"] = "my skin",
+		["nome (opcional)"] = "name (optional)",
+		["nome do novo emote"] = "new emote name",
+		["nome vazio"] = "empty name",
+		["Seguir"] = "Follow",
+		["Teleporte ativado"] = "Teleport enabled",
+		["Teleporte desativado"] = "Teleport disabled",
+		["Teleporte cancelado"] = "Teleport cancelled",
+		["Kamehameha ativado"] = "Kamehameha enabled",
+		["Kamehameha desativado"] = "Kamehameha disabled",
+		["Clone"] = "Clone",
+		["Mãos do script"] = "Script hands",
+		["esconde os dedos e a palma do script"] = "hides the script's fingers and palm",
+		["português ou inglês no script todo"] = "Portuguese or English for the whole script",
+	}
+	L.frag = {
+		{ "^Máximo de ", "Maximum of " }, { "^Limite de ", "Limit of " }, { "^Jogador: ", "Player: " },
+		{ "^Zona clicável: raio ", "Clickable zone: radius " }, { "^Código inválido: ", "Invalid code: " },
+		{ "^Boneco de ", "Dummy from " }, { "^Vel ", "Speed " }, { " ativado$", " enabled" }, { " desativado$", " disabled" },
+		{ "Resetar ", "Reset " }, { "mãos e dedos$", "hands and fingers" }, { "braços$", "arms" }, { "cabeça$", "head" },
+		{ "^DEDO ", "FINGER " }, { "^ADICIONAR ITEM", "ADD ITEM" },
+	}
+	local function mk() return setmetatable({}, { __mode = "k" }) end
+	L.orig = { Text = mk(), PlaceholderText = mk() }
+	L.traz = { Text = mk(), PlaceholderText = mk() }
+	L.visto = mk()
+	L.ocupado = false
+
+	function L.traduzir(s)
+		local e = L.dict[s]
+		if e then return e end
+		local r = s
+		for _, p in ipairs(L.frag) do r = r:gsub(p[1], p[2]) end
+		return r
+	end
+
+	function L.aplicar(o, prop)
+		if L.ocupado then return end
+		local t = o[prop]
+		if L.orig[prop][o] ~= nil and t == L.traz[prop][o] then return end
+		L.orig[prop][o] = t
+		L.traz[prop][o] = nil
+		if L.lang == "en" and t ~= "" then
+			local en = L.traduzir(t)
+			if en ~= t then
+				L.traz[prop][o] = en
+				L.ocupado = true
+				o[prop] = en
+				L.ocupado = false
+			end
+		end
+	end
+
+	function L.reaplicar(o, prop)
+		local pt = L.orig[prop][o]
+		if pt == nil then return end
+		local out = pt
+		if L.lang == "en" and pt ~= "" then out = L.traduzir(pt) end
+		L.traz[prop][o] = (out ~= pt) and out or nil
+		if o[prop] ~= out then
+			L.ocupado = true
+			o[prop] = out
+			L.ocupado = false
+		end
+	end
+
+	function L.vigiar(o)
+		if L.visto[o] then return end
+		if not (o:IsA("TextLabel") or o:IsA("TextButton") or o:IsA("TextBox")) then return end
+		L.visto[o] = true
+		o:GetPropertyChangedSignal("Text"):Connect(function() L.aplicar(o, "Text") end)
+		L.aplicar(o, "Text")
+		if o:IsA("TextBox") then
+			o:GetPropertyChangedSignal("PlaceholderText"):Connect(function() L.aplicar(o, "PlaceholderText") end)
+			L.aplicar(o, "PlaceholderText")
+		end
+	end
+
+	local rowLang = frame({
+		BackgroundColor3 = T.surface2, Position = UDim2.fromOffset(12, 172), Size = UDim2.new(1, -24, 0, 56), ZIndex = 62, Parent = configCard,
+	}, { round(10) })
+	txt({ Text = "Idioma / Language", Font = F.GothamMedium, TextSize = 12, Position = UDim2.fromOffset(12, 9), Size = UDim2.new(1, -110, 0, 16), ZIndex = 63, Parent = rowLang })
+	txt({ Text = "português ou inglês no script todo", TextSize = 10, TextColor3 = T.dim, Position = UDim2.fromOffset(12, 28), Size = UDim2.new(1, -110, 0, 14), ZIndex = 63, Parent = rowLang })
+	local langPT = btn({
+		Text = "PT", Font = F.GothamBold, TextSize = 11, AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -54, 0.5, 0),
+		Size = UDim2.fromOffset(38, 24), ZIndex = 63, Parent = rowLang,
+	}, { round(8) })
+	local langEN = btn({
+		Text = "EN", Font = F.GothamBold, TextSize = 11, AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -12, 0.5, 0),
+		Size = UDim2.fromOffset(38, 24), ZIndex = 63, Parent = rowLang,
+	}, { round(8) })
+	function L.pintar()
+		local en = L.lang == "en"
+		langPT.BackgroundColor3 = en and T.surface3 or T.accentSoft
+		langPT.TextColor3 = en and T.dim or T.ok
+		langEN.BackgroundColor3 = en and T.accentSoft or T.surface3
+		langEN.TextColor3 = en and T.ok or T.dim
+	end
+	function L.definir(lang)
+		if lang ~= "en" then lang = "pt" end
+		L.lang = lang
+		for _, o in ipairs(MainGui:GetDescendants()) do
+			if L.visto[o] then
+				L.reaplicar(o, "Text")
+				if o:IsA("TextBox") then L.reaplicar(o, "PlaceholderText") end
+			end
+		end
+		L.pintar()
+		KAME.SAVE.salvarConfig()
+	end
+	langPT.MouseButton1Click:Connect(function() L.definir("pt") end)
+	langEN.MouseButton1Click:Connect(function() L.definir("en") end)
+
+	local rowMaos = frame({
+		BackgroundColor3 = T.surface2, Position = UDim2.fromOffset(12, 236), Size = UDim2.new(1, -24, 0, 56), ZIndex = 62, Parent = configCard,
+	}, { round(10) })
+	txt({ Text = "Mãos do script", Font = F.GothamMedium, TextSize = 12, Position = UDim2.fromOffset(12, 9), Size = UDim2.new(1, -76, 0, 16), ZIndex = 63, Parent = rowMaos })
+	txt({ Text = "esconde os dedos e a palma do script", TextSize = 10, TextColor3 = T.dim, Position = UDim2.fromOffset(12, 28), Size = UDim2.new(1, -76, 0, 14), ZIndex = 63, Parent = rowMaos })
+	local maosSwitch = btn({
+		BackgroundColor3 = T.surface3, AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -12, 0.5, 0), Size = UDim2.fromOffset(40, 22), ZIndex = 63, Parent = rowMaos,
+	}, { round(11) })
+	local maosKnob = frame({
+		BackgroundColor3 = Color3.new(1, 1, 1), AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 3, 0.5, 0), Size = UDim2.fromOffset(16, 16), ZIndex = 64, Parent = maosSwitch,
+	}, { round(8) })
+
+	local function aplicarMaos()
+		local pasta = workspace:FindFirstChild("DynamicFingersFolder")
+		if not pasta then return end
+		local m = KAME.maosOff and 1 or 0
+		for _, d in ipairs(pasta:GetDescendants()) do
+			if d:IsA("BasePart") then
+				if d.LocalTransparencyModifier ~= m then d.LocalTransparencyModifier = m end
+			elseif KAME.maosOff and d:IsA("Trail") and d.Enabled then
+				d.Enabled = false
+			end
+		end
+	end
+	KAME.aplicarMaos = aplicarMaos
+	RunService.RenderStepped:Connect(function()
+		if KAME.maosOff then aplicarMaos() end
+	end)
+	local function pintarMaos()
+		local on = KAME.maosOff ~= true
+		tw(maosSwitch, 0.12, { BackgroundColor3 = on and T.ok or T.surface3 })
+		tw(maosKnob, 0.12, { Position = UDim2.new(0, on and 21 or 3, 0.5, 0) })
+	end
+	maosSwitch.MouseButton1Click:Connect(function()
+		KAME.maosOff = not KAME.maosOff
+		aplicarMaos()
+		KAME.SAVE.salvarConfig()
+		pintarMaos()
+	end)
+	pintarMaos()
+	L.pintar()
+
+	MainGui.DescendantAdded:Connect(L.vigiar)
+	for _, o in ipairs(MainGui:GetDescendants()) do L.vigiar(o) end
+end)()
 
 configBtn.MouseButton1Click:Connect(function() configOverlay.Visible = not configOverlay.Visible end)
 configClose.MouseButton1Click:Connect(function() configOverlay.Visible = false end)
@@ -10632,7 +11040,7 @@ do
 		tempo = 0,
 		tocando = false,
 		sel = nil,
-		dupla = { ativo = false, edit = "eu", dist = 3, lado = 0, altura = 0, giro = 180, toque = false, zx = 0, zy = 0, zd = 0, zr = 0 },
+		dupla = { ativo = false, edit = "eu", dist = 3, lado = 0, altura = 0, giro = 180, toque = false, velPainel = false, zx = 0, zy = 0, zd = 0, zr = 0 },
 	}
 
 	local DUA = {}
@@ -11283,7 +11691,7 @@ do
 	DUA.CAMPOS = { "nome", "duracao", "loop", "suave", "keys", "tempo", "sel", "loco", "locoProps", "locoSuave", "origem", "base" }
 
 	function DUA.nova()
-		return { ativo = false, edit = "eu", dist = 3, lado = 0, altura = 0, giro = 180, toque = false, zx = 0, zy = 0, zd = 0, zr = 0, outro = nil }
+		return { ativo = false, edit = "eu", dist = 3, lado = 0, altura = 0, giro = 180, toque = false, velPainel = false, zx = 0, zy = 0, zd = 0, zr = 0, outro = nil }
 	end
 
 	function DUA.snap()
@@ -11452,12 +11860,14 @@ do
 		local cfg = d.dupla
 		local pn = type(cfg) == "table" and cfg.parceiro or nil
 		local toqueCfg = type(cfg) == "table" and cfg.toque == true
+		local velFallback = false
 		if not pn then
 			-- emote sem "dupla" própria (ex.: Gatinho): procura quem aponta pra ele (ex.: Treino)
 			for nome, ed in pairs(defaultEmotes) do
 				if type(ed) == "table" and type(ed.dupla) == "table" and ed.dupla.parceiro == anim.nome and nome ~= anim.nome then
 					pn = nome
 					toqueCfg = ed.dupla.toque == true
+					velFallback = ed.dupla.velPainel == true
 					cfg = DUA.PRESET[nome] or { dist = -(ed.dupla.dist or 3), lado = 0, altura = 0, giro = ed.dupla.giro or 0 }
 					break
 				end
@@ -11468,6 +11878,7 @@ do
 			dd.ativo = true
 			dd.dist, dd.lado, dd.altura, dd.giro = cfg.dist or 3, cfg.lado or 0, cfg.altura or 0, cfg.giro or 180
 			dd.toque = toqueCfg
+			dd.velPainel = (type(d.dupla) == "table" and d.dupla.velPainel == true) or velFallback
 			local zn = type(d.dupla) == "table" and d.dupla.zona or nil
 			if type(zn) == "table" then dd.zx, dd.zy, dd.zd, dd.zr = zn.x or 0, zn.y or 0, zn.z or 0, zn.raio or 0 end
 			dd.outro = DUA.ctxDeEmote(pd, anim.nome .. " (P2)", pn)
@@ -11603,7 +12014,7 @@ do
 
 	do
 		local menu = frame({
-			Name = "DuplaMenu", AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -12, 0, 194), Size = UDim2.fromOffset(204, 216),
+			Name = "DuplaMenu", AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -12, 0, 194), Size = UDim2.fromOffset(204, 242),
 			BackgroundColor3 = T.surface, Active = true, Visible = false, ZIndex = 30, Parent = TLWin,
 		}, { round(12), outline(T.stroke, 1, 0.1) })
 		VEL.dupMenu = menu
@@ -11636,9 +12047,13 @@ do
 		local zonaTxt = txt({ Text = "", Font = F.GothamMedium, TextSize = 10, TextColor3 = T.dim, TextXAlignment = CENTER, Position = UDim2.fromOffset(46, 163), Size = UDim2.fromOffset(112, 22), ZIndex = 31, Parent = menu })
 		hoverFX(zonaMenos, T.surface2, T.surface3)
 		hoverFX(zonaMais, T.surface2, T.surface3)
+		local velPBtn = btn({ Text = "", Font = F.GothamBold, TextSize = 10, Position = UDim2.fromOffset(12, 215), Size = UDim2.fromOffset(180, 22), ZIndex = 31, Parent = menu }, { round(8) })
+		hoverFX(velPBtn, T.surface2, T.surface3)
 		local function pintarToque()
 			local d = anim.dupla
 			local on = d.toque == true
+			velPBtn.Text = (d.velPainel == true) and "Painel de velocidade: LIGADO" or "Painel de velocidade: desligado"
+			velPBtn.TextColor3 = (d.velPainel == true) and T.ok or T.dim
 			toqueBtn.Text = on and "Touch TP: LIGADO" or "Touch TP: desligado"
 			toqueBtn.TextColor3 = on and T.ok or T.dim
 			zonaTxt.Text = ((d.zr or 0) > 0) and ("Zona clicável: raio " .. fmt(d.zr)) or "Zona clicável: corpo todo"
@@ -11649,6 +12064,11 @@ do
 		toqueBtn.MouseButton1Click:Connect(function()
 			if not anim.dupla.ativo then return end
 			anim.dupla.toque = not (anim.dupla.toque == true)
+			pintarToque()
+		end)
+		velPBtn.MouseButton1Click:Connect(function()
+			if not anim.dupla.ativo then return end
+			anim.dupla.velPainel = not (anim.dupla.velPainel == true)
 			pintarToque()
 		end)
 		zonaMais.MouseButton1Click:Connect(function()
@@ -11921,7 +12341,7 @@ do
 			end
 		elseif anim.dupla.ativo and pc and #pc.keys > 0 then
 			local dd = anim.dupla
-			linhas[#linhas + 1] = string.format('\tdupla = { parceiro = "%s", dist = %s, lado = %s, altura = %s, giro = %s%s },', DUA.nomeParceiro(), fmt(dd.dist), fmt(dd.lado), fmt(dd.altura), fmt(dd.giro), (dd.toque and (", toque = true" .. (((dd.zr or 0) > 0) and string.format(", zona = { x = %s, y = %s, z = %s, raio = %s }", fmt(dd.zx or 0), fmt(dd.zy or 0), fmt(dd.zd or 0), fmt(dd.zr)) or "")) or ""))
+			linhas[#linhas + 1] = string.format('\tdupla = { parceiro = "%s", dist = %s, lado = %s, altura = %s, giro = %s%s%s },', DUA.nomeParceiro(), fmt(dd.dist), fmt(dd.lado), fmt(dd.altura), fmt(dd.giro), (dd.toque and (", toque = true" .. (((dd.zr or 0) > 0) and string.format(", zona = { x = %s, y = %s, z = %s, raio = %s }", fmt(dd.zx or 0), fmt(dd.zy or 0), fmt(dd.zd or 0), fmt(dd.zr)) or "")) or ""), (dd.velPainel and ", velPainel = true" or ""))
 		end
 		linhas[#linhas + 1] = "\t" .. USA.texto(USA.uniao(C.keys, usaDosChips())) .. ","
 		if not parceiro then
@@ -13887,17 +14307,20 @@ _G.__ClonesHands = (function()
 			if c._emoteAnim ~= emote then
 				c._emoteAnim = emote
 				c._emoteAnimInicio = os.clock()
+				c._emoteFase = 0
 			end
+			c._emoteFase = (c._emoteFase or 0) + dt * clamp(c.velRemota or 1, 0, 3)
 		else
 			c._emoteAnim = nil
 			c._emoteAnimInicio = nil
+			c._emoteFase = nil
 		end
 		local kfRemoto = nil
 		if c.remoto and emote ~= nil and kf == nil then
 			local d = defaultEmotes[emote]
 			if d and d.animado and d.frames and #d.frames > 0 then
 				local agora = os.clock()
-				local tempoAnim = agora - (c._emoteAnimInicio or agora)
+				local tempoAnim = c._emoteFase or (agora - (c._emoteAnimInicio or agora))
 				if d.loop and d.duracao > 0 then
 					tempoAnim = tempoAnim % d.duracao
 				else
@@ -16074,13 +16497,66 @@ do
 	hoverFX(X.sairBtn, T.surface, T.surface3)
 	X.sairBtn.MouseButton1Click:Connect(function() X.sair() end)
 
+	X.VEL_MIN, X.VEL_MAX, X.VEL_PASSO = 0.25, 3, 0.25
+	X.velPainel = frame({
+		Name = "VelPainelDupla", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -136), Size = UDim2.fromOffset(150, 30),
+		BackgroundColor3 = T.surface, Visible = false, ZIndex = 40, Parent = MainGui,
+	}, { round(15), outline(T.stroke, 1, 0.1) })
+	X.velMenos = btn({
+		Text = "-", Font = F.GothamBold, TextSize = 16, TextColor3 = T.text, BackgroundColor3 = T.surface2,
+		Position = UDim2.fromOffset(4, 4), Size = UDim2.fromOffset(34, 22), ZIndex = 41, Parent = X.velPainel,
+	}, { round(11) })
+	X.velMais = btn({
+		Text = "+", Font = F.GothamBold, TextSize = 16, TextColor3 = T.text, BackgroundColor3 = T.surface2,
+		Position = UDim2.fromOffset(112, 4), Size = UDim2.fromOffset(34, 22), ZIndex = 41, Parent = X.velPainel,
+	}, { round(11) })
+	X.velTxt = txt({
+		Text = "1.0x", Font = F.GothamBold, TextSize = 12, TextColor3 = T.ok, TextXAlignment = Enum.TextXAlignment.Center,
+		Position = UDim2.fromOffset(40, 4), Size = UDim2.fromOffset(70, 22), ZIndex = 41, Parent = X.velPainel,
+	})
+	hoverFX(X.velMenos, T.surface2, T.surface3)
+	hoverFX(X.velMais, T.surface2, T.surface3)
+
+	function X.velMudar(delta)
+		local n = math.floor((gatoSync.mult + delta) / X.VEL_PASSO + 0.5) * X.VEL_PASSO
+		gatoSync.mult = math.clamp(n, X.VEL_MIN, X.VEL_MAX)
+	end
+	X.velMenos.MouseButton1Click:Connect(function() X.velMudar(-X.VEL_PASSO) end)
+	X.velMais.MouseButton1Click:Connect(function() X.velMudar(X.VEL_PASSO) end)
+
+	function X.velRotulo()
+		local s = string.format("%.2f", gatoSync.mult)
+		s = s:gsub("0+$", ""):gsub("%.$", ".0")
+		return s .. "x"
+	end
+
+	KAME.velDoAlvo = function()
+		if not X.alvo or not X.alvoEmote then return nil end
+		local dd = defaultEmotes[X.alvoEmote]
+		local cfg = dd and dd.dupla
+		if not (type(cfg) == "table" and type(cfg.parceiro) == "string") then return nil end
+		local cl = X.cloneDe(X.alvo)
+		local v = cl and cl.remoto and cl.velRemota or 1
+		return X.alvoEmote, math.clamp(v, 0, 3)
+	end
+
 	function X.duplaPasso(agora)
 		local n = currentEmote
 		local comps = (n ~= nil and not freezeEmote and emoteTimer > 0) and X.complementos(n) or nil
 		if n ~= X.dn then
 			X.dn, X.dInicio, X.compVisto, X.compPerdido, X.mov = n, agora, nil, nil, nil
+			X.parAchou = false
 		end
 		X.sairBtn.Visible = comps ~= nil
+		local defN = n ~= nil and defaultEmotes[n] or nil
+		local cfgN = defN and defN.dupla
+		local mostrarVel = comps ~= nil and type(cfgN) == "table" and cfgN.velPainel == true
+		X.velPainel.Visible = mostrarVel
+		if mostrarVel then
+			local rot = X.velRotulo()
+			if X.velTxt.Text ~= rot then X.velTxt.Text = rot end
+		end
+		KAME.duplaEsperando = comps ~= nil and type(cfgN) == "table" and type(cfgN.parceiro) == "string" and X.alvo == nil and not X.parAchou
 		if not comps then return end
 
 		-- andar (joystick/WASD) por um instante sai da dupla
@@ -16106,6 +16582,7 @@ do
 					if r and c.emote and comps[c.emote] and (r.Position - raiz.Position).Magnitude <= 14 then achou = true break end
 				end
 			end
+			X.parAchou = achou
 			if achou then
 				X.compVisto, X.compPerdido = agora, nil
 			elseif X.compVisto and agora - X.dInicio > 1 then
@@ -16935,6 +17412,7 @@ end)
 		end
 		r.cf = CFrame.new(table.unpack(m.cf))
 		r.emote = m.emote
+		r.vv = tonumber(m.vv)
 		r.rag = m.rag == true
 		r.t = os.clock()
 		do
@@ -17018,10 +17496,12 @@ end)
 		if okg then g = resg end
 		local lo = false
 		pcall(function() lo = KAME.LOCO ~= nil and KAME.LOCO.ativo == true end)
+		local vv = KAME.velParMult and KAME.velParMult() or nil
+		if vv == 1 then vv = nil end
 		local payload = {
 			room = ROOM, id = LocalPlayer.UserId, name = LocalPlayer.Name,
 			cf = { raiz.CFrame:GetComponents() }, emote = emote, rag = rag, x = x, ap = ap, pg = pg,
-			lo = lo, g = g,
+			lo = lo, g = g, vv = vv,
 		}
 		local okE, js = pcall(HttpService.JSONEncode, HttpService, payload)
 		if not okE then
@@ -17056,6 +17536,7 @@ end)
 					local d = (c.root.Position - antes).Magnitude
 					c.movendo = d > 0.05 and d < 12
 				end
+				c.velRemota = r.vv
 				if c.emote ~= r.emote then cs.setEmote(c.id, r.emote) end
 				if r.emote == nil then c.defRemota, c.defRemotaNome = nil, nil end
 				pcall(fxAtualizar, r, c, dtR)

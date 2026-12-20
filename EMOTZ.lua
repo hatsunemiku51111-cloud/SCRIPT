@@ -43,7 +43,7 @@ local EMOTES_TOGGLE = {
 local EMOTES_IMOVEIS = {
 	Sentido = true, ["Braços Cruzados"] = true, ["Deitado de Frente"] = true,
 	Sentar = true, Ajoelhar = true, Dormir = true, Dormir2 = true, Relaxar = true,
-	["Pirulito"] = true, ["Gatinho"] = true, Treino = true, Kamehameha = true,
+	["Pirulito"] = true, ["Gatinho"] = true, Treino = true, Kamehameha = true, ["Super Saiyajin"] = true,
 	["Boquinha M"] = true, ["Boquinha F"] = true,
 }
 
@@ -776,6 +776,69 @@ local defaultEmotes = {
 		},
 	},
 }
+
+-- ===== SUPER SAIYAJIN (transformação do Goku) =====
+-- Poses/keyframes da transformação. O cabelo dourado, a aura, o flash e a função de
+-- ocultar os acessórios do boneco ficam no módulo KAME.GOKU / KAME.ACC (mais abaixo).
+-- Para ajustar o tempo: T_FLASH (momento do grito/transformação) em KAME.GOKU.CONFIG
+-- precisa bater com o frame do grito (t = 4.4) aqui.
+defaultEmotes["Super Saiyajin"] = (function()
+	local function dedos(punho)
+		local d = {}
+		for i = 1, 5 do
+			if punho then
+				d[i] = (i == 1) and { 45, 55 } or { 85, 90 }
+			else
+				d[i] = { 10, 10 }
+			end
+		end
+		return d
+	end
+
+	local frames = {}
+	local function add(t, o)
+		o = o or {}
+		local punho = o.punho ~= false
+		frames[#frames + 1] = {
+			t = t,
+			usa = { bracoDir = true, bracoEsq = true, cabeca = true, torso = true, pernas = false },
+			dir = o.dir, esq = o.esq, cabeca = o.cabeca, torso = o.torso,
+			dedosDir = dedos(punho), dedosEsq = dedos(punho),
+		}
+	end
+
+	-- 0) parado, mão relaxada
+	add(0, { punho = false })
+	-- 1) abaixa a cabeça e fecha os punhos (concentrando)
+	add(0.8, { dir = { x = -8, z = 10 }, esq = { x = -8, z = -10 }, torso = { x = 14 }, cabeca = { x = 20 } })
+	-- 2) tremor crescente (vários keyframes curtos alternando o lado)
+	local s, t = 1, 1.0
+	while t < 3.45 do
+		local a = 1 + 3 * (t - 1.0) / 2.4
+		add(t, {
+			dir = { x = -8, z = 12 + a * s }, esq = { x = -8, z = -(12 + a * s) },
+			torso = { x = 14, y = a * 0.8 * s, z = a * 0.6 * s },
+			cabeca = { x = 20, y = a * s },
+		})
+		s = -s
+		t = t + 0.1
+	end
+	-- 3) acumula energia: braços abrindo, cabeça subindo
+	add(3.6, { dir = { x = -10, z = 30 }, esq = { x = -10, z = -30 }, torso = { x = 6 }, cabeca = { x = -4 } })
+	add(4.2, { dir = { x = -6, z = 50 }, esq = { x = -6, z = -50 }, torso = { x = -4 }, cabeca = { x = -24 } })
+	-- 4) GRITO (aqui acontece o flash / cabelo dourado: T_FLASH = 4.4)
+	add(4.4, { dir = { x = -4, z = 66 }, esq = { x = -4, z = -66 }, torso = { x = -10 }, cabeca = { x = -34 } })
+	add(4.8, { dir = { x = -4, z = 63 }, esq = { x = -4, z = -63 }, torso = { x = -9, z = 1.5 }, cabeca = { x = -32 } })
+	-- 5) assenta na pose de Super Saiyajin e segura
+	add(5.8, { dir = { x = -6, z = 30 }, esq = { x = -6, z = -30 }, torso = { x = 4 }, cabeca = { x = -6 } })
+	add(9.5, { dir = { x = -6, z = 30 }, esq = { x = -6, z = -30 }, torso = { x = 4 }, cabeca = { x = -6 } })
+
+	return {
+		animado = true, duracao = 9.5, loop = false, suave = true,
+		usa = { bracoDir = true, bracoEsq = true, cabeca = true, torso = true, pernas = false },
+		frames = frames,
+	}
+end)()
 
 local function poseMaoVazia()
 	return {
@@ -5475,6 +5538,7 @@ local EMOTES = {
 	{ nome = "Teleporte", icone = "✨", cat = "Habilidades", toggle = true },
 	{ nome = "Lapse Azul", icone = "🔵", cat = "Habilidades", toggle = true },
 	{ nome = "Vazio Roxo", icone = "🟣", cat = "Habilidades", toggle = true },
+	{ nome = "Super Saiyajin", icone = "⚡", cat = "Habilidades" },
 }
 local EMOTE_POR_NOME = {}
 for _, e in ipairs(EMOTES) do EMOTE_POR_NOME[e.nome] = e end
@@ -5492,10 +5556,9 @@ for _, n in ipairs(favList) do favSet[n] = true end
 local ativoRefreshers = {}
 local favRefreshers = {}
 
-local SENHA_18 = "0000"
 local lockRefreshers = {}
 local function liberadoExtra()
-	return LocalPlayer:GetAttribute("Emote18Liberado") == true
+	return true -- aba Extra sempre liberada (senha removida)
 end
 local function liberar18()
 	LocalPlayer:SetAttribute("Emote18Liberado", true)
@@ -5583,9 +5646,16 @@ local function tocarEmote(nome, direto)
 		end
 	else
 		if nome == "Kamehameha" and currentEmote == nome and emoteTimer > 0 then return end
+		if nome == "Super Saiyajin" and currentEmote == nome and emoteTimer > 0 then
+			currentEmote = nil
+			emoteTimer = 0
+			relaxTempo = 0
+			refreshAtivos()
+			return
+		end
 		if nome ~= "Relaxar" then relaxTempo = 0 end
 		currentEmote = nome
-		emoteTimer = (nome == "Kamehameha") and KAME.ciclo or emoteDuration
+		emoteTimer = (nome == "Kamehameha") and KAME.ciclo or ((nome == "Super Saiyajin") and ((defaultEmotes[nome].duracao or 9.5) + 0.5) or emoteDuration)
 		if nome == "Relaxar" then relaxTempo = 0 end
 	end
 	refreshAtivos()
@@ -5594,6 +5664,372 @@ end
 Ragdoll.onChange = refreshAtivos
 Ragdoll.blocked = function() return currentEmote ~= nil and EMOTES_CORPO[currentEmote] == true end
 Ragdoll.request = function() tocarEmote("Ragdoll") end
+
+-- ============================================================================
+-- OCULTAR / MOSTRAR ACESSÓRIOS DO SEU BONECO  (KAME.ACC)
+-- Igual ao "itensVis" dos itens do emote, só que para os acessórios REAIS do seu avatar.
+-- É só visual local (só você vê). Guarda o valor original e devolve certinho.
+--
+--   KAME.ACC.ocultar()                                -- some TODOS os acessórios
+--   KAME.ACC.ocultar({ tipos = { Hair = true } })     -- só cabelo
+--   KAME.ACC.ocultar({ tipos = { Hair = true, Hat = true } })
+--   KAME.ACC.ocultar({ nomes = { "Cabelo", "Boné" } }) -- por nome (contém o texto)
+--   KAME.ACC.ocultar("NomeDoAcessorio")               -- um só, por nome
+--   KAME.ACC.mostrar()                                -- tudo volta
+--   KAME.ACC.mostrar({ tipos = { Hair = true } })     -- só volta o cabelo
+--   KAME.ACC.listar()                                 -- lista os acessórios do boneco
+-- Também disponível no executor: getgenv().EMOTEZ_ACC
+-- ============================================================================
+KAME.ACC = (function()
+	local A = { guardados = {} }
+
+	local function char() return LocalPlayer.Character end
+
+	local function casa(acc, filtro)
+		if filtro == nil or filtro == true then return true end
+		if type(filtro) == "string" then filtro = { nomes = { filtro } } end
+		if type(filtro) ~= "table" then return false end
+		if filtro.todos == true then return true end
+		if filtro.tipos then
+			local ok, tipo = pcall(function() return acc.AccessoryType.Name end)
+			if ok and filtro.tipos[tipo] then return true end
+		end
+		if filtro.nomes then
+			local n = string.lower(acc.Name)
+			for _, nome in ipairs(filtro.nomes) do
+				if string.find(n, string.lower(nome), 1, true) then return true end
+			end
+		end
+		return false
+	end
+
+	function A.listar(filtro)
+		local r, c = {}, char()
+		if not c then return r end
+		for _, a in ipairs(c:GetChildren()) do
+			if a:IsA("Accessory") and casa(a, filtro) then r[#r + 1] = a end
+		end
+		return r
+	end
+
+	local function esconder(d)
+		if A.guardados[d] then return end
+		if d:IsA("BasePart") then
+			A.guardados[d] = { prop = "Transparency", valor = d.Transparency }
+			d.Transparency = 1
+		elseif d:IsA("ParticleEmitter") or d:IsA("Trail") or d:IsA("Beam") or d:IsA("Fire")
+			or d:IsA("Smoke") or d:IsA("Sparkles") or d:IsA("Light") then
+			A.guardados[d] = { prop = "Enabled", valor = d.Enabled }
+			d.Enabled = false
+		end
+	end
+
+	-- retorna quantos acessórios foram ocultados
+	function A.ocultar(filtro)
+		local n = 0
+		for _, acc in ipairs(A.listar(filtro)) do
+			for _, d in ipairs(acc:GetDescendants()) do esconder(d) end
+			n = n + 1
+		end
+		return n
+	end
+
+	-- sem filtro: devolve tudo que foi ocultado
+	function A.mostrar(filtro)
+		for d, g in pairs(A.guardados) do
+			local acc = d:FindFirstAncestorOfClass("Accessory")
+			if filtro == nil or (acc and casa(acc, filtro)) then
+				if d.Parent then pcall(function() d[g.prop] = g.valor end) end
+				A.guardados[d] = nil
+			end
+		end
+	end
+
+	function A.escondido()
+		return next(A.guardados) ~= nil
+	end
+
+	return A
+end)()
+
+do
+	local e = (getgenv and getgenv()) or _G
+	e.EMOTEZ_ACC = KAME.ACC
+end
+
+-- ============================================================================
+-- TRANSFORMAÇÃO DO GOKU (Super Saiyajin)  (KAME.GOKU)
+-- Dispara sozinho quando o emote "Super Saiyajin" começa e desfaz quando ele acaba:
+--   * tensão: faíscas e luz crescendo enquanto o boneco treme
+--   * no grito (T_FLASH): flash branco, anel de choque, som, aura dourada,
+--     OCULTA os acessórios definidos em CONFIG.OCULTAR (cabelo preto) e mostra o cabelo dourado
+--   * no fim do emote: some o cabelo dourado/aura e os acessórios do boneco REAPARECEM
+-- ============================================================================
+KAME.GOKU = (function()
+	local G = {}
+	local RunService = game:GetService("RunService")
+	local TweenService = game:GetService("TweenService")
+	local Debris = game:GetService("Debris")
+	local NOME = "Super Saiyajin"
+
+	local CONFIG = {
+		T_FLASH = 4.4,                               -- segundos desde o início até o grito
+		COR = Color3.fromRGB(255, 214, 64),          -- dourado do cabelo e da aura
+		COR_CLARA = Color3.fromRGB(255, 244, 170),   -- faíscas da tensão
+		OCULTAR = { tipos = { Hair = true } },       -- o que some do SEU boneco no grito
+		-- ex.: OCULTAR = { tipos = { Hair = true, Hat = true } }
+		-- ex.: OCULTAR = { nomes = { "Cabelo preto" } }   |   OCULTAR = true (tudo)
+		CABELO_ID = nil,                             -- id de um acessório de cabelo dourado do catálogo (opcional)
+		-- se CABELO_ID for nil, o cabelo dourado é montado com espinhos neon
+		VOLUME = 1,
+	}
+	G.CONFIG = CONFIG
+
+	local ativo, transformou, inicio = false, false, 0
+	local fx = nil
+
+	local function tw(obj, tempo, props)
+		local t = TweenService:Create(obj, TweenInfo.new(tempo, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), props)
+		t:Play()
+		return t
+	end
+
+	local function partes()
+		local c = LocalPlayer.Character
+		if not c then return nil end
+		return c, c:FindFirstChild("HumanoidRootPart"), c:FindFirstChild("Head"), c:FindFirstChildOfClass("Humanoid")
+	end
+
+	local function emissor(pai, cor, taxa)
+		local e = Instance.new("ParticleEmitter")
+		e.Texture = "rbxasset://textures/particles/sparkles_main.dds"
+		e.Color = ColorSequence.new(cor)
+		e.LightEmission = 1
+		e.Lifetime = NumberRange.new(0.6, 1.2)
+		e.Rate = taxa
+		e.Speed = NumberRange.new(4, 10)
+		e.SpreadAngle = Vector2.new(25, 25)
+		e.EmissionDirection = Enum.NormalId.Top
+		e.Acceleration = Vector3.new(0, 10, 0)
+		e.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1.1), NumberSequenceKeypoint.new(1, 0) })
+		e.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0), NumberSequenceKeypoint.new(1, 1) })
+		pcall(function() e.Shape = Enum.ParticleEmitterShape.Box end)
+		e.Parent = pai
+		return e
+	end
+
+	-- espinhos: x, z, altura, largura, inclinação X (+ = pra trás), inclinação Z (+ = pra esquerda)
+	local ESPINHOS = {
+		{ 0, -0.05, 1.9, 0.75, 12, 0 },
+		{ -0.5, -0.05, 1.5, 0.6, 8, 16 },
+		{ 0.5, -0.05, 1.5, 0.6, 8, -16 },
+		{ -0.85, 0, 1.1, 0.5, 4, 34 },
+		{ 0.85, 0, 1.1, 0.5, 4, -34 },
+		{ -0.3, -0.4, 1.0, 0.45, -26, 8 },
+		{ 0.3, -0.4, 1.0, 0.45, -26, -8 },
+		{ 0, -0.45, 0.8, 0.4, -32, 0 },
+		{ 0, 0.4, 1.4, 0.6, 40, 0 },
+	}
+	local CAMADAS = { 1, 0.62, 0.28 } -- cada espinho = 3 blocos empilhados afinando
+
+	local function criarCabelo(head, pasta)
+		local lista = {}
+		for _, sp in ipairs(ESPINHOS) do
+			local x, z, h, w, ix, iz = sp[1], sp[2], sp[3], sp[4], sp[5], sp[6]
+			local base = head.CFrame * CFrame.new(x, 0.45, z) * CFrame.Angles(math.rad(ix), 0, math.rad(iz))
+			for k = 1, #CAMADAS do
+				local f = CAMADAS[k]
+				local p = Instance.new("Part")
+				p.Size = Vector3.new(w * f, h / #CAMADAS, w * f * 0.8)
+				p.Material = Enum.Material.Neon
+				p.Color = CONFIG.COR
+				p.Transparency = 1
+				p.CanCollide = false
+				p.CanQuery = false
+				p.CanTouch = false
+				p.Massless = true
+				p.CFrame = base * CFrame.new(0, (k - 0.5) * h / #CAMADAS, 0)
+				p.Parent = pasta
+				local wd = Instance.new("WeldConstraint")
+				wd.Part0 = head
+				wd.Part1 = p
+				wd.Parent = p
+				tw(p, 0.25, { Transparency = 0 })
+				lista[#lista + 1] = p
+			end
+		end
+		return lista
+	end
+
+	local function flash()
+		local pg = LocalPlayer:FindFirstChildOfClass("PlayerGui")
+		if not pg then return end
+		local gui = Instance.new("ScreenGui")
+		gui.Name = "SSJ_Flash"
+		gui.IgnoreGuiInset = true
+		gui.ResetOnSpawn = false
+		gui.DisplayOrder = 50
+		local f = Instance.new("Frame")
+		f.Size = UDim2.fromScale(1, 1)
+		f.BackgroundColor3 = Color3.fromRGB(255, 246, 200)
+		f.BackgroundTransparency = 0.15
+		f.BorderSizePixel = 0
+		f.Parent = gui
+		gui.Parent = pg
+		tw(f, 0.9, { BackgroundTransparency = 1 })
+		Debris:AddItem(gui, 1.2)
+	end
+
+	local function anel(root, pasta)
+		local p = Instance.new("Part")
+		p.Shape = Enum.PartType.Cylinder
+		p.Anchored = true
+		p.CanCollide = false
+		p.CanQuery = false
+		p.CanTouch = false
+		p.Material = Enum.Material.Neon
+		p.Color = CONFIG.COR
+		p.Transparency = 0.2
+		p.Size = Vector3.new(0.3, 4, 4)
+		p.CFrame = CFrame.new(root.Position - Vector3.new(0, 2.9, 0)) * CFrame.Angles(0, 0, math.rad(90))
+		p.Parent = pasta
+		tw(p, 0.7, { Size = Vector3.new(0.3, 46, 46), Transparency = 1 })
+	end
+
+	local function som(root)
+		local s = Instance.new("Sound")
+		s.SoundId = "rbxasset://sounds/impact_water.mp3"
+		s.PlaybackSpeed = 0.45
+		s.Volume = CONFIG.VOLUME
+		s.Parent = root
+		s:Play()
+		Debris:AddItem(s, 4)
+	end
+
+	local function iniciarFx()
+		local c, root, head, hum = partes()
+		if not root then return end
+		local pasta = Instance.new("Folder")
+		pasta.Name = "SSJ_VFX"
+		pasta.Parent = workspace
+		local luz = Instance.new("PointLight")
+		luz.Color = CONFIG.COR
+		luz.Range = 18
+		luz.Brightness = 0
+		luz.Parent = root
+		fx = { pasta = pasta, c = c, root = root, head = head, hum = hum, luz = luz, faiscas = emissor(root, CONFIG.COR_CLARA, 10) }
+		if CONFIG.CABELO_ID then
+			task.spawn(function()
+				local ok, r = pcall(function() return game:GetObjects("rbxassetid://" .. tostring(CONFIG.CABELO_ID)) end)
+				if not (ok and type(r) == "table" and fx and fx.pasta == pasta) then return end
+				for _, o in ipairs(r) do
+					local a = o:IsA("Accessory") and o or o:FindFirstChildWhichIsA("Accessory", true)
+					if a then fx.hairObj = a break end
+				end
+			end)
+		end
+	end
+
+	local function transformar()
+		transformou = true
+		if not fx or not fx.root then return end
+		local c, root, head, hum = fx.c, fx.root, fx.head, fx.hum
+		-- 1) some os acessórios do seu boneco que precisam sumir (cabelo preto)
+		KAME.ACC.ocultar(CONFIG.OCULTAR)
+		-- 2) cabelo dourado (acessório por ID, ou espinhos neon)
+		local usouId = false
+		if fx.hairObj and hum then
+			local ok = pcall(function()
+				local cp = fx.hairObj:Clone()
+				hum:AddAccessory(cp)
+				fx.hairAcc = cp
+			end)
+			usouId = ok and fx.hairAcc ~= nil
+		end
+		if not usouId and head then fx.espinhos = criarCabelo(head, fx.pasta) end
+		-- 3) aura dourada
+		local br = Instance.new("Highlight")
+		br.Adornee = c
+		br.FillColor = CONFIG.COR
+		br.OutlineColor = CONFIG.COR
+		br.FillTransparency = 0.82
+		br.OutlineTransparency = 0.25
+		br.DepthMode = Enum.HighlightDepthMode.Occluded
+		br.Parent = fx.pasta
+		fx.brilho = br
+		if fx.faiscas then
+			fx.faiscas.Color = ColorSequence.new(CONFIG.COR)
+			fx.faiscas.Rate = 60
+			pcall(function() fx.faiscas:Emit(60) end)
+		end
+		flash()
+		anel(root, fx.pasta)
+		som(root)
+	end
+
+	local function terminar()
+		ativo, transformou = false, false
+		KAME.ACC.mostrar() -- os acessórios do boneco REAPARECEM
+		local f = fx
+		fx = nil
+		if not f then return end
+		pcall(function() if f.hairAcc then f.hairAcc:Destroy() end end)
+		pcall(function() if f.luz then f.luz:Destroy() end end)
+		pcall(function()
+			if f.faiscas then
+				f.faiscas.Enabled = false
+				Debris:AddItem(f.faiscas, 1.5)
+			end
+		end)
+		if f.espinhos then
+			for _, p in ipairs(f.espinhos) do pcall(tw, p, 0.3, { Transparency = 1 }) end
+		end
+		if f.brilho then pcall(tw, f.brilho, 0.3, { FillTransparency = 1, OutlineTransparency = 1 }) end
+		if f.pasta then Debris:AddItem(f.pasta, 1) end
+	end
+
+	local function atualizar(t)
+		if not fx then return end
+		if not transformou then
+			local u = math.clamp(t / CONFIG.T_FLASH, 0, 1)
+			if fx.faiscas then fx.faiscas.Rate = 10 + 30 * u end
+			if fx.luz then fx.luz.Brightness = 2 * u end
+			if t >= CONFIG.T_FLASH then transformar() end
+		else
+			local k = math.sin((t - CONFIG.T_FLASH) * 16)
+			if fx.brilho then fx.brilho.FillTransparency = 0.82 + 0.06 * k end
+			if fx.luz then fx.luz.Brightness = 3 + 0.8 * k end
+		end
+	end
+
+	local e = (getgenv and getgenv()) or _G
+	if e.__SSJCleanup then pcall(e.__SSJCleanup) end
+
+	local conn = RunService.Heartbeat:Connect(function()
+		local tocando = currentEmote == NOME and (emoteTimer > 0 or freezeEmote)
+		if tocando and not ativo then
+			ativo, transformou, inicio = true, false, os.clock()
+			iniciarFx()
+		elseif not tocando and ativo then
+			terminar()
+		end
+		if ativo then atualizar(os.clock() - inicio) end
+	end)
+	local connChar = LocalPlayer.CharacterAdded:Connect(function()
+		if ativo then terminar() end
+		table.clear(KAME.ACC.guardados)
+	end)
+
+	e.__SSJCleanup = function()
+		pcall(terminar)
+		pcall(function() conn:Disconnect() end)
+		pcall(function() connChar:Disconnect() end)
+	end
+
+	G.ocultarAcessorios = KAME.ACC.ocultar
+	G.mostrarAcessorios = KAME.ACC.mostrar
+	return G
+end)()
 
 local function toggleFav(nome)
 	if favSet[nome] then
@@ -6465,7 +6901,7 @@ local function fecharSenha()
 	senhaOverlay.Visible = false
 end
 local function tentarSenha()
-	if senhaBox.Text == SENHA_18 then
+	if true then
 		liberar18()
 		fecharSenha()
 		catAtual = "Extra"

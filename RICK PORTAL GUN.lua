@@ -9911,6 +9911,7 @@ local function setupRickGun(character)
 
 	local entrance = nil
 	local exitP = nil
+	-- v133: par B do modo 2.5 em Z.p3 / Z.p4 (sem locals novos: limite de 200)
 	local shotId = 0
 	local lastShot = 0
 	local lastTeleport = 0
@@ -10530,8 +10531,19 @@ local function setupRickGun(character)
 		return P
 	end
 
+	-- v133: slots 1..4 (1<->2 = par A, 3<->4 = par B)
+	function Z.getSlot(i)
+		if i == 1 then return entrance elseif i == 2 then return exitP elseif i == 3 then return Z.p3 end
+		return Z.p4
+	end
+	function Z.setSlot(i, P)
+		if i == 1 then entrance = P elseif i == 2 then exitP = P elseif i == 3 then Z.p3 = P else Z.p4 = P end
+	end
+	Z.SLOT_PARTNER = {2, 1, 4, 3}
+
 	local function updatePortalsPosition()
-		for _, P in ipairs({entrance, exitP}) do
+		for i = 1, 4 do
+			local P = Z.getSlot(i)
 			if P and P.model.Parent and P.host then
 				if P.host.Parent then
 					setPortalCF(P.model, P.host.CFrame * P.rel)
@@ -10549,7 +10561,13 @@ local function setupRickGun(character)
 			pcall(severCheck, sa, sb)
 			pcall(severCheck, sb, sa)
 		end
-		for _, P in ipairs({entrance, exitP}) do
+		if Z.p3 and Z.p4 and severCheck then
+			local sa, sb = Z.p3, Z.p4
+			pcall(severCheck, sa, sb)
+			pcall(severCheck, sb, sa)
+		end
+		for i = 1, 4 do
+			local P = Z.getSlot(i)
 			if P then
 				P.boingId = (P.boingId or 0) + 1
 				task.spawn(closePortal, P.model)
@@ -10557,27 +10575,22 @@ local function setupRickGun(character)
 		end
 		entrance = nil
 		exitP = nil
+		Z.p3 = nil
+		Z.p4 = nil
 		disarmed = nil
 	end
 
 	local function closeAllPortals()
-		if (entrance or exitP) and humanoid.Health > 0 then Z.fala.dizer("fechar") end
+		if (entrance or exitP or Z.p3 or Z.p4) and humanoid.Health > 0 then Z.fala.dizer("fechar") end
 		shotId = shotId + 1
 		nextSlot = 1
 		closePair()
 	end
 
 	local function closeSlot(which)
-		local P, other
-		if which == 1 then
-			P = entrance
-			other = exitP
-			entrance = nil
-		else
-			P = exitP
-			other = entrance
-			exitP = nil
-		end
+		local P = Z.getSlot(which)
+		local other = Z.getSlot(Z.SLOT_PARTNER[which])
+		Z.setSlot(which, nil)
 		if P and other and severCheck then pcall(severCheck, P, other) end
 		if P then
 			P.boingId = (P.boingId or 0) + 1
@@ -10596,7 +10609,7 @@ local function setupRickGun(character)
 		right = right.Unit
 
 		local params = RaycastParams.new()
-		params.FilterDescendantsInstances = buildIgnore(character, entrance and entrance.model, exitP and exitP.model)
+		params.FilterDescendantsInstances = buildIgnore(character, entrance and entrance.model, exitP and exitP.model, Z.p3 and Z.p3.model, Z.p4 and Z.p4.model)
 		params.FilterType = Enum.RaycastFilterType.Exclude
 		params.IgnoreWater = true
 
@@ -10649,7 +10662,7 @@ local function setupRickGun(character)
 		flat = flat.Unit
 
 		local rootPos = rootPart.Position
-		local ignore = buildIgnore(character, entrance and entrance.model, exitP and exitP.model)
+		local ignore = buildIgnore(character, entrance and entrance.model, exitP and exitP.model, Z.p3 and Z.p3.model, Z.p4 and Z.p4.model)
 
 		local dist = Config.EntranceDistance
 		local wall = castSolid(rootPos, flat * (dist + 1), ignore)
@@ -10694,7 +10707,7 @@ local function setupRickGun(character)
 		flat = flat.Unit
 
 		local rootPos = rootPart.Position
-		local ignore = buildIgnore(character, entrance and entrance.model, exitP and exitP.model)
+		local ignore = buildIgnore(character, entrance and entrance.model, exitP and exitP.model, Z.p3 and Z.p3.model, Z.p4 and Z.p4.model)
 		local d1 = Config.EntranceDistance
 		local d2 = d1 + Config.Variant15Gap
 		local wall = castSolid(rootPos, flat * (d2 + 5), ignore)
@@ -18333,13 +18346,14 @@ local function setupRickGun(character)
 		[1] = "V1 - portal + entrada",
 		[1.5] = "V1.5 - atravessa a parede",
 		[2] = "V2 - dois portais livres",
+		[2.5] = "V2.5 - ate 4 portais (2 pares)",
 		[3] = "V3 - player ou dimensao",
 	}
 	local variantMenuOpen = false
 	local refreshVariantUI, nameBox
 	do
-	local VARIANT_LIST = {1, 1.5, 2, 3}
-	local VARIANT_SHORT = {[1] = "ENTRADA", [1.5] = "ATRAVESSA", [2] = "2 PORTAIS", [3] = "ALVO"}
+	local VARIANT_LIST = {1, 1.5, 2, 2.5, 3}
+	local VARIANT_SHORT = {[1] = "ENTRADA", [1.5] = "ATRAVESSA", [2] = "2 PORTAIS", [2.5] = "4 PORTAIS", [3] = "ALVO"}
 	local ACCENT = Config.PortalColor
 	local DARK = Color3.fromRGB(14, 26, 17)
 	local ON_TXT = Color3.fromRGB(6, 30, 8)
@@ -18899,6 +18913,8 @@ local function setupRickGun(character)
 					local mine = d == character or d:IsDescendantOf(character)
 						or (entrance and d:IsDescendantOf(entrance.model))
 						or (exitP and d:IsDescendantOf(exitP.model))
+						or (Z.p3 and d:IsDescendantOf(Z.p3.model))
+						or (Z.p4 and d:IsDescendantOf(Z.p4.model))
 					local skip = mine or (d:IsA("Model") and Players:GetPlayerFromCharacter(d) ~= nil)
 					local a = d.Parent
 					while not skip and a and a ~= workspace do
@@ -19714,17 +19730,37 @@ local function setupRickGun(character)
 			end
 			return
 		end
-		if not (aPart and bPart) or humanoid.Health <= 0 then
+		-- v134: todos os portais abertos; ao entrar em um, sai em outro ALEATORIO
+		local all = {}
+		for i = 1, 4 do
+			local P = Z.getSlot(i)
+			local part = P and P.model.Parent and P.model:FindFirstChild("Portal")
+			if part then all[#all + 1] = {P = P, part = part} end
+		end
+		if #all < 2 or humanoid.Health <= 0 then
 			if next(PortalWalk.Disabled) or next(PortalWalk.Clones) or next(PortalWalk.Hidden) then
 				releasePortalWalk()
 			end
 			return
 		end
 
-		local links = {
-			{P = a, part = aPart, otherP = b, otherPart = bPart},
-			{P = b, part = bPart, otherP = a, otherPart = aPart},
-		}
+		Z.dest = Z.dest or setmetatable({}, {__mode = "k"})
+		local links = {}
+		for _, e in ipairs(all) do
+			local target
+			for _, o in ipairs(all) do
+				if o ~= e and o.P == Z.dest[e.P] then target = o; break end
+			end
+			if not target then
+				local cand = {}
+				for _, o in ipairs(all) do
+					if o ~= e then cand[#cand + 1] = o end
+				end
+				target = cand[math.random(#cand)]
+				Z.dest[e.P] = target.P
+			end
+			links[#links + 1] = {P = e.P, part = e.part, otherP = target.P, otherPart = target.part}
+		end
 
 		if (rootPos - prevPos).Magnitude < Config.MaxStep and not humanoid.SeatPart and os.clock() - lastCross >= (Config.PortalCooldown or 1) then
 			for _, l in ipairs(links) do
@@ -19736,6 +19772,8 @@ local function setupRickGun(character)
 					local hit = fromCF:PointToObjectSpace(prevPos:Lerp(rootPos, t))
 					if inOpening(hit, l.part.Size.X / 2, l.part.Size.Y / 2, 0.5) then
 						crossPortal(l.P, l.otherP, fromCF, l.otherPart.CFrame)
+						Z.dest[l.P] = nil
+						Z.dest[l.otherP] = nil
 						rootPos = rootPart.Position
 						break
 					end
@@ -19743,7 +19781,10 @@ local function setupRickGun(character)
 			end
 		end
 
-		local nearAny = (rootPos - aPart.Position).Magnitude < 22 or (rootPos - bPart.Position).Magnitude < 22
+		local nearAny = false
+		for _, l in ipairs(links) do
+			if (rootPos - l.part.Position).Magnitude < 22 then nearAny = true; break end
+		end
 		if not nearAny then
 			if next(PortalWalk.Disabled) or next(PortalWalk.Clones) or next(PortalWalk.Hidden) then
 				restoreCollisions(nil)
@@ -19766,9 +19807,12 @@ local function setupRickGun(character)
 
 		local overlap = OverlapParams.new()
 		overlap.FilterType = Enum.RaycastFilterType.Exclude
-		local ignore = {character, a.model, b.model}
-		for _, c in pairs(PortalWalk.Clones) do
-			table.insert(ignore, c.model)
+		local ignore = {character}
+		for _, l in ipairs(links) do
+			table.insert(ignore, l.P.model)
+		end
+		for _, cl in pairs(PortalWalk.Clones) do
+			table.insert(ignore, cl.model)
 		end
 		overlap.FilterDescendantsInstances = ignore
 
@@ -22114,7 +22158,7 @@ local function setupRickGun(character)
 
 		local origin = camera.CFrame.Position
 		local direction = camera.CFrame.LookVector * Config.MaxDistance
-		local result = castSolid(origin, direction, buildIgnore(character, entrance and entrance.model, exitP and exitP.model))
+		local result = castSolid(origin, direction, buildIgnore(character, entrance and entrance.model, exitP and exitP.model, Z.p3 and Z.p3.model, Z.p4 and Z.p4.model))
 		if not result or not result.Instance or not result.Instance:IsA("BasePart") then
 			playSound(Config.SoundInvalid, 1.1, handle); Z.fala.dizer("erro")
 			return
@@ -22165,7 +22209,7 @@ local function setupRickGun(character)
 
 		local origin = camera.CFrame.Position
 		local direction = camera.CFrame.LookVector * Config.MaxDistance
-		local result = castSolid(origin, direction, buildIgnore(character, entrance and entrance.model, exitP and exitP.model))
+		local result = castSolid(origin, direction, buildIgnore(character, entrance and entrance.model, exitP and exitP.model, Z.p3 and Z.p3.model, Z.p4 and Z.p4.model))
 		if not result or not result.Instance or not result.Instance:IsA("BasePart") then
 			playSound(Config.SoundInvalid, 1.1, handle); Z.fala.dizer("erro")
 			return
@@ -22199,6 +22243,67 @@ local function setupRickGun(character)
 		end)
 	end
 
+	-- v133: MODO 2.5 - igual ao V2, mas ate 4 portais livres.
+	-- Tiros em ciclo 1->2->3->4->1. Par A (verde) = 1<->2, par B (laranja) = 3<->4.
+	-- O 5o tiro troca o portal 1 mais antigo (sempre um slot por vez).
+	function Z.tintPortalB(P)
+		pcall(function()
+			local PAIR_B_COLOR = Color3.fromRGB(255, 150, 40)
+			for _, d in ipairs(P.model:GetDescendants()) do
+				if d:IsA("ParticleEmitter") and (d.Name == "EdgeSparks" or d.Name == "PortalMist") then
+					d.Color = ColorSequence.new(Color3.new(1, 1, 1), PAIR_B_COLOR)
+				end
+			end
+			local pp = P.model:FindFirstChild("Portal")
+			if pp then
+				local l = Instance.new("PointLight")
+				l.Color = PAIR_B_COLOR
+				l.Brightness = 2
+				l.Range = 12
+				l.Parent = pp
+			end
+		end)
+	end
+
+	function Z.fireVariant25()
+		if os.clock() - lastShot < Config.Variant2Cooldown then return end
+
+		local origin = camera.CFrame.Position
+		local direction = camera.CFrame.LookVector * Config.MaxDistance
+		local result = castSolid(origin, direction, buildIgnore(character, entrance and entrance.model, exitP and exitP.model, Z.p3 and Z.p3.model, Z.p4 and Z.p4.model))
+		if not result or not result.Instance or not result.Instance:IsA("BasePart") then
+			playSound(Config.SoundInvalid, 1.1, handle); Z.fala.dizer("erro")
+			return
+		end
+
+		local hitPos = liftWallPortalAboveFloor(result.Position, result.Normal)
+		local normal = result.Normal
+		local hitPart = result.Instance
+
+		lastShot = os.clock()
+		local myShot = shotId
+		local slot = nextSlot
+		nextSlot = slot % 4 + 1
+
+		faceToward(hitPos)
+		local muzzlePos = getMuzzlePos()
+		shotEffects(muzzlePos)
+
+		launchProjectile(muzzlePos, hitPos, function()
+			if myShot ~= shotId or not Z.alive then return end
+			flashAt(hitPos, 1.6)
+			local cf = computeExitCF(hitPos, normal)
+			closeSlot(slot)
+			local P = newPortal(cf, hitPart)
+			Z.setSlot(slot, P)
+			openRipple(cf)
+			disarmed = nil
+			State.watchIdle(function()
+				return Z.alive and Z.getSlot(slot) == P
+			end, function() closeSlot(slot) end)
+		end)
+	end
+
 	local function findBackFace(hitPos, normal, hitPart)
 		local T = Config.Variant15MaxThickness
 		local params = RaycastParams.new()
@@ -22216,7 +22321,7 @@ local function setupRickGun(character)
 
 		local origin = camera.CFrame.Position
 		local direction = camera.CFrame.LookVector * Config.MaxDistance
-		local result = castSolid(origin, direction, buildIgnore(character, entrance and entrance.model, exitP and exitP.model))
+		local result = castSolid(origin, direction, buildIgnore(character, entrance and entrance.model, exitP and exitP.model, Z.p3 and Z.p3.model, Z.p4 and Z.p4.model))
 
 		local cfA, cfB, hostPart
 		local fallback = true
@@ -22276,7 +22381,7 @@ local function setupRickGun(character)
 		if flat.Magnitude < 0.1 then flat = Vector3.new(0, 0, -1) end
 		flat = flat.Unit
 		local pos0 = cf0.Position
-		local ignore = buildIgnore(character, entrance and entrance.model, exitP and exitP.model)
+		local ignore = buildIgnore(character, entrance and entrance.model, exitP and exitP.model, Z.p3 and Z.p3.model, Z.p4 and Z.p4.model)
 		local dist = Config.NearPlayerDistance
 		local wall = castSolid(pos0, flat * (dist + 1), ignore)
 		if wall then
@@ -22538,7 +22643,7 @@ end
 
 
 	local function pickRescueDest()
-		local ignore = buildIgnore(character, entrance and entrance.model, exitP and exitP.model)
+		local ignore = buildIgnore(character, entrance and entrance.model, exitP and exitP.model, Z.p3 and Z.p3.model, Z.p4 and Z.p4.model)
 		local base = rootPart.Position
 		for _ = 1, 24 do
 			local ang = math.random() * math.pi * 2
@@ -22606,7 +22711,7 @@ end
 			return ok and cf or nil
 		end,
 		hasPortals = function()
-			return entrance ~= nil or exitP ~= nil
+			return entrance ~= nil or exitP ~= nil or Z.p3 ~= nil or Z.p4 ~= nil
 		end,
 		fire = function(muzzlePos)
 			if not Z.alive or humanoid.Health <= 0 then return false end
@@ -22640,7 +22745,7 @@ end
 		createPortalModel = createPortalModel, openRipple = openRipple, closePortal = closePortal,
 		wobblePortal = wobblePortal,
 		closeAllPortals = closeAllPortals,
-		hasPortals = function() return entrance ~= nil or exitP ~= nil end,
+		hasPortals = function() return entrance ~= nil or exitP ~= nil or Z.p3 ~= nil or Z.p4 ~= nil end,
 	})
 
 	State.setStage("Montando a chave")
@@ -22663,6 +22768,8 @@ end
 			fireVariant15()
 		elseif variant == 2 then
 			fireVariant2()
+		elseif variant == 2.5 then
+			Z.fireVariant25()
 		elseif variant == 3 then
 			fireVariant3()
 		else
@@ -22953,10 +23060,11 @@ end
 		pcall(stopCamSlide)
 		if Z.muzzleDot then pcall(function() Z.muzzleDot:Destroy() end) end
 		shotId = shotId + 1
-		for _, P in ipairs({entrance, exitP}) do
+		for i = 1, 4 do
+			local P = Z.getSlot(i)
 			if P then pcall(function() P.model:Destroy() end) end
 		end
-		entrance, exitP = nil, nil
+		entrance, exitP, Z.p3, Z.p4 = nil, nil, nil, nil
 		for _, g in ipairs(myGuis) do
 			pcall(function() g:Destroy() end)
 		end

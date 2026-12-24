@@ -107,6 +107,33 @@ State.filePath = function(sub, name)
 	end)
 	return State.DIR .. "/" .. (sub and (sub .. "/") or "") .. name
 end
+-- v136: memoria de quais jogos aceitam teleporte de outros jogos ("b" bloqueado 773 / "a" liberado)
+State.gs = nil
+State.gsLoad = function()
+	if State.gs then return State.gs end
+	State.gs = {}
+	pcall(function()
+		local p = State.filePath(nil, "games_status.json")
+		if isfile and isfile(p) then
+			local t = game:GetService("HttpService"):JSONDecode(readfile(p))
+			if type(t) == "table" then State.gs = t end
+		end
+	end)
+	return State.gs
+end
+State.gsGet = function(placeId)
+	local e = State.gsLoad()[tostring(placeId)]
+	if type(e) ~= "table" then return nil end
+	-- bloqueio expira em 24h (o dono pode ter ligado a opcao depois)
+	if e.s == "b" and os.time() - (e.t or 0) > 86400 then return nil end
+	return e.s
+end
+State.gsSet = function(placeId, st)
+	State.gsLoad()[tostring(placeId)] = { s = st, t = os.time() }
+	pcall(function()
+		writefile(State.filePath(nil, "games_status.json"), game:GetService("HttpService"):JSONEncode(State.gs))
+	end)
+end
 State.writeIfChanged = function(path, data)
 	local same = false
 	pcall(function() same = isfile(path) and #readfile(path) == #data end)
@@ -18794,7 +18821,7 @@ local function setupRickGun(character)
 			b.BackgroundColor3 = DARK
 			b.BorderSizePixel = 0
 			b.AutoButtonColor = r ~= nil
-			b.Text = r and (r.name .. ((State.blockedGames and State.blockedGames[r.placeId]) and "  [bloqueado]" or "")) or msg
+			b.Text = r and (r.name .. ((State.gsGet(r.placeId) == "b") and "  [BLOQUEADO]" or ((State.gsGet(r.placeId) == "a") and "  [LIBERADO]" or "  [?]"))) or msg
 			b.TextTruncate = Enum.TextTruncate.AtEnd
 			b.Font = Enum.Font.GothamBold
 			b.TextSize = 12
@@ -18810,6 +18837,15 @@ local function setupRickGun(character)
 				b.MouseButton1Click:Connect(function()
 					gameSel = r
 					gameListOpen = false
+					do
+						local st = State.gsGet(r.placeId)
+						local msg = (st == "b") and (r.name .. ": BLOQUEIA teleporte de outros jogos (773).")
+							or ((st == "a") and (r.name .. ": aceita teleporte, pode usar."))
+							or (r.name .. ": ainda nao testado (so da pra saber tentando).")
+						pcall(function()
+							game:GetService("StarterGui"):SetCore("SendNotification", { Title = "Rick Portal Gun", Text = msg, Duration = 4 })
+						end)
+					end
 					nameBox.Text = r.name
 					pcall(function() nameBox:ReleaseFocus() end)
 					playSound(Config.SoundDial, 1)
@@ -22517,7 +22553,14 @@ end
 		end)
 		local okT = pcall(function() TeleportService:Teleport(g.placeId, player) end)
 		local t0 = os.clock()
-		while Z.alive and okT and not failed and os.clock() - t0 < 25 do task.wait(0.2) end
+		local markedOk = false
+		while Z.alive and okT and not failed and os.clock() - t0 < 25 do
+			task.wait(0.2)
+			if not markedOk and os.clock() - t0 > 4 then
+				markedOk = true
+				State.gsSet(g.placeId, "a")
+			end
+		end
 		pcall(function() conn:Disconnect() end)
 		if not Z.alive then return end
 		pcall(function() if isfile(path) then delfile(path) end end)
@@ -22536,8 +22579,7 @@ end
 		if lm:find("773") or lm:find("restrict") or failRes == Enum.TeleportResult.Unauthorized then
 			-- o DONO desse jogo desativou "Allow Third Party Teleports": nao e bug do script
 			why = g.name .. " nao aceita teleporte vindo de outros jogos (erro 773). Tente outro jogo."
-			State.blockedGames = State.blockedGames or {}
-			State.blockedGames[g.placeId] = true
+			State.gsSet(g.placeId, "b")
 		end
 		setStatus(why, false)
 		pcall(function()
@@ -22556,7 +22598,7 @@ end
 			return
 		end
 		if gameTravel then return end
-		if State.blockedGames and State.blockedGames[g.placeId] then
+		if State.gsGet(g.placeId) == "b" then
 			playSound(Config.SoundInvalid, 1.1, handle); Z.fala.dizer("erro")
 			pcall(function()
 				game:GetService("StarterGui"):SetCore("SendNotification", { Title = "Rick Portal Gun", Text = g.name .. " ja recusou o teleporte (773). Escolha outro jogo.", Duration = 5 })

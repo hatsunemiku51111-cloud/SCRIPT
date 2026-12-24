@@ -120,6 +120,22 @@ pcall(function()
 		end
 	end
 end)
+genv.__RICK_PG_BOOT = game.JobId
+pcall(function()
+	local info = debug.getinfo(1, "S")
+	local s = info and info.source
+	if type(s) ~= "string" then return end
+	local c = s:sub(1, 1)
+	if c == "@" then
+		local p = s:sub(2)
+		if isfile and readfile and isfile(p) then s = readfile(p) else return end
+	elseif c == "=" then
+		return
+	end
+	if #s > 20000 and s:find(CLEANUP_KEY, 1, true) then
+		State.writeIfChanged(State.filePath(nil, "self.lua"), s)
+	end
+end)
 -- roda fn com limite de tempo (evita travar pra sempre em CreateMeshPartAsync etc.)
 State.timed = function(fn, secs)
 	local done, ok, res = false, nil, nil
@@ -1791,6 +1807,355 @@ State.armAimShoulder = function(j, dirP0)
 	return sh.C0:Inverse() * CF1 * sh.C1
 end
 
+-- v119: R15 novo usa AnimationConstraint no lugar de Motor6D (Avatar Joint Upgrade).
+-- Devolve a junta com a mesma "cara" de um Motor6D: Part0, Part1, C0, C1, Transform.
+State.jointCache = setmetatable({}, {__mode = "k"})
+State.asMotor = function(d)
+	if d:IsA("Motor6D") then return d end
+	if not d:IsA("AnimationConstraint") then return nil end
+	local a0, a1 = d.Attachment0, d.Attachment1
+	if not (a0 and a1) then return nil end
+	local p = State.jointCache[d]
+	if p then return p end
+	p = setmetatable({}, {
+		__index = function(_, k)
+			if k == "Part0" then return d.Attachment0 and d.Attachment0.Parent end
+			if k == "Part1" then return d.Attachment1 and d.Attachment1.Parent end
+			if k == "C0" then return d.Attachment0.CFrame end
+			if k == "C1" then return d.Attachment1.CFrame end
+			local v = d[k]
+			if type(v) == "function" then
+				return function(_, ...) return v(d, ...) end
+			end
+			return v
+		end,
+		__newindex = function(_, k, v)
+			if k == "C0" then d.Attachment0.CFrame = v
+			elseif k == "C1" then d.Attachment1.CFrame = v
+			else d[k] = v end
+		end,
+	})
+	State.jointCache[d] = p
+	return p
+end
+
+-- v119: segurar com uma mao (IK). R15: ombro+cotovelo+pulso. R6: braco reto.
+-- v125: serve para as duas maos; a esquerda e o espelho da direita (side = "left").
+State.holdOneHand = function(A, J, dir, rotationFromDown, humanoid, side)
+	side = side or "right"
+	local sgn = side == "left" and -1 or 1
+	local sr = J[side].shoulder
+	if not (sr and sr.Parent and sr.Part0 and sr.Part1) then
+		return false
+	end
+	local function rot(cf) return cf - cf.Position end
+	local function chain(side)
+		local sh = J[side].shoulder
+		local el, wr
+		for _, m in ipairs(J[side].extra) do
+			if m.Parent and m.Part0 == sh.Part1 then el = m end
+		end
+		for _, m in ipairs(J[side].extra) do
+			if el and m.Parent and m.Part0 == el.Part1 then wr = m end
+		end
+		return sh, el, wr
+	end
+
+	-- resolve um braco ate o alvo; poleDir diz pra onde o cotovelo dobra
+	local function solve(side, target, poleDir, straightDir, handRot, w)
+		local sh, el, wr = chain(side)
+		local rrSh = rot(sh.C0) * rot(sh.C1):Inverse()
+		local v1 = el and (el.C0.Position - sh.C1.Position) or Vector3.new(0, -1, 0)
+		local u, f = straightDir, nil
+		local rrEl, v2
+		local P = sh.C0.Position
+		if el then
+			rrEl = rot(el.C0) * rot(el.C1):Inverse()
+			v2 = wr and (wr.C0.Position - el.C1.Position) or Vector3.new(0, -1, 0)
+			local L1, L2 = v1.Magnitude, math.max(v2.Magnitude, 0.2)
+			local to = target - P
+			local d = math.clamp(to.Magnitude, math.abs(L1 - L2) + 0.05, (L1 + L2) * 0.995)
+			local dirT = to.Unit
+			local a = (L1 * L1 - L2 * L2 + d * d) / (2 * d)
+			local h = math.sqrt(math.max(L1 * L1 - a * a, 0))
+			local pole = poleDir - dirT * poleDir:Dot(dirT)
+			pole = pole.Magnitude > 1e-3 and pole.Unit or Vector3.new(0, -1, 0)
+			local E = P + dirT * a + pole * h
+			u = (E - P).Unit
+			f = (P + dirT * d - E).Unit
+		end
+		local upper = State.armRotFromTo(rrSh * v1, u) * rrSh
+		local function apply(m, rel)
+			local goal = m.C0:Inverse() * CFrame.new(m.C0.Position) * rel * CFrame.new(-m.C1.Position) * m.C1
+			m.Transform = CFrame.new():Lerp(goal, w)
+			A.used[m] = true
+		end
+		apply(sh, upper)
+		if el then
+			local rel = upper:Inverse() * State.armRotFromTo(upper * (rrEl * v2), f) * upper * rrEl
+			apply(el, rel)
+			if wr then
+				local rrWr = rot(wr.C0) * rot(wr.C1):Inverse()
+				local fore = upper * rel
+				-- a mao segue a mira (o cano fica reto mesmo com o cotovelo dobrado)
+				local want = handRot and (handRot * rrSh * rrEl * rrWr) or (fore * rrWr)
+				apply(wr, fore:Inverse() * want)
+			end
+		end
+	end
+
+	local now = os.clock()
+	local dt = math.clamp(now - (A.clock or now), 0, 0.1)
+	A.clock = now
+	A.used = A.used or {}
+	A.blend = math.min(1, (A.blend or 0) + dt * 4.5)
+	local w = A.blend * A.blend * (3 - 2 * A.blend)
+
+	local move = humanoid.MoveDirection.Magnitude
+	A.walk = (A.walk or 0) + (move - (A.walk or 0)) * math.min(1, dt * 8)
+	A.phase = (A.phase or 0) + dt * 9 * A.walk
+	local kt = now - (State.holdKick or 0)
+	local kick = kt < 0.5 and math.sin(math.min(kt / 0.06, 1) * math.pi / 2) * math.exp(-math.max(kt - 0.06, 0) * 11) or 0
+
+	local look = CFrame.lookAt(Vector3.zero, dir)
+	local aim = (CFrame.fromAxisAngle(look.RightVector, math.rad(14) * kick) * dir).Unit
+	local right, up = look.RightVector, look.UpVector
+
+	local _, el, wr = chain(side)
+	local L
+	if el then
+		L = (el.C0.Position - sr.C1.Position).Magnitude
+			+ (wr and (wr.C0.Position - el.C1.Position).Magnitude or sr.Part1.Size.Y)
+	else
+		L = sr.Part1.Size.Y
+	end
+
+	local sway = right * (math.cos(A.phase * 0.5) * 0.04 * A.walk * sgn)
+		+ up * (math.sin(now * 1.9) * 0.014 + math.abs(math.sin(A.phase * 0.5)) * 0.045 * A.walk)
+	local grip = sr.C0.Position + (aim * 0.66 - right * (0.3 * sgn) - up * 0.2 - aim * (0.18 * kick) + sway) * L
+	solve(side, grip, right * (0.7 * sgn) - up, aim, rotationFromDown(aim), w)
+	A.holdAim, A.holdSide = aim, side
+	return true
+end
+
+-- v121: sem as duas pernas o boneco se arrasta com os bracos (R6 e R15). Tudo procedural.
+State.crawlStop = function(C, humanoid)
+	if not C.on then return end
+	C.on, C.k = false, 0
+	for p, old in pairs(C.col or {}) do
+		if p.Parent then p.CanCollide = old end
+	end
+	C.col = {}
+	for m in pairs(C.used) do
+		if m.Parent then m.Transform = CFrame.new() end
+	end
+	if humanoid.Parent then
+		humanoid.WalkSpeed = C.ws
+		humanoid.JumpPower, humanoid.JumpHeight = C.jp, C.jh
+		humanoid.CameraOffset = Vector3.new(humanoid.CameraOffset.X, C.camY, humanoid.CameraOffset.Z)
+	end
+end
+
+State.crawlStep = function(C, char, humanoid, root, tool, severed, dt)
+	local function gone(a, b)
+		local p = char:FindFirstChild(a) or char:FindFirstChild(b)
+		return p ~= nil and severed[p] ~= nil
+	end
+	local want = humanoid.Health > 0 and not humanoid.Sit
+		and gone("LeftUpperLeg", "Left Leg") and gone("RightUpperLeg", "Right Leg")
+	if not want and not C.on then return end
+	dt = math.clamp(dt, 0, 0.1)
+
+	if not C.on then
+		C.on, C.k, C.phase, C.t, C.used, C.J, C.h, C.legDir = true, 0, 0, 0, {}, {}, nil, {}
+		C.ws, C.jp, C.jh = humanoid.WalkSpeed, humanoid.JumpPower, humanoid.JumpHeight
+		C.camY = humanoid.CameraOffset.Y
+		for _, inst in ipairs(char:GetDescendants()) do
+			local m = State.asMotor(inst)
+			if m and m.Part0 and m.Part1 then C.J[m.Part1.Name] = m end
+		end
+	end
+	C.k = math.clamp(C.k + (want and dt * 2.2 or -dt * 2.5), 0, 1)
+	if C.k <= 0 then State.crawlStop(C, humanoid) return end
+	local w = C.k * C.k * (3 - 2 * C.k)
+	C.t = C.t + dt
+
+	local J = C.J
+	local torso = J.UpperTorso or J.Torso
+	local rootJ = J.LowerTorso or J.Torso
+	if not (torso and rootJ) then return end
+	local function rot(cf) return cf - cf.Position end
+	local function set(m, goal)
+		m.Transform = CFrame.new():Lerp(goal, w)
+		C.used[m] = true
+	end
+
+	local armed = tool.Parent == char
+	local hasL = not gone("LeftUpperArm", "Left Arm")
+	local hasR = not gone("RightUpperArm", "Right Arm")
+	local arms = (hasL and 1 or 0) + ((hasR and not armed) and 1 or 0)
+
+	-- velocidade vem em puxoes, junto com o braco que esta puxando
+	local v = root.AssemblyLinearVelocity
+	local speed = Vector3.new(v.X, 0, v.Z).Magnitude
+	local moving = humanoid.MoveDirection.Magnitude > 0.1
+	local pull = math.max(0, math.sin((C.phase % 0.5) * 2 * math.pi))
+	humanoid.WalkSpeed = arms == 0 and 0.8 or (arms == 1 and 2 or 3) * (0.75 + 0.45 * pull)
+	humanoid.JumpPower, humanoid.JumpHeight = 0, 0
+
+	local STRIDE, PLANT = 1.5, 0.62
+	C.move = (C.move or 0) + ((moving and 1 or 0) - (C.move or 0)) * math.min(1, dt * 6)
+	if moving then C.phase = (C.phase + math.max(speed, 0.6) * dt * PLANT / STRIDE) % 1 end
+
+	-- o corpo deitado nao pode empurrar o chao (era a tremedeira): so a raiz colide
+	C.col = C.col or {}
+	for _, p in ipairs(char:GetChildren()) do
+		if p:IsA("BasePart") and p ~= root and p.CanCollide then
+			C.col[p] = true
+			p.CanCollide = false
+		end
+	end
+	root.CanCollide = true
+
+	-- chao: ignora pedacos soltos, limita e suaviza a altura
+	local stand = root.Size.Y / 2 + (humanoid.RigType == Enum.HumanoidRigType.R6 and 2 or humanoid.HipHeight)
+	local rp = RaycastParams.new()
+	rp.FilterType = Enum.RaycastFilterType.Exclude
+	rp.RespectCanCollide = true
+	local skip = { char }
+	local hit
+	for _ = 1, 4 do
+		rp.FilterDescendantsInstances = skip
+		hit = workspace:Raycast(root.Position, Vector3.new(0, -12, 0), rp)
+		if not hit or hit.Instance:IsA("Terrain") or hit.Instance.Anchored then break end
+		skip[#skip + 1] = hit.Instance
+	end
+	local raw = math.clamp(hit and hit.Distance or stand, stand - 1, stand + 1)
+	C.h = (C.h or raw) + (raw - (C.h or raw)) * math.min(1, dt * 8)
+	local h = C.h
+
+	-- tronco: deitado de barriga, rolando pro lado do braco que puxa
+	local sw = math.sin(C.phase * 2 * math.pi) * C.move
+	local breath = math.sin(C.t * 2.4)
+	local pitch = math.rad(72 - 7 * pull * C.move + 1.5 * breath)
+	local height = 0.62 + 0.14 * pull * C.move + 0.025 * breath
+	local body = CFrame.new(sw * 0.08, -(h - height), 0)
+		* CFrame.Angles(0, sw * math.rad(9), 0)
+		* CFrame.Angles(-pitch, 0, 0)
+		* CFrame.Angles(0, -sw * math.rad(10), 0)
+	local rest = rootJ.C0 * rootJ.C1:Inverse()
+	local goal = body * rot(rest)
+	set(rootJ, rootJ.C0:Inverse() * goal * rootJ.C1)
+	if J.UpperTorso then J.UpperTorso.Transform = CFrame.new() end
+	local torsoCF = goal
+	if J.UpperTorso then torsoCF = goal * J.UpperTorso.C0 * J.UpperTorso.C1:Inverse() end
+	torsoCF = root.CFrame * torsoCF
+
+	-- cabeca levantada olhando pra frente
+	local neck = J.Head
+	if neck then
+		local r = CFrame.Angles(math.rad(58) + 0.05 * breath, -sw * 0.12, 0)
+		set(neck, rot(neck.C0):Inverse() * r * rot(neck.C0))
+	end
+
+	local groundY = root.Position.Y - h
+	local flat = Vector3.new(root.CFrame.LookVector.X, 0, root.CFrame.LookVector.Z)
+	if flat.Magnitude < 0.1 then return end
+	flat = flat.Unit
+	local side = flat:Cross(Vector3.yAxis)
+
+	local function arm(upperName, lowerName, handName, s, off)
+		local sh = J[upperName]
+		if not sh then return end
+		local el, wr = J[lowerName], J[handName]
+		local p = (C.phase + off) % 1
+		local fwd, lift
+		if p < PLANT then -- mao cravada no chao: o corpo passa por cima
+			fwd, lift = 1 - p / PLANT, 0
+		else -- recolhe pelo alto
+			local u = (p - PLANT) / (1 - PLANT)
+			fwd, lift = u * u * (3 - 2 * u), math.sin(u * math.pi)
+		end
+		fwd = 0.6 + (fwd - 0.6) * C.move
+		local shW = torsoCF * sh.C0.Position
+		local tgt = Vector3.new(shW.X, groundY + 0.15 + 0.6 * lift * C.move, shW.Z)
+			+ flat * (fwd * STRIDE - 0.2) + side * (s * (0.35 + 0.25 * lift))
+		local to = torsoCF:PointToObjectSpace(tgt) - sh.C0.Position
+		if to.Magnitude < 0.05 then return end
+		local rrSh = rot(sh.C0) * rot(sh.C1):Inverse()
+		local v1 = el and (el.C0.Position - sh.C1.Position) or Vector3.new(0, -1, 0)
+		local u, f, rrEl, v2 = to.Unit, nil, nil, nil
+		if el then
+			rrEl = rot(el.C0) * rot(el.C1):Inverse()
+			v2 = wr and (wr.C0.Position - el.C1.Position) or Vector3.new(0, -1, 0)
+			local L1, L2 = v1.Magnitude, math.max(v2.Magnitude + 0.25, 0.2)
+			local d = math.clamp(to.Magnitude, math.abs(L1 - L2) + 0.05, (L1 + L2) * 0.995)
+			local a = (L1 * L1 - L2 * L2 + d * d) / (2 * d)
+			local hh = math.sqrt(math.max(L1 * L1 - a * a, 0))
+			-- cotovelo abre pro lado e sobe
+			local pole = torsoCF:VectorToObjectSpace(side * s + Vector3.yAxis * 0.7)
+			pole = pole - u * pole:Dot(u)
+			pole = pole.Magnitude > 1e-3 and pole.Unit or Vector3.xAxis * s
+			local E = u * a + pole * hh
+			f = (u * d - E).Unit
+			u = E.Unit
+		end
+		local upper = State.armRotFromTo(rrSh * v1, u) * rrSh
+		set(sh, sh.C0:Inverse() * CFrame.new(sh.C0.Position) * upper * CFrame.new(-sh.C1.Position) * sh.C1)
+		if el then
+			local rel = upper:Inverse() * State.armRotFromTo(upper * (rrEl * v2), f) * upper * rrEl
+			set(el, el.C0:Inverse() * CFrame.new(el.C0.Position) * rel * CFrame.new(-el.C1.Position) * el.C1)
+		end
+		if wr then set(wr, CFrame.new()) end
+	end
+
+	local function leg(upperName, lowerName, footName, s)
+		local hip = J[upperName]
+		if not hip then return end
+		local kn, ft = J[lowerName], J[footName]
+		local hipW = torsoCF
+		if J.LowerTorso then hipW = root.CFrame * goal end -- quadril fica no tronco de baixo
+		local hp = hipW * hip.C0.Position
+		local L = kn and (kn.C0.Position - hip.C1.Position).Magnitude or hip.Part1.Size.Y
+		local hy = hp.Y - groundY
+		local down = math.clamp((hy - (kn and 0.4 or 0.5)) / L, 0, 0.9)
+		local wig = math.sin(C.phase * 2 * math.pi + (s > 0 and 2.4 or 0)) * C.move
+		local back = -flat + side * (s * 0.14 - 0.22 * wig)
+		local want1 = (back.Unit * math.sqrt(1 - down * down) - Vector3.yAxis * down).Unit
+		-- atraso: a perna fica pra tras nas curvas
+		local prev = C.legDir[upperName] or want1
+		local d1 = prev:Lerp(want1, math.min(1, dt * 5))
+		d1 = d1.Magnitude > 1e-3 and d1.Unit or want1
+		C.legDir[upperName] = d1
+
+		local parentRot = rot(hipW)
+		local rr = rot(hip.C0) * rot(hip.C1):Inverse()
+		local v1 = kn and (kn.C0.Position - hip.C1.Position) or Vector3.new(0, -1, 0)
+		local upper = State.armRotFromTo(rr * v1, parentRot:Inverse() * d1) * rr
+		set(hip, hip.C0:Inverse() * CFrame.new(hip.C0.Position) * upper * CFrame.new(-hip.C1.Position) * hip.C1)
+		if not kn then return end
+		local rk = rot(kn.C0) * rot(kn.C1):Inverse()
+		local v2 = ft and (ft.C0.Position - kn.C1.Position) or Vector3.new(0, -1, 0)
+		local d2 = (-flat + side * (s * 0.05 + 0.3 * wig) - Vector3.yAxis * 0.05).Unit
+		local upperW = parentRot * upper
+		local rel = upper:Inverse() * State.armRotFromTo(upperW * (rk * v2), d2) * upper * rk
+		set(kn, kn.C0:Inverse() * CFrame.new(kn.C0.Position) * rel * CFrame.new(-kn.C1.Position) * kn.C1)
+		if ft then set(ft, CFrame.Angles(math.rad(-35), 0, 0)) end -- ponta do pe solta
+	end
+	leg(J.LeftUpperLeg and "LeftUpperLeg" or "Left Leg", "LeftLowerLeg", "LeftFoot", -1)
+	leg(J.RightUpperLeg and "RightUpperLeg" or "Right Leg", "RightLowerLeg", "RightFoot", 1)
+
+	if hasL then
+		arm(J.LeftUpperArm and "LeftUpperArm" or "Left Arm", "LeftLowerArm", "LeftHand", -1, 0.5)
+	end
+	if hasR and not armed then -- com a arma, o braco direito continua mirando
+		arm(J.RightUpperArm and "RightUpperArm" or "Right Arm", "RightLowerArm", "RightHand", 1, 0)
+	end
+
+	local camY = C.camY - (stand - 1.6) * w
+	humanoid.CameraOffset = Vector3.new(humanoid.CameraOffset.X, camY, humanoid.CameraOffset.Z)
+end
+
 -- IK do braco direito: serve R6 (braco reto) e R15 padrao/custom (bundles com C0/C1 rotacionados, proporcoes e juntas diferentes)
 State.shipArmIK = function(S, jr, pw, held)
 	local sh = jr and jr.shoulder
@@ -1827,7 +2192,8 @@ State.shipArmIK = function(S, jr, pw, held)
 		waist = false
 		local scope = sh.Part0:FindFirstAncestorOfClass("Model") or sh.Part0.Parent
 		for _, d in ipairs(scope:GetDescendants()) do
-			if d:IsA("Motor6D") and d.Part1 == sh.Part0 and d.Part0 then waist = d break end
+			local m = State.asMotor(d)
+			if m and m.Part1 == sh.Part0 and m.Part0 then waist = m break end
 		end
 		S.hwWaist = waist
 	end
@@ -4644,8 +5010,9 @@ State.buildShipSystem = function(ctx)
 		local J = { right = { extra = {} }, left = { extra = {} } }
 		local names = { right = { "RightUpperArm", "Right Arm" }, left = { "LeftUpperArm", "Left Arm" } }
 		local motors = {}
-		for _, d in ipairs(character:GetDescendants()) do
-			if d:IsA("Motor6D") and d.Part0 and d.Part1 then
+		for _, inst in ipairs(character:GetDescendants()) do
+			local d = State.asMotor(inst)
+			if d and d.Part0 and d.Part1 then
 				motors[#motors + 1] = d
 				for side, list in pairs(names) do
 					if d.Part1.Name == list[1] or d.Part1.Name == list[2] then
@@ -8051,8 +8418,9 @@ State._buildFollowMorty = function(character, Z, newGui)
 	local function pLimbJoints(ch)
 		local map = { waist = { "UpperTorso" }, neck = { "Head" } }
 		local J = {}
-		for _, d in ipairs(ch:GetDescendants()) do
-			if isJ(d) and d.Part0 and d.Part1 then
+		for _, inst in ipairs(ch:GetDescendants()) do
+			local d = State.asMotor(inst)
+			if d and d.Part0 and d.Part1 then
 				for key, names in pairs(map) do
 					if not J[key] then
 						for _, n in ipairs(names) do
@@ -8068,8 +8436,9 @@ State._buildFollowMorty = function(character, Z, newGui)
 		local J = { right = { extra = {} }, left = { extra = {} } }
 		local names = { right = { "RightUpperArm", "Right Arm" }, left = { "LeftUpperArm", "Left Arm" } }
 		local motors = {}
-		for _, d in ipairs(ch:GetDescendants()) do
-			if isJ(d) and d.Part0 and d.Part1 then
+		for _, inst in ipairs(ch:GetDescendants()) do
+			local d = State.asMotor(inst)
+			if d and d.Part0 and d.Part1 then
 				motors[#motors + 1] = d
 				for side, list in pairs(names) do
 					if d.Part1.Name == list[1] or d.Part1.Name == list[2] then
@@ -10289,7 +10658,7 @@ local function setupRickGun(character)
 		if flat.Magnitude < 0.1 then flat = Vector3.new(0, 0, -1) end
 		flat = flat.Unit
 
-		local ignore = buildIgnore(character, tRoot.Parent, entrance and entrance.model, exitP and exitP.model)
+		local ignore = buildIgnore(character, State.targetInst or tRoot.Parent, entrance and entrance.model, exitP and exitP.model)
 		local dist = Config.NearPlayerDistance
 		local wall = castSolid(tRoot.Position, flat * (dist + 1), ignore)
 		if wall then
@@ -11701,8 +12070,9 @@ local function setupRickGun(character)
 					local function grabArm(ch)
 						local sh
 						local motors = {}
-						for _, d in ipairs(ch:GetDescendants()) do
-							if d:IsA("Motor6D") and d.Part0 and d.Part1 then
+						for _, inst in ipairs(ch:GetDescendants()) do
+							local d = State.asMotor(inst)
+							if d and d.Part0 and d.Part1 then
 								motors[#motors + 1] = d
 								if not sh and (d.Part1.Name == "RightUpperArm" or d.Part1.Name == "Right Arm") then sh = d end
 							end
@@ -12338,7 +12708,8 @@ local function setupRickGun(character)
 						if not (k and k.sh.Part0 and k.grip) then return false end
 
 						local neck = ch:FindFirstChild("Neck", true)
-						if not (neck and neck:IsA("Motor6D") and neck.Part0) then neck = nil end
+						neck = neck and State.asMotor(neck)
+						if not (neck and neck.Part0) then neck = nil end
 						local neck0 = neck and neck.C0
 						local BIND = "RickDrinkSip"
 						local rimH = 0.95 * sc
@@ -17937,6 +18308,14 @@ local function setupRickGun(character)
 	DIM_CHOICES[#DIM_CHOICES + 1] = { def = nil, name = "Mundo real (voltar)", info = "Abre um portal de volta ao lugar de onde voce saiu." }
 	local v3Mode = "player"
 	local dimSel = 1
+	local gameSel = nil
+	local gameResults = {}
+	local gameListOpen = false
+	local gameSearching = false
+	local gameList
+	local GAME_COLOR = Color3.fromRGB(255, 215, 60)
+	local HttpService = game:GetService("HttpService")
+	local TeleportService = game:GetService("TeleportService")
 
 	local VARIANT_INFO = {
 		[1] = "V1 - portal + entrada",
@@ -18082,6 +18461,18 @@ local function setupRickGun(character)
 	end
 	local blob = gp(gunHud, 54, 14, 12, 12, WHITE, UDim.new(1, 0), 4)
 	TweenService:Create(blob, TweenInfo.new(0.9, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true), {Size = UDim2.fromOffset(16, 16), Position = UDim2.fromOffset(52, 12), BackgroundTransparency = 0.35}):Play()
+	do -- v117: vidro colado em volta da capsula (mesmo formato, so 3px de borda)
+		glow.Visible = false
+		local glass = gp(gunHud, 41, -1, 38, 49, WHITE, UDim.new(0, 19), 4)
+		glass.BackgroundTransparency = 0.82
+		local st = Instance.new("UIStroke")
+		st.Thickness = 1.5
+		st.Color = WHITE
+		st.Transparency = 0.2
+		st.Parent = glass
+		local gloss = gp(glass, 4, 11, 3, 22, WHITE, UDim.new(1, 0), 4)
+		gloss.BackgroundTransparency = 0.3
+	end
 	local ring = gp(gunHud, 38, 38, 44, 11, WHITE, UDim.new(1, 0), 5)
 	grad(ring, Color3.fromRGB(246, 246, 244), Color3.fromRGB(190, 192, 190), 90)
 	local domeBtn = Instance.new("TextButton")
@@ -18157,17 +18548,18 @@ local function setupRickGun(character)
 	local nameTag = Instance.new("Frame")
 	nameTag.Name = "RickNameTag"
 	nameTag.AnchorPoint = Vector2.new(1, 0)
-	nameTag.Position = UDim2.fromOffset(34, 140)
-	nameTag.Size = UDim2.fromOffset(132, 36)
+	nameTag.Position = UDim2.new(1, -12, 0, 90)
+	nameTag.Size = UDim2.fromOffset(210, 38)
 	nameTag.Visible = false
-	nameTag.Parent = gunHud
+	nameTag.ZIndex = 20
+	nameTag.Parent = gui
 	smallGlass(nameTag, UDim.new(0, 10))
 	glowStroke(nameTag, 1.5)
 
 	nameBox = Instance.new("TextBox")
 	nameBox.Name = "PlayerName"
-	nameBox.Position = UDim2.fromOffset(6, 5)
-	nameBox.Size = UDim2.fromOffset(86, 26)
+	nameBox.Position = UDim2.fromOffset(6, 6)
+	nameBox.Size = UDim2.new(1, -58, 0, 26)
 	nameBox.BackgroundColor3 = DARK
 	nameBox.BorderSizePixel = 0
 	nameBox.ClearTextOnFocus = false
@@ -18188,8 +18580,9 @@ local function setupRickGun(character)
 	end
 	local okBtn = Instance.new("TextButton")
 	okBtn.Name = "ConfirmPlayer"
-	okBtn.Position = UDim2.fromOffset(96, 5)
-	okBtn.Size = UDim2.fromOffset(30, 26)
+	okBtn.AnchorPoint = Vector2.new(1, 0)
+	okBtn.Position = UDim2.new(1, -6, 0, 6)
+	okBtn.Size = UDim2.fromOffset(40, 26)
 	okBtn.BackgroundColor3 = ACCENT
 	okBtn.BorderSizePixel = 0
 	okBtn.AutoButtonColor = true
@@ -18200,33 +18593,82 @@ local function setupRickGun(character)
 	okBtn.Parent = nameTag
 	Instance.new("UICorner", okBtn).CornerRadius = UDim.new(0, 7)
 
+	gameList = Instance.new("Frame")
+	gameList.Name = "RickGameList"
+	gameList.AnchorPoint = Vector2.new(1, 0)
+	gameList.Position = UDim2.new(1, -12, 0, 132)
+	gameList.Size = UDim2.fromOffset(210, 40)
+	gameList.Visible = false
+	gameList.ZIndex = 19
+	gameList.Parent = gui
+	smallGlass(gameList, UDim.new(0, 10))
+	glowStroke(gameList, 1.5)
+	do
+		local lay = Instance.new("UIListLayout")
+		lay.Padding = UDim.new(0, 3)
+		lay.SortOrder = Enum.SortOrder.LayoutOrder
+		lay.Parent = gameList
+		local pad = Instance.new("UIPadding")
+		pad.PaddingTop = UDim.new(0, 5)
+		pad.PaddingBottom = UDim.new(0, 5)
+		pad.PaddingLeft = UDim.new(0, 5)
+		pad.PaddingRight = UDim.new(0, 5)
+		pad.Parent = gameList
+	end
+
+	-- v107: barra de busca no TOPO da tela (o teclado do celular nao cobre) e
+	-- lista de resultados que so mostra as linhas que cabem na tela
+	local SRCH = { W = 210, ROW = 26 }
+	function SRCH.layout()
+		local sz = gui.AbsoluteSize
+		local w = math.min(SRCH.W, math.max(150, sz.X - 24))
+		local top = math.max(90, math.floor(sz.Y * 0.2))
+		nameTag.Size = UDim2.fromOffset(w, 38)
+		nameTag.Position = UDim2.new(1, -12, 0, top)
+		gameList.Position = UDim2.new(1, -12, 0, top + 42)
+		local avail = sz.Y - (top + 42) - 12
+		local rows = math.floor((avail - 10 + 3) / (SRCH.ROW + 3))
+		return w, math.clamp(rows, 1, 6)
+	end
+	pcall(SRCH.layout)
+	gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(function() pcall(SRCH.layout) end)
+
 	for _, l in ipairs({redMode, redKind, redInfo}) do UIAnim.watchText(l) end
 	setStatus = function() end
 
 	function refreshVariantUI()
 		local isV3 = variant == 3
 		local isDim = v3Mode == "dim"
+		local isGame = v3Mode == "game"
 		gunHud.Visible = (isEquipped == true)
 		redMode.Text = "V" .. tostring(variant)
 		if isV3 then
 			if isDim then
 				redKind.Text = "DIMENSAO"
 				redInfo.Text = dimTitle(dimSel)
+			elseif isGame then
+				redKind.Text = "JOGO"
+				redInfo.Text = gameSel and string.upper(gameSel.name) or "NENHUM"
 			else
-				redKind.Text = "PLAYER"
-				redInfo.Text = targetPlayer and string.upper(targetPlayer.DisplayName) or "NENHUM"
+				local tg = State.target
+				redKind.Text = tg and tg.kind or "ALVO"
+				redInfo.Text = tg and string.upper(tg.short) or "NENHUM"
 			end
 		else
 			redKind.Text = "MODO"
 			redInfo.Text = VARIANT_SHORT[variant] or ""
 		end
-		local domeColor = (isV3 and isDim) and dimColor(dimSel) or ACCENT
+		local domeColor = (isV3 and isDim) and dimColor(dimSel) or ((isV3 and isGame) and GAME_COLOR or ACCENT)
 		TweenService:Create(dome, TweenInfo.new(0.35), {BackgroundColor3 = domeColor}):Play()
 		TweenService:Create(glow, TweenInfo.new(0.35), {BackgroundColor3 = domeColor}):Play()
 		for i, d in ipairs(dimDots) do
 			d.BackgroundColor3 = (isV3 and i == dimSel) and dimColor(i) or Color3.fromRGB(90, 92, 90)
 		end
 		nameTag.Visible = (isEquipped == true) and isV3 and not isDim
+		gameList.Visible = (isEquipped == true) and isV3 and (not isDim) and gameListOpen
+		if not gameSearching then
+			nameBox.PlaceholderText = (isV3 and isGame) and "buscar jogo ou ID" or "player, NPC ou objeto"
+		end
 		if variant ~= lastVariant then
 			lastVariant = variant
 			spinDial(60)
@@ -18244,17 +18686,356 @@ local function setupRickGun(character)
 		refreshVariantUI()
 	end
 
-	local function confirmTarget()
-		local p, why = resolvePlayer(nameBox.Text)
-		if p then
-			targetPlayer = p
-			nameBox.Text = p.Name
-			setStatus("Selecionado: " .. p.DisplayName .. " (@" .. p.Name .. ")", true)
-		else
-			targetPlayer = nil
-			setStatus(why or "Player nao encontrado", false)
+	local function httpBody(url)
+		local req = (syn and syn.request) or request or http_request or (http and http.request) or (fluxus and fluxus.request)
+		if req then
+			local ok, r = pcall(req, { Url = url, Method = "GET" })
+			if ok and type(r) == "table" and type(r.Body) == "string" and (r.StatusCode == nil or r.StatusCode == 200) then
+				return r.Body
+			end
 		end
+		local ok2, body = pcall(function() return game:HttpGet(url) end)
+		if ok2 and type(body) == "string" then return body end
+		return nil
+	end
+
+	local function jsonDecode(s)
+		if not s then return nil end
+		local ok, t = pcall(function() return HttpService:JSONDecode(s) end)
+		if ok then return t end
+		return nil
+	end
+
+	local function searchGames(q)
+		q = (tostring(q or ""):gsub("^%s+", ""))
+		q = (q:gsub("%s+$", ""))
+		if q == "" then return {}, "Digite o nome do jogo" end
+		local out = {}
+		local id = tonumber(q)
+		if id and id > 0 then
+			local name = "Place " .. tostring(id)
+			local u = jsonDecode(httpBody("https://apis.roblox.com/universes/v1/places/" .. tostring(id) .. "/universe"))
+			if u and u.universeId then
+				local g = jsonDecode(httpBody("https://games.roblox.com/v1/games?universeIds=" .. tostring(u.universeId)))
+				local d = g and g.data and g.data[1]
+				if d and d.name then name = tostring(d.name) end
+			end
+			out[1] = { name = name, placeId = id }
+			return out
+		end
+		local enc = HttpService:UrlEncode(q)
+		local t = jsonDecode(httpBody("https://apis.roblox.com/search-api/omni-search?searchQuery=" .. enc .. "&sessionId=" .. HttpService:GenerateGUID(false) .. "&pageType=all"))
+		if t and type(t.searchResults) == "table" then
+			for _, grp in ipairs(t.searchResults) do
+				if type(grp.contents) == "table" then
+					for _, c in ipairs(grp.contents) do
+						local pid = c.rootPlaceId or c.placeId
+						if c.name and pid and (c.contentType == nil or c.contentType == "Game") then
+							out[#out + 1] = { name = tostring(c.name), placeId = tonumber(pid) }
+						end
+					end
+				end
+			end
+		end
+		if #out == 0 then
+			local t2 = jsonDecode(httpBody("https://games.roblox.com/v1/games/list?model.keyword=" .. enc))
+			if t2 and type(t2.games) == "table" then
+				for _, c in ipairs(t2.games) do
+					if c.name and c.placeId then
+						out[#out + 1] = { name = tostring(c.name), placeId = tonumber(c.placeId) }
+					end
+				end
+			end
+		end
+		if #out == 0 then return out, "Nenhum jogo encontrado" end
+		return out
+	end
+
+	local function renderResults(msg)
+		for _, c in ipairs(gameList:GetChildren()) do
+			if c:IsA("TextButton") then c:Destroy() end
+		end
+		local sw, maxRows = SRCH.layout()
+		local n = math.min(#gameResults, maxRows)
+		local rows = n
+		if n == 0 and msg then rows = 1 end
+		for i = 1, rows do
+			local r = gameResults[i]
+			local b = Instance.new("TextButton")
+			b.Name = "GameResult"
+			b.LayoutOrder = i
+			b.Size = UDim2.new(1, 0, 0, SRCH.ROW)
+			b.BackgroundColor3 = DARK
+			b.BorderSizePixel = 0
+			b.AutoButtonColor = r ~= nil
+			b.Text = r and (r.name .. ((State.blockedGames and State.blockedGames[r.placeId]) and "  [bloqueado]" or "")) or msg
+			b.TextTruncate = Enum.TextTruncate.AtEnd
+			b.Font = Enum.Font.GothamBold
+			b.TextSize = 12
+			b.TextColor3 = Theme.Text
+			b.TextXAlignment = Enum.TextXAlignment.Left
+			b.ZIndex = 11
+			b.Parent = gameList
+			Instance.new("UICorner", b).CornerRadius = UDim.new(0, 7)
+			local bp = Instance.new("UIPadding", b)
+			bp.PaddingLeft = UDim.new(0, 6)
+			bp.PaddingRight = UDim.new(0, 6)
+			if r then
+				b.MouseButton1Click:Connect(function()
+					gameSel = r
+					gameListOpen = false
+					nameBox.Text = r.name
+					pcall(function() nameBox:ReleaseFocus() end)
+					playSound(Config.SoundDial, 1)
+					refreshVariantUI()
+				end)
+			end
+		end
+		gameList.Size = UDim2.fromOffset(sw, 10 + rows * SRCH.ROW + math.max(rows - 1, 0) * 3)
+	end
+
+	local function runSearch(q)
+		if gameSearching then return end
+		gameSearching = true
+		pcall(function() nameBox:ReleaseFocus() end)
+		nameBox.PlaceholderText = "buscando..."
+		task.spawn(function()
+			local list, why = searchGames(q)
+			gameSearching = false
+			if not Z.alive then return end
+			gameResults = list
+			gameListOpen = (#list > 0) or (why ~= nil)
+			renderResults(why)
+			refreshVariantUI()
+		end)
+	end
+
+	-- v111: alvo ilimitado no modo PLAYER (players, NPCs e qualquer coisa do jogo)
+	SRCH.COLOR = { PLAYER = "#4dff6a", NPC = "#ffd23c", OBJETO = "#6fd3ff" }
+	SRCH.ORDER = { PLAYER = 1, NPC = 2, OBJETO = 3 }
+	SRCH.targets = {}
+	SRCH.page = 1
+
+	State.notify = function(txt)
+		pcall(function()
+			game:GetService("StarterGui"):SetCore("SendNotification", { Title = "Rick Portal Gun", Text = tostring(txt), Duration = 5 })
+		end)
+	end
+
+	function SRCH.esc(t)
+		return (tostring(t):gsub("&", "&amp;"):gsub("<", "&lt;"):gsub(">", "&gt;"))
+	end
+
+	function SRCH.targetPos(t)
+		local inst = t.player and t.player.Character or t.inst
+		if not inst or not inst.Parent then return nil end
+		if inst:IsA("Model") then
+			local ok, cf = pcall(function() return inst:GetPivot() end)
+			return ok and cf.Position or nil
+		end
+		return inst.Position
+	end
+
+	-- parte invisivel (sem parent) usada como "raiz" de objetos que nao tem HumanoidRootPart
+	State.targetStandIn = function(inst)
+		local cf, size, look
+		if inst:IsA("Model") then
+			cf, size = inst:GetBoundingBox()
+			look = inst:GetPivot().LookVector
+		else
+			cf, size = inst.CFrame, inst.Size
+			look = inst.CFrame.LookVector
+		end
+		local flat = Vector3.new(look.X, 0, look.Z)
+		if flat.Magnitude < 0.1 then flat = Vector3.new(0, 0, -1) end
+		flat = flat.Unit
+		local half = math.max(size.X, size.Z) / 2
+		local pos
+		if half > 60 then
+			pos = Vector3.new(cf.Position.X, cf.Position.Y + size.Y / 2 + 3, cf.Position.Z)
+		else
+			local shift = math.max(0, half + 4 - (Config.NearPlayerDistance or 8))
+			pos = Vector3.new(cf.Position.X, cf.Position.Y - size.Y / 2 + 3, cf.Position.Z) + flat * shift
+		end
+		local part = Instance.new("Part")
+		part.CFrame = CFrame.lookAt(pos, pos + flat)
+		return part
+	end
+
+	function SRCH.searchTargets(q)
+		q = (tostring(q or ""):gsub("^%s+", ""):gsub("%s+$", ""))
+		q = q:lower()
+		local out = {}
+		local myPos = rootPart.Position
+		for _, pl in ipairs(Players:GetPlayers()) do
+			if pl ~= player then
+				local n, d = pl.Name:lower(), pl.DisplayName:lower()
+				if q == "" or n:find(q, 1, true) or d:find(q, 1, true) then
+					out[#out + 1] = { kind = "PLAYER", name = pl.DisplayName .. " (@" .. pl.Name .. ")", short = pl.DisplayName, player = pl }
+				end
+			end
+		end
+		if q ~= "" then
+			local matched, count = {}, 0
+			for _, d in ipairs(workspace:GetDescendants()) do
+				count = count + 1
+				if count % 2500 == 0 then
+					task.wait()
+					if not Z.alive then return {} end
+				end
+				if (d:IsA("Model") or d:IsA("BasePart")) and not d:IsA("Terrain") and d.Name:lower():find(q, 1, true) then
+					local mine = d == character or d:IsDescendantOf(character)
+						or (entrance and d:IsDescendantOf(entrance.model))
+						or (exitP and d:IsDescendantOf(exitP.model))
+					local skip = mine or (d:IsA("Model") and Players:GetPlayerFromCharacter(d) ~= nil)
+					local a = d.Parent
+					while not skip and a and a ~= workspace do
+						if matched[a] or Players:GetPlayerFromCharacter(a) then skip = true end
+						a = a.Parent
+					end
+					if not skip then
+						local isModel = d:IsA("Model")
+						local kind = (isModel and d:FindFirstChildOfClass("Humanoid")) and "NPC" or "OBJETO"
+						if isModel then matched[d] = true end
+						out[#out + 1] = { kind = kind, name = d.Name, short = d.Name, inst = d }
+						if #out >= 80 then break end
+					end
+				end
+			end
+		end
+		for _, t in ipairs(out) do
+			local pos = SRCH.targetPos(t)
+			t.dist = pos and (pos - myPos).Magnitude or math.huge
+		end
+		table.sort(out, function(a, b)
+			if a.kind ~= b.kind then return SRCH.ORDER[a.kind] < SRCH.ORDER[b.kind] end
+			return a.dist < b.dist
+		end)
+		if #out == 0 then return out, (q == "" and "Digite o nome do alvo" or "Nada encontrado") end
+		return out
+	end
+
+	function SRCH.rowText(r)
+		local dtxt = r.dist < math.huge and (math.floor(r.dist + 0.5) .. "m") or "?"
+		return string.format('<font color="%s">[%s]</font> %s <font color="#9aa59c">%s</font>',
+			SRCH.COLOR[r.kind], r.kind, SRCH.esc(r.short), dtxt)
+	end
+
+	-- atualiza as distancias da lista varias vezes por segundo (enquanto ela esta aberta)
+	SRCH.rows = {}
+	do
+		local acc = 0
+		track(RunService.Heartbeat:Connect(function(dt)
+			acc = acc + dt
+			if acc < 0.2 then return end
+			acc = 0
+			if not (gameList.Visible and v3Mode ~= "game" and #SRCH.rows > 0) then return end
+			local okR, myPos = pcall(function() return rootPart.Position end)
+			if not okR then return end
+			for _, row in ipairs(SRCH.rows) do
+				if row.b.Parent then
+					local pos = SRCH.targetPos(row.r)
+					row.r.dist = pos and (pos - myPos).Magnitude or math.huge
+					row.b.Text = SRCH.rowText(row.r)
+				end
+			end
+		end))
+	end
+
+	function SRCH.pick(r)
+		State.target = { kind = r.kind, name = r.name, short = r.short, inst = r.inst, player = r.player }
+		targetPlayer = r.player
+		gameListOpen = false
+		nameBox.Text = r.player and r.player.Name or r.short
+		pcall(function() nameBox:ReleaseFocus() end)
+		playSound(Config.SoundDial, 1)
 		refreshVariantUI()
+	end
+
+	function SRCH.renderTargets(msg)
+		for _, c in ipairs(gameList:GetChildren()) do
+			if c:IsA("TextButton") then c:Destroy() end
+		end
+		local sw, maxRows = SRCH.layout()
+		SRCH.rows = {}
+		local list = SRCH.targets
+		local total = #list
+		local perPage = total > maxRows and math.max(maxRows - 1, 1) or maxRows
+		local pages = math.max(math.ceil(total / perPage), 1)
+		if SRCH.page > pages then SRCH.page = 1 end
+		local first = (SRCH.page - 1) * perPage
+		local n = math.max(math.min(perPage, total - first), 0)
+		local rows = n
+		if total == 0 and msg then rows = 1 end
+		if pages > 1 then rows = rows + 1 end
+
+		local function mkBtn(order, text, clickable)
+			local b = Instance.new("TextButton")
+			b.Name = "GameResult"
+			b.LayoutOrder = order
+			b.Size = UDim2.new(1, 0, 0, SRCH.ROW)
+			b.BackgroundColor3 = DARK
+			b.BorderSizePixel = 0
+			b.AutoButtonColor = clickable
+			b.RichText = true
+			b.Text = text
+			b.TextTruncate = Enum.TextTruncate.AtEnd
+			b.Font = Enum.Font.GothamBold
+			b.TextSize = 11
+			b.TextColor3 = Theme.Text
+			b.TextXAlignment = Enum.TextXAlignment.Left
+			b.ZIndex = 11
+			b.Parent = gameList
+			Instance.new("UICorner", b).CornerRadius = UDim.new(0, 7)
+			local bp = Instance.new("UIPadding", b)
+			bp.PaddingLeft = UDim.new(0, 6)
+			bp.PaddingRight = UDim.new(0, 6)
+			return b
+		end
+
+		for i = 1, n do
+			local r = list[first + i]
+			local b = mkBtn(i, SRCH.rowText(r), true)
+			SRCH.rows[#SRCH.rows + 1] = { b = b, r = r }
+			b.MouseButton1Click:Connect(function() SRCH.pick(r) end)
+		end
+		if total == 0 and msg then mkBtn(1, SRCH.esc(msg), false) end
+		if pages > 1 then
+			local b = mkBtn(n + 1, "Mais resultados  (" .. SRCH.page .. "/" .. pages .. ")", true)
+			b.TextColor3 = ACCENT
+			b.MouseButton1Click:Connect(function()
+				SRCH.page = SRCH.page % pages + 1
+				SRCH.renderTargets(msg)
+			end)
+		end
+		gameList.Size = UDim2.fromOffset(sw, 10 + rows * SRCH.ROW + math.max(rows - 1, 0) * 3)
+	end
+
+	function SRCH.runTargetSearch(q)
+		if gameSearching then return end
+		gameSearching = true
+		pcall(function() nameBox:ReleaseFocus() end)
+		nameBox.PlaceholderText = "buscando..."
+		task.spawn(function()
+			local ok, list, why = pcall(SRCH.searchTargets, q)
+			gameSearching = false
+			if not Z.alive then return end
+			if not ok then list, why = {}, "Erro na busca" end
+			SRCH.targets = list
+			SRCH.page = 1
+			if #list == 1 then SRCH.pick(list[1]) return end
+			gameListOpen = (#list > 0) or (why ~= nil)
+			SRCH.renderTargets(why)
+			refreshVariantUI()
+		end)
+	end
+
+	local function confirmTarget()
+		if v3Mode == "game" then
+			runSearch(nameBox.Text)
+			return
+		end
+		SRCH.runTargetSearch(nameBox.Text)
 	end
 
 	local function nextMode()
@@ -18289,12 +19070,20 @@ local function setupRickGun(character)
 			setStatus("Destino so na V3 (toque na caixa vermelha)", false)
 			return
 		end
-		if v3Mode == "dim" then
-			v3Mode = "player"
-			setStatus(targetPlayer and ("Selecionado: " .. targetPlayer.DisplayName) or "Digite o nome no cabo e toque em OK", targetPlayer ~= nil)
-		else
+		if v3Mode == "player" then
 			v3Mode = "dim"
 			setStatus(DIM_CHOICES[dimSel].info, true)
+		elseif v3Mode == "dim" then
+			v3Mode = "game"
+			nameBox.Text = gameSel and gameSel.name or ""
+			renderResults(nil)
+			gameListOpen = #gameResults > 0
+			setStatus("Digite o nome do jogo e toque em OK", true)
+		else
+			v3Mode = "player"
+			gameListOpen = false
+			nameBox.Text = State.target and State.target.short or ""
+			setStatus(State.target and ("Selecionado: " .. State.target.short) or "Digite o nome do alvo e toque em OK", State.target ~= nil)
 		end
 		pcall(function() nameBox:ReleaseFocus() end)
 		refreshVariantUI()
@@ -18305,11 +19094,18 @@ local function setupRickGun(character)
 	domeBtn.MouseButton1Click:Connect(toggleDest)
 	pressFx(redBtn)
 	okBtn.MouseButton1Click:Connect(confirmTarget)
+	nameBox.Focused:Connect(function()
+		if v3Mode == "game" and gameListOpen then
+			gameListOpen = false
+			refreshVariantUI()
+		end
+	end)
 	nameBox.FocusLost:Connect(function(enter)
 		if enter then confirmTarget() end
 	end)
 	track(Players.PlayerRemoving:Connect(function(p)
-		if p == targetPlayer then
+		if State.target and State.target.player == p then
+			State.target = nil
 			targetPlayer = nil
 			setStatus("O player saiu do jogo", false)
 			refreshVariantUI()
@@ -18812,9 +19608,15 @@ local function setupRickGun(character)
 		end)
 	end
 
+	local gameJump, startGameTravel, gameTravel
 	local lastCross = -math.huge
 
 	local function crossPortal(fromP, toP, fromCF, toCF)
+		if gameJump and fromP == gameJump.entrance and startGameTravel then
+			lastCross = os.clock()
+			task.spawn(startGameTravel, fromP, fromCF)
+			return
+		end
 		local rootCF = rootPart.CFrame
 		local newCF = toCF * (FLIP * fromCF:ToObjectSpace(rootCF))
 		local newPos = newCF.Position
@@ -18879,6 +19681,27 @@ local function setupRickGun(character)
 		local a, b = entrance, exitP
 		local aPart = a and a.model.Parent and a.model:FindFirstChild("Portal")
 		local bPart = b and b.model.Parent and b.model:FindFirstChild("Portal")
+
+		-- v107: portal unico (V3 jogo) - so existe a entrada; atravessar = viajar
+		if gameJump and a and a == gameJump.entrance and not b and aPart and humanoid.Health > 0 then
+			if next(PortalWalk.Disabled) or next(PortalWalk.Clones) or next(PortalWalk.Hidden) then
+				releasePortalWalk()
+			end
+			if not gameTravel and (rootPos - prevPos).Magnitude < Config.MaxStep and not humanoid.SeatPart
+				and os.clock() - lastCross >= (Config.PortalCooldown or 1) then
+				local fromCF = aPart.CFrame
+				local zPrev = fromCF:PointToObjectSpace(prevPos).Z
+				local zNow = fromCF:PointToObjectSpace(rootPos).Z
+				if zPrev < 0 and zNow >= 0 then
+					local t = zPrev / (zPrev - zNow)
+					local hit = fromCF:PointToObjectSpace(prevPos:Lerp(rootPos, t))
+					if inOpening(hit, aPart.Size.X / 2, aPart.Size.Y / 2, 0.5) then
+						crossPortal(a, a, fromCF, fromCF)
+					end
+				end
+			end
+			return
+		end
 		if not (aPart and bPart) or humanoid.Health <= 0 then
 			if next(PortalWalk.Disabled) or next(PortalWalk.Clones) or next(PortalWalk.Hidden) then
 				releasePortalWalk()
@@ -19029,8 +19852,9 @@ local function setupRickGun(character)
 
 	local function findLeftShoulder()
 		for _, d in ipairs(character:GetDescendants()) do
-			if d:IsA("Motor6D") and d.Part1 and (d.Part1.Name == "LeftUpperArm" or d.Part1.Name == "Left Arm") then
-				return d
+			local j = State.asMotor(d)
+			if j and j.Part1 and (j.Part1.Name == "LeftUpperArm" or j.Part1.Name == "Left Arm") then
+				return j
 			end
 		end
 		return nil
@@ -19047,7 +19871,7 @@ local function setupRickGun(character)
 		if O.shoulder and O.shoulder.Parent and O.sc0 then
 			pcall(function() O.shoulder.C0 = O.sc0 end)
 		end
-		O.swapped, O.weld, O.part0, O.c0 = false, nil, nil, nil
+		O.swapped, O.weld, O.part0, O.c0, O.c0L = false, nil, nil, nil, nil
 		O.shoulder, O.sc0, O.rot, O.alpha = nil, nil, nil, 0
 	end
 
@@ -19075,20 +19899,20 @@ local function setupRickGun(character)
 			if not w then return end
 			O.weld, O.part0, O.c0 = w, w.Part0, w.C0
 			w.Part0 = lHand
+			-- v126: usa o encaixe de segurar da PROPRIA mao esquerda (em avatares/bundles ele pode ter outra rotacao,
+			-- e usar o da direita deixava a arma deitada)
+			local rga = O.part0 and O.part0:FindFirstChild("RightGripAttachment")
+			local lga = lHand:FindFirstChild("LeftGripAttachment")
+			if rga and lga and rga:IsA("Attachment") and lga:IsA("Attachment") then
+				w.C0 = lga.CFrame * (rga.CFrame:Inverse() * O.c0)
+			end
+			O.c0L = w.C0
 
 			local sh = findLeftShoulder()
 			if sh then
 				O.shoulder = sh
 				O.sc0 = sh.C0
-				local h = sh.C1:Inverse().Position
-				local f = sh.C0:VectorToObjectSpace(Vector3.new(0, 0, -1))
-				if h.Magnitude > 0.05 and f.Magnitude > 0.5 then
-					local hu, fu = h.Unit, f.Unit
-					local axis = hu:Cross(fu)
-					if axis.Magnitude > 1e-3 then
-						O.rot = CFrame.fromAxisAngle(axis.Unit, math.acos(math.clamp(hu:Dot(fu), -1, 1)))
-					end
-				end
+				-- v125: sem girar o C0 do ombro; o IK espelhado resolve a direcao do braco
 			end
 			O.swapped = true
 			O.alpha = 0
@@ -19121,8 +19945,9 @@ local function setupRickGun(character)
 
 	local function collectArmJoints()
 		local J = {right = {extra = {}}, left = {extra = {}}}
-		for _, d in ipairs(character:GetDescendants()) do
-			if d:IsA("Motor6D") and d.Part0 and d.Part1 then
+		for _, inst in ipairs(character:GetDescendants()) do
+			local d = State.asMotor(inst)
+			if d and d.Part0 and d.Part1 then
 				local n = d.Part1.Name
 				for side, names in pairs(ARM_PARTS) do
 					for i, nm in ipairs(names) do
@@ -19141,6 +19966,10 @@ local function setupRickGun(character)
 	end
 
 	local function restoreArmAim()
+		for m in pairs(ArmAim.used or {}) do
+			if m.Parent then m.Transform = CFrame.new() end
+		end
+		ArmAim.used, ArmAim.blend = nil, 0
 		ArmAim.joints = nil
 		ArmAim.dir = {}
 	end
@@ -19207,6 +20036,11 @@ local function setupRickGun(character)
 			cur = target
 		end
 		A.dir[side] = cur
+
+		-- v119/v125: pose de uma mao (IK), direita ou esquerda espelhada
+		if State.holdOneHand(A, A.joints, cur, rotationFromDown, humanoid, side) then
+			return
+		end
 
 		local ref = sh.C0
 		if side == "left" and OffHand.swapped and OffHand.shoulder == sh and OffHand.sc0 then
@@ -19300,8 +20134,11 @@ local function setupRickGun(character)
 					local okR = pcall(Rig.ragdollStep, e, dt, g, damp, worldOf)
 					if not okR then e.j.Transform = CFrame.new() end
 				else
-
-					e.j.Transform = CFrame.new()
+					-- v124: se o arrastar (crawl) controla essa junta (pernas cortadas), nao zera: senao as pernas brigam com a pose
+					local cc = Rig.crawl
+					if not (cc and cc.on and cc.used and cc.used[e.j]) then
+						e.j.Transform = CFrame.new()
+					end
 				end
 			end
 		end
@@ -19310,6 +20147,59 @@ local function setupRickGun(character)
 	track(RunService.Stepped:Connect(function(_, dt)
 		pcall(updateArmAim, dt)
 	end))
+
+	-- v129: na mao esquerda a arma fica com a pose REAL da mao direita espelhada.
+	-- Enquanto a arma esta na direita, mede a orientacao dela em relacao a mira; na esquerda, aplica o espelho disso
+	-- (inclinacao e lado invertidos). Sem medida (direita ja cortada ao equipar), usa uma pose calculada.
+	track(RunService.RenderStepped:Connect(function()
+		pcall(function()
+			local O, A = OffHand, ArmAim
+			local aimDir, side = A.holdAim, A.holdSide
+			if not (aimDir and side and A.joints) then return end
+			local jt = A.joints[side] and A.joints[side].shoulder
+			local torso = jt and jt.Parent and jt.Part0
+			if not (torso and torso.Parent) then return end
+			local F = CFrame.lookAt(Vector3.zero, aimDir)
+			local Fw = (torso.CFrame - torso.CFrame.Position) * F
+
+			if side == "right" and not O.swapped then
+				if handle and handle.Parent == tool then
+					State.rightGunRel = Fw:Inverse() * (handle.CFrame - handle.CFrame.Position)
+				end
+				return
+			end
+
+			if not (side == "left" and O.swapped and O.weld and O.weld.Parent and O.c0 and O.c0L) then return end
+			local _, lHand = findHandParts()
+			if not (lHand and lHand.Parent) then return end
+			local w = O.weld
+			local handleRot
+			local rel = State.rightGunRel
+			if rel then
+				local _, _, _, r00, r01, r02, r10, r11, r12, r20, r21, r22 = rel:GetComponents()
+				handleRot = Fw * CFrame.new(0, 0, 0, r00, -r01, -r02, -r10, r11, r12, -r20, r21, r22)
+			else
+				local R = rotationFromDown(aimDir) * (O.c0 - O.c0.Position)
+				local Rf = F:Inverse() * R * F
+				local _, _, _, r00, r01, r02, r10, r11, r12, r20, r21, r22 = Rf:GetComponents()
+				local gr = (torso.CFrame - torso.CFrame.Position) * (F * CFrame.new(0, 0, 0, r00, -r01, -r02, -r10, r11, r12, -r20, r21, r22) * F:Inverse())
+				handleRot = gr * (w.C1 - w.C1.Position):Inverse()
+			end
+			-- handle = grip * C1^-1  =>  grip = handle * C1 (so a rotacao)
+			local gripRot = handleRot * (w.C1 - w.C1.Position)
+			local gripPos = (lHand.CFrame * O.c0L).Position
+			w.C0 = lHand.CFrame:Inverse() * (CFrame.new(gripPos) * gripRot)
+		end)
+	end))
+
+	do
+		local C = {}
+		Rig.crawl = C
+		track(RunService.Stepped:Connect(function(_, dt)
+			if Z.alive then pcall(State.crawlStep, C, character, humanoid, rootPart, tool, Severed, dt) end
+		end))
+		track({ Disconnect = function() pcall(State.crawlStop, C, humanoid) end })
+	end
 
 	local regrowCounter = 0
 
@@ -20409,8 +21299,9 @@ local function setupRickGun(character)
 		elseif kind == "R15" then
 			for _, n in ipairs(Rig.R15_NAMES) do addLimb(Rig.find(n)) end
 		else
-			for _, d in ipairs(character:GetDescendants()) do
-				if d:IsA("Motor6D") and d.Part1 and d.Part1:IsA("BasePart") and d.Part1.Parent
+			for _, inst in ipairs(character:GetDescendants()) do
+				local d = State.asMotor(inst)
+				if d and d.Part1 and d.Part1:IsA("BasePart") and d.Part1.Parent
 					and not d.Part1:FindFirstAncestorOfClass("Accessory")
 					and not d.Part1:FindFirstAncestorOfClass("Tool") then
 					local pn = d.Part1.Name
@@ -20442,10 +21333,10 @@ local function setupRickGun(character)
 	end)
 	pcall(function()
 		track(character.DescendantAdded:Connect(function(d)
-			if d:IsA("BasePart") or d:IsA("Motor6D") then Rig.stamp = -1 end
+			if d:IsA("BasePart") or d:IsA("Motor6D") or d:IsA("AnimationConstraint") then Rig.stamp = -1 end
 		end))
 		track(character.DescendantRemoving:Connect(function(d)
-			if d:IsA("BasePart") or d:IsA("Motor6D") then Rig.stamp = -1 end
+			if d:IsA("BasePart") or d:IsA("Motor6D") or d:IsA("AnimationConstraint") then Rig.stamp = -1 end
 		end))
 	end)
 
@@ -20653,8 +21544,9 @@ local function setupRickGun(character)
 		local jointOf, kids, extras = {}, {}, {}
 		local limbSet = rigNow.set
 		local isCustomRig = (rigNow.type == "Custom")
-		for _, j in ipairs(character:GetDescendants()) do
-			if j:IsA("Motor6D") and j.Part0 and j.Part1 then
+		for _, inst in ipairs(character:GetDescendants()) do
+			local j = State.asMotor(inst)
+			if j and j.Part0 and j.Part1 then
 				local p1 = j.Part1
 
 				local isLimb
@@ -20903,7 +21795,7 @@ local function setupRickGun(character)
 			Severed[p] = 1
 			Rig.sevGen[p] = (Rig.sevGen[p] or 0) + 1
 			local jr = jointOf[p]
-			if typeof(jr) == "Instance" and jr:IsA("Motor6D") then
+			if jr and ((typeof(jr) == "Instance" and jr:IsA("Motor6D")) or getmetatable(jr) ~= nil) then
 				local mode
 				if Rig.type == "R6" then
 					if Config.SeverFreezeAnimR6 ~= false then mode = "freeze" end
@@ -21013,18 +21905,22 @@ local function setupRickGun(character)
 	end
 
 	local function getTargetRoot()
-		local tp = targetPlayer
-		if not tp or not tp.Parent then return nil, "Escolha um player e toque em OK" end
-		local tChar = tp.Character
-		local tRoot = tChar and (tChar:FindFirstChild("HumanoidRootPart") or tChar.PrimaryPart)
-		local tHum = tChar and tChar:FindFirstChildOfClass("Humanoid")
-		if not tRoot or not tRoot.Parent then
-			return nil, tp.DisplayName .. " nao esta carregado"
+		local tg = State.target
+		if not tg then return nil, "Busque um alvo e toque em OK" end
+		if tg.player and not tg.player.Parent then return nil, tg.short .. " saiu do jogo" end
+		local inst = tg.player and tg.player.Character or tg.inst
+		if not inst or not inst.Parent then return nil, tg.short .. " nao esta carregado" end
+		State.targetInst = inst
+		local hum = inst:IsA("Model") and inst:FindFirstChildOfClass("Humanoid")
+		local root = inst:IsA("Model") and (inst:FindFirstChild("HumanoidRootPart") or inst.PrimaryPart)
+		if root and root:IsA("BasePart") and (tg.player or hum) then
+			if tg.player and hum and hum.Health <= 0 then return nil, tg.short .. " esta morto" end
+			return root
 		end
-		if tHum and tHum.Health <= 0 then
-			return nil, tp.DisplayName .. " esta morto"
-		end
-		return tRoot
+		if tg.player then return nil, tg.short .. " nao esta carregado" end
+		local ok, part = pcall(State.targetStandIn, inst)
+		if not ok or not part then return nil, "Nao consegui ir ate " .. tg.short end
+		return part
 	end
 	local function fireVariant1()
 		if not isEquipped or not Z.alive then return end
@@ -21263,13 +22159,160 @@ local function setupRickGun(character)
 		end)
 	end
 
+	local function queueReexec()
+		local q = queue_on_teleport or (syn and syn.queue_on_teleport) or queueonteleport or (fluxus and fluxus.queue_on_teleport)
+		if not q then return false end
+		local loader = [=[
+local g = (getgenv and getgenv()) or _G
+local waited = 0
+while not game:IsLoaded() and waited < 90 do
+	task.wait(0.25)
+	waited = waited + 0.25
+end
+task.wait(3)
+if game.JobId ~= "" and g.__RICK_PG_BOOT == game.JobId then return end
+local src = g.RICK_PORTAL_GUN_SRC
+if type(src) ~= "string" and readfile and isfile and isfile("RICK_PORTAL_GUN/self.lua") then
+	local ok, r = pcall(readfile, "RICK_PORTAL_GUN/self.lua")
+	if ok then src = r end
+end
+if type(src) ~= "string" and type(g.RICK_PORTAL_GUN_URL) == "string" then
+	local ok, r = pcall(function() return game:HttpGet(g.RICK_PORTAL_GUN_URL) end)
+	if ok then src = r end
+end
+if type(src) == "string" then
+	local f = loadstring(src)
+	if f then task.spawn(f) end
+end
+]=]
+		return (pcall(q, loader))
+	end
+
+	startGameTravel = function(fromP, fromCF)
+		if gameTravel or not (gameJump and gameJump.game) then return end
+		local g = gameJump.game
+		gameTravel = true
+		State.lastActivity = os.clock()
+		pcall(playSound, Config.SoundTeleport, 1.2, rootPart)
+		pcall(function() Z.fala.dizer("tp") end)
+		local orig = {}
+		for _, d in ipairs(character:GetDescendants()) do
+			if (d:IsA("BasePart") or d:IsA("Decal")) and d ~= rootPart then orig[d] = d.Transparency end
+		end
+		local start = rootPart.CFrame
+		local into = -fromCF.LookVector
+		local goal = CFrame.lookAt(fromCF.Position + into * 2.2, fromCF.Position + into * 6)
+		pcall(function() rootPart.Anchored = true end)
+		local steps = 20
+		for i = 1, steps do
+			if not Z.alive or not (rootPart and rootPart.Parent) then break end
+			local a = i / steps
+			rootPart.CFrame = start:Lerp(goal, a * a)
+			for d, t in pairs(orig) do
+				if d.Parent then d.Transparency = t + (1 - t) * a end
+			end
+			task.wait(0.03)
+		end
+		if not Z.alive then return end
+		local path = State.filePath(nil, "arrival.json")
+		pcall(function()
+			writefile(path, HttpService:JSONEncode({ ts = os.time(), toPlace = g.placeId, fromPlace = game.PlaceId, name = g.name }))
+		end)
+		pcall(queueReexec)
+		local failed, failMsg, failRes = false, "", nil
+		local conn = TeleportService.TeleportInitFailed:Connect(function(_, res, msg)
+			failed = true
+			failRes = res
+			failMsg = tostring(msg or "")
+		end)
+		local okT = pcall(function() TeleportService:Teleport(g.placeId, player) end)
+		local t0 = os.clock()
+		while Z.alive and okT and not failed and os.clock() - t0 < 25 do task.wait(0.2) end
+		pcall(function() conn:Disconnect() end)
+		if not Z.alive then return end
+		pcall(function() if isfile(path) then delfile(path) end end)
+		for d, t in pairs(orig) do
+			if d.Parent then d.Transparency = t end
+		end
+		pcall(function()
+			rootPart.Anchored = false
+			rootPart.CFrame = start
+		end)
+		gameTravel = false
+		gameJump = nil
+		closeAllPortals()
+		local why = "Nao foi possivel entrar em " .. g.name
+		local lm = string.lower(failMsg)
+		if lm:find("773") or lm:find("restrict") or failRes == Enum.TeleportResult.Unauthorized then
+			-- o DONO desse jogo desativou "Allow Third Party Teleports": nao e bug do script
+			why = g.name .. " nao aceita teleporte vindo de outros jogos (erro 773). Tente outro jogo."
+			State.blockedGames = State.blockedGames or {}
+			State.blockedGames[g.placeId] = true
+		end
+		setStatus(why, false)
+		pcall(function()
+			game:GetService("StarterGui"):SetCore("SendNotification", { Title = "Rick Portal Gun", Text = why, Duration = 8 })
+		end)
+		playSound(Config.SoundInvalid, 1.1, handle)
+		Z.fala.dizer("erro")
+	end
+
+	local function fireVariant3Game()
+		if os.clock() - lastShot < Config.ShotCooldown then return end
+		local g = gameSel
+		if not g then
+			setStatus("Escolha um jogo", false)
+			playSound(Config.SoundInvalid, 1.1, handle); Z.fala.dizer("erro")
+			return
+		end
+		if gameTravel then return end
+		if State.blockedGames and State.blockedGames[g.placeId] then
+			playSound(Config.SoundInvalid, 1.1, handle); Z.fala.dizer("erro")
+			pcall(function()
+				game:GetService("StarterGui"):SetCore("SendNotification", { Title = "Rick Portal Gun", Text = g.name .. " ja recusou o teleporte (773). Escolha outro jogo.", Duration = 5 })
+			end)
+			return
+		end
+		if g.placeId == game.PlaceId then
+			setStatus("Voce ja esta nesse jogo", false)
+			playSound(Config.SoundInvalid, 1.1, handle); Z.fala.dizer("erro")
+			return
+		end
+
+		lastShot = os.clock()
+		shotId = shotId + 1
+		local myShot = shotId
+		closePair()
+
+		local entCF = computeEntranceCF()
+		faceToward(entCF.Position)
+		local muzzlePos = getMuzzlePos()
+		shotEffects(muzzlePos)
+
+		launchProjectile(muzzlePos, entCF.Position, function()
+			if myShot ~= shotId or not Z.alive then return end
+			flashAt(entCF.Position, 1.6)
+			entrance = newPortal(entCF, nil)
+			openRipple(entCF)
+
+			disarmed = nil
+			gameJump = { entrance = entrance, game = g }
+			setStatus("Portal aberto para " .. g.name, true)
+			Z.fala.dizer("dim", { dim = g.name })
+
+			State.watchIdle(function() return myShot == shotId and Z.alive and not gameTravel end, closeAllPortals)
+		end)
+	end
+
 	local function fireVariant3()
 		if v3Mode == "dim" then return fireVariant3Dim() end
+		if v3Mode == "game" then return fireVariant3Game() end
 		if os.clock() - lastShot < Config.ShotCooldown then return end
 
 		local tRoot, why = getTargetRoot()
 		if not tRoot then
 			setStatus(why, false)
+			State.notify(why)
 			playSound(Config.SoundInvalid, 1.1, handle); Z.fala.dizer("erro")
 			return
 		end
@@ -21300,8 +22343,9 @@ local function setupRickGun(character)
 			exitP = newPortal(exitCF, nil)
 			openRipple(exitCF)
 			disarmed = nil
-			setStatus("Portal aberto ate " .. targetPlayer.DisplayName, true)
-			Z.fala.dizer("alvo", { alvo = targetPlayer.DisplayName })
+			local tn = State.target and State.target.short or "alvo"
+			setStatus("Portal aberto ate " .. tn, true)
+			Z.fala.dizer("alvo", { alvo = tn })
 
 			State.watchIdle(function() return myShot == shotId and Z.alive end, closeAllPortals)
 		end)
@@ -21429,6 +22473,7 @@ local function setupRickGun(character)
 		if not isEquipped or not Z.alive then return end
 		if State.rescue and State.rescue.active then return end
 		if humanoid.Health <= 0 then return end
+		State.holdKick = os.clock() -- recuo da pose
 		if variant == 1.5 then
 			fireVariant15()
 		elseif variant == 2 then
@@ -21502,6 +22547,30 @@ local function setupRickGun(character)
 			closeAllPortals()
 		end
 	end))
+
+	-- v113: com a arma equipada a camera desloca pra direita (por cima do ombro), com transicao suave.
+	do
+		local CAM_ID = "RickCamShoulder"
+		local SIDE = 1.75 -- studs pra direita (aumente ou diminua aqui)
+		local alpha = 0
+		pcall(function() RunService:UnbindFromRenderStep("RickCamCenter") end)
+		pcall(function() RunService:UnbindFromRenderStep(CAM_ID) end)
+		RunService:BindToRenderStep(CAM_ID, Enum.RenderPriority.Camera.Value + 2, function(dt)
+			local on = Z.alive and isEquipped and humanoid.Health > 0 and not humanoid.Sit
+			alpha = alpha + ((on and 1 or 0) - alpha) * math.min(1, dt * 10)
+			if alpha < 0.005 then return end
+			if camera.CameraType ~= Enum.CameraType.Custom or camera.CameraSubject ~= humanoid then return end
+			local cf = camera.CFrame
+			local rel = rootPart.Position - cf.Position
+			if rel.Magnitude < 3 then return end -- primeira pessoa
+			local lateral = cf.RightVector:Dot(rel)
+			if math.abs(lateral) < 6 then
+				-- posicao absoluta: nao acumula e nao soma com o shiftlock
+				camera.CFrame = cf + cf.RightVector * ((lateral + SIDE) * alpha)
+			end
+		end)
+		track({ Disconnect = function() pcall(function() RunService:UnbindFromRenderStep(CAM_ID) end) end })
+	end
 
 	track(tool.Equipped:Connect(function()
 		isEquipped = true
@@ -21587,6 +22656,90 @@ local function setupRickGun(character)
 				end
 				break
 			end
+		end
+	end)
+
+	local function arriveFromPortal()
+		local path = State.filePath(nil, "arrival.json")
+		local raw
+		pcall(function()
+			if isfile(path) then
+				raw = readfile(path)
+				delfile(path)
+			end
+		end)
+		if not raw then return end
+		local okD, d = pcall(function() return HttpService:JSONDecode(raw) end)
+		if not okD or type(d) ~= "table" then return end
+		if os.time() - (tonumber(d.ts) or 0) > 300 then return end
+		if game.PlaceId ~= tonumber(d.toPlace) and game.PlaceId == tonumber(d.fromPlace) then return end
+
+		for _ = 1, 100 do
+			if rootPart and rootPart.Parent and humanoid and humanoid.Health > 0 then break end
+			task.wait(0.1)
+		end
+		task.wait(1.5)
+		if not Z.alive or not (rootPart and rootPart.Parent) then return end
+
+		local look = rootPart.CFrame.LookVector
+		local flat = Vector3.new(look.X, 0, look.Z)
+		if flat.Magnitude < 0.1 then flat = Vector3.new(0, 0, -1) end
+		flat = flat.Unit
+		local pos = rootPart.Position
+		local ignore = buildIgnore(character)
+		local down = castSolid(pos + Vector3.new(0, 2, 0), Vector3.new(0, -14, 0), ignore)
+		local groundY = (down and down.Normal.Y > 0.5) and down.Position.Y or (pos.Y - 3)
+		local center = Vector3.new(pos.X + flat.X * 2.5, groundY + Config.PortalSize.Y / 2 + 0.05, pos.Z + flat.Z * 2.5)
+		local pcf = CFrame.lookAt(center, center + flat)
+
+		local orig = {}
+		for _, p in ipairs(character:GetDescendants()) do
+			if (p:IsA("BasePart") or p:IsA("Decal")) and p ~= rootPart then
+				orig[p] = p.Transparency
+				p.Transparency = 1
+			end
+		end
+		pcall(function() rootPart.Anchored = true end)
+		local from = CFrame.lookAt(Vector3.new(center.X - flat.X * 2, pos.Y, center.Z - flat.Z * 2), Vector3.new(center.X, pos.Y, center.Z))
+		local to = CFrame.lookAt(Vector3.new(center.X + flat.X * 3.2, pos.Y, center.Z + flat.Z * 3.2), Vector3.new(center.X + flat.X * 6, pos.Y, center.Z + flat.Z * 6))
+		rootPart.CFrame = from
+
+		flashAt(center, 1.6)
+		entrance = newPortal(pcf, nil)
+		openRipple(pcf)
+		pcall(playSound, Config.SoundTeleport, 1.2, rootPart)
+		pcall(function() Z.fala.dizer("tp") end)
+		task.wait(0.35)
+
+		local steps = 26
+		for i = 1, steps do
+			if not Z.alive or not (rootPart and rootPart.Parent) then break end
+			local a = i / steps
+			local e = 1 - (1 - a) * (1 - a)
+			rootPart.CFrame = from:Lerp(to, e)
+			local f = math.min(1, a * 1.6)
+			for p, t in pairs(orig) do
+				if p.Parent then p.Transparency = 1 + (t - 1) * f end
+			end
+			task.wait(0.03)
+		end
+		for p, t in pairs(orig) do
+			if p.Parent then p.Transparency = t end
+		end
+		pcall(function()
+			rootPart.Anchored = false
+			rootPart.AssemblyLinearVelocity = Vector3.zero
+		end)
+		task.delay(2.2, function()
+			if Z.alive then closeAllPortals() end
+		end)
+	end
+
+	task.spawn(function()
+		local okA, eA = pcall(arriveFromPortal)
+		if not okA then
+			pcall(function() rootPart.Anchored = false end)
+			warnRG("erro na chegada pelo portal:", eA)
 		end
 	end)
 

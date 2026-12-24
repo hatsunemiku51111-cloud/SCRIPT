@@ -356,6 +356,11 @@ local Config = {
 	SeverRagdollLength = 1.6,
 	SeverRegrowFitJoints = true,
 	SeverRegrowFitJointsR6 = false,
+	SeverRegrowBand = false, -- true = volta o circulo/faixa branca durante a regeneracao
+	-- v131: texturas de particula oficiais do Roblox (tutorial 'Create waterfalls with VFX' + textura nativa do cliente)
+	RegrowTexDroplet = "rbxassetid://17082061238", -- gotas (sangue)
+	RegrowTexMist = "rbxassetid://16830667309", -- vapor / nevoa
+	RegrowTexMistFallback = "rbxasset://textures/particles/smoke_main.dds",
 	BloodStains = true,
 	BloodStainLifetime = 28,
 	BloodMaxStains = 80,
@@ -20216,9 +20221,13 @@ local function setupRickGun(character)
 		fx.CFrame = CFrame.new(pos)
 		fx.Parent = workspace
 		local e = Instance.new("ParticleEmitter")
-		e.Color = ColorSequence.new(Color3.fromRGB(190, 20, 35), Color3.fromRGB(110, 8, 20))
-		e.Size = NumberSequence.new({NumberSequenceKeypoint.new(0, 0.28), NumberSequenceKeypoint.new(1, 0.05)})
-		e.Transparency = NumberSequence.new({NumberSequenceKeypoint.new(0, 0), NumberSequenceKeypoint.new(1, 0.6)})
+		e.Texture = Config.RegrowTexDroplet or "rbxassetid://17082061238"
+		e.LightEmission = 0
+		e.LightInfluence = 1
+		e.Squash = NumberSequence.new(0.5)
+		e.Color = ColorSequence.new(Color3.fromRGB(150, 14, 24), Color3.fromRGB(86, 6, 14))
+		e.Size = NumberSequence.new({NumberSequenceKeypoint.new(0, 0.26), NumberSequenceKeypoint.new(1, 0.07)})
+		e.Transparency = NumberSequence.new({NumberSequenceKeypoint.new(0, 0.05), NumberSequenceKeypoint.new(0.8, 0.2), NumberSequenceKeypoint.new(1, 1)})
 		e.Lifetime = NumberRange.new(0.5, 1.1)
 		e.Rate = 0
 		e.Speed = NumberRange.new(6, 16)
@@ -20227,6 +20236,38 @@ local function setupRickGun(character)
 		e.Parent = fx
 		e:Emit(count)
 		Debris:AddItem(fx, 1.6)
+	end
+
+	local function sparkBurst(pos, count) -- v130: faiscas douradas do estalo
+		local fx = Instance.new("Part")
+		fx.Name = "RickSpark"
+		fx.Anchored = true
+		fx.CanCollide = false
+		fx.CanQuery = false
+		fx.CanTouch = false
+		fx.CastShadow = false
+		fx.Transparency = 1
+		fx.Size = Vector3.new(0.2, 0.2, 0.2)
+		fx.CFrame = CFrame.new(pos)
+		fx.Parent = workspace
+		local e = Instance.new("ParticleEmitter") -- v131: puff de vapor (antes: faiscas douradas)
+		e.Texture = Config.RegrowTexMist or Config.RegrowTexMistFallback
+		e.Color = ColorSequence.new(Color3.fromRGB(255, 238, 232), Color3.fromRGB(226, 200, 196))
+		e.Size = NumberSequence.new({NumberSequenceKeypoint.new(0, 0.5), NumberSequenceKeypoint.new(1, 1.5)})
+		e.Transparency = NumberSequence.new({NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.2, 0.8), NumberSequenceKeypoint.new(1, 1)})
+		e.LightEmission = 0.05
+		e.LightInfluence = 0.8
+		e.Drag = 1.5
+		e.Rotation = NumberRange.new(0, 360)
+		e.RotSpeed = NumberRange.new(-20, 20)
+		e.Lifetime = NumberRange.new(0.8, 1.4)
+		e.Rate = 0
+		e.Speed = NumberRange.new(0.6, 1.6)
+		e.SpreadAngle = Vector2.new(40, 40)
+		e.Acceleration = Vector3.new(0, 2, 0)
+		e.Parent = fx
+		e:Emit(math.max(2, math.ceil(count / 4)))
+		Debris:AddItem(fx, 2.2)
 	end
 
 	local function startRegrow(order, depthOf, jointOf, handles, preDelay, doRegrow, animOverride)
@@ -20292,11 +20333,28 @@ local function setupRickGun(character)
 			return q
 		end
 
-		local function emitter(parent, size, speed, life, spread, accel)
+		local function emitter(parent, size, speed, life, spread, accel, kind)
 			local e = Instance.new("ParticleEmitter")
-			e.Color = ColorSequence.new(Color3.fromRGB(190, 20, 35), Color3.fromRGB(100, 6, 18))
-			e.Size = NumberSequence.new({NumberSequenceKeypoint.new(0, size), NumberSequenceKeypoint.new(1, size * 0.2)})
-			e.Transparency = NumberSequence.new({NumberSequenceKeypoint.new(0, 0.05), NumberSequenceKeypoint.new(1, 0.7)})
+			local kp = NumberSequenceKeypoint.new
+			if kind == "mist" then -- v131: vapor
+				e.Texture = Config.RegrowTexMist or Config.RegrowTexMistFallback
+				e.Color = ColorSequence.new(Color3.fromRGB(255, 238, 232), Color3.fromRGB(226, 200, 196))
+				e.LightEmission = 0.05
+				e.LightInfluence = 0.8
+				e.Drag = 1.5
+				e.Rotation = NumberRange.new(0, 360)
+				e.RotSpeed = NumberRange.new(-20, 20)
+				e.Size = NumberSequence.new({kp(0, size * 0.6), kp(1, size * 1.9)})
+				e.Transparency = NumberSequence.new({kp(0, 1), kp(0.2, 0.8), kp(1, 1)})
+			else -- v131: gotas
+				e.Texture = Config.RegrowTexDroplet or "rbxassetid://17082061238"
+				e.Color = ColorSequence.new(Color3.fromRGB(150, 14, 24), Color3.fromRGB(86, 6, 14))
+				e.LightEmission = 0
+				e.LightInfluence = 1
+				e.Squash = NumberSequence.new(0.5)
+				e.Size = NumberSequence.new({kp(0, size * 1.3), kp(1, size * 0.4)})
+				e.Transparency = NumberSequence.new({kp(0, 0.05), kp(0.8, 0.2), kp(1, 1)})
+			end
 			e.Lifetime = NumberRange.new(life * 0.6, life)
 			e.Rate = 0
 			e.Speed = NumberRange.new(speed * 0.4, speed)
@@ -20493,6 +20551,11 @@ local function setupRickGun(character)
 			r.tip = mk("ball", COL.glow)
 			r.tip.Material = Enum.Material.Neon
 			r.tipEm = emitter(r.tip, 0.12, 2.5, 0.5, 180, -12)
+			if not head and Config.SeverRegrowBand == true then -- v130: faixa brilhante (circulo branco) desativada por padrao
+				r.band = mk("cyl", Color3.fromRGB(255, 244, 214))
+				r.band.Material = Enum.Material.Neon
+				r.bandEm = emitter(r.band, 0.16, 2.2, 0.9, 70, 5, "mist")
+			end
 
 			if r.root then
 				r.ring = {}
@@ -20589,14 +20652,16 @@ local function setupRickGun(character)
 				setEll(r.eyeA, base, -hw * 0.17, yAt(hl * 0.62), -hw * 0.33, hw * 0.17 * se, hw * 0.17 * se, hw * 0.1 * se, 0, vis)
 				setEll(r.eyeB, base, hw * 0.17, yAt(hl * 0.62), -hw * 0.33, hw * 0.17 * se, hw * 0.17 * se, hw * 0.1 * se, 0, vis)
 			else
-				local bd = math.clamp(0.2 * W, 0.12, 0.34)
+				-- v130: o osso mede o membro: espessura pela largura e pelo comprimento do segmento; pontas limitadas pelo comprimento
+				local bd = math.clamp(0.17 * W * (0.6 + 0.4 * math.clamp(L, 0, 1)), 0.04, 0.5 * W)
+				local ek = math.min(1, L * 0.34 / (bd * 1.7))
 				local len = L * gb
 				if len > 0.03 then
 					setCyl(r.shaft, base, 0, yAt(len / 2), 0, len, bd, 0, vis)
-					setEll(r.epiA, base, 0, yAt(0), 0, bd * 2.5, bd * 1.7, bd * 2.1, 0, vis)
-					setEll(r.epiB, base, 0, yAt(len), 0, bd * 2.1, bd * 1.6, bd * 1.8, 0, vis)
-					setBall(r.conA, base, -bd * 0.55, yAt(len) + gy * bd * 0.6, 0, bd * 1.15, 0, vis)
-					setBall(r.conB, base, bd * 0.55, yAt(len) + gy * bd * 0.6, 0, bd * 1.15, 0, vis)
+					setEll(r.epiA, base, 0, yAt(0), 0, bd * 2.5 * ek, bd * 1.7 * ek, bd * 2.1 * ek, 0, vis)
+					setEll(r.epiB, base, 0, yAt(len), 0, bd * 2.1 * ek, bd * 1.6 * ek, bd * 1.8 * ek, 0, vis)
+					setBall(r.conA, base, -bd * 0.55 * ek, yAt(len) + gy * bd * 0.6 * ek, 0, bd * 1.15 * ek, 0, vis)
+					setBall(r.conB, base, bd * 0.55 * ek, yAt(len) + gy * bd * 0.6 * ek, 0, bd * 1.15 * ek, 0, vis)
 				else
 					r.shaft.Transparency = 1
 					r.epiA.Transparency = 1
@@ -20665,10 +20730,34 @@ local function setupRickGun(character)
 				r.tipEm.Rate = 0
 			end
 
+			if r.band then
+				local gs = ch(P.sk)
+				if gs > 0.02 and gs < 0.98 and vis > 0.2 then
+					setCyl(r.band, base, 0, yAt(L * gs), 0, 0.07, W * 1.12, 0.15, vis)
+					r.bandEm.Rate = 14
+				else
+					r.band.Transparency = 1
+					r.bandEm.Rate = 0
+				end
+			end
+
+			-- v130: estalo de junta quando o segmento fecha a pele (R15 e rigs com varios segmentos)
+			if kidsIn[p] and not r.popped and ch(P.sk) >= 0.999 and vis > 0.05 then
+				r.popped = true
+				local jp = (base * CFrame.new(0, yAt(L), 0)).Position
+				pcall(flashAt, jp, 0.55)
+				pcall(sparkBurst, jp, 8)
+			end
+
 			if root then
 				local sp = base * CFrame.new(0, ys, 0)
+				local gl = math.sin(P.seal * math.pi) -- v130: coto brilha em laranja ao selar
+				local hot = Color3.fromRGB(255, 140, 40)
 				for _, g in ipairs(r.ring) do
 					local sz = g.sz * (1 + 0.12 * math.sin(now * 4 + g.ph))
+					g.base = g.base or g.part.Color
+					g.part.Color = g.base:Lerp(hot, gl * 0.85)
+					g.part.Material = gl > 0.05 and Enum.Material.Neon or Enum.Material.SmoothPlastic
 					setEll(g.part, base, math.cos(g.ang) * g.rad, ys + gy * g.lift, math.sin(g.ang) * g.rad, sz * 1.5, sz * 1.1, sz * 1.4, 0.05, vis)
 				end
 				local sinVis = vis * (1 - ph(gm, 0.2, 0.6))
@@ -20684,6 +20773,7 @@ local function setupRickGun(character)
 				end
 				local pw = W * 0.85 * (1 + 0.04 * math.sin(now * 3))
 				setEll(r.pool, base, 0, ys + gy * 0.02, 0, pw, 0.09, pw, 0.15, vis)
+				r.pool.Color = COL.blood:Lerp(hot, gl * 0.85)
 
 				local spPos = sp.Position
 				local bl = P.bleed
@@ -20723,6 +20813,7 @@ local function setupRickGun(character)
 					if r.root and r.p.Parent then
 						pcall(flashAt, r.p.Position, 1.1)
 						pcall(bloodBurst, r.p.Position, 10)
+						pcall(sparkBurst, r.p.Position, 22)
 					end
 				end
 			end
@@ -20769,18 +20860,19 @@ local function setupRickGun(character)
 			if t < 0 then
 				bleed = (delay > 0) and (1 - 0.65 * math.clamp(el / delay, 0, 1)) or 0.35
 			else
-				bleed = 0.35 * (1 - ph(t, 0.2, 0.78))
+				bleed = 0.35 * (1 - ph(t, 0, 0.14)) -- v130: para de pingar quando o coto sela
 			end
 
 			local P = {
 				now = now,
 				cam = workspace.CurrentCamera,
-				pb = ph(t, 0, 0.28),
-				pv1 = ph(t, 0.16, 0.48),
-				pm = ph(t, 0.32, 0.62),
-				pf = ph(t, 0.48, 0.76),
+				seal = ph(t, 0, 0.14), -- v130: coto cauteriza antes de tudo
+				pb = ph(t, 0.1, 0.38),
+				pv1 = ph(t, 0.26, 0.52),
+				pm = ph(t, 0.38, 0.68),
+				pf = ph(t, 0.58, 0.8),
 				pv2 = ph(t, 0.6, 0.84),
-				sk = ph(t, 0.76, 0.96),
+				sk = ph(t, 0.72, 0.95),
 				fo = ph(t, 0.93, 1),
 				bleed = bleed,
 			}

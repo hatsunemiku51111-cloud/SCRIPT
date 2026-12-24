@@ -1406,7 +1406,7 @@ local langBtn
 local _,lb=button3D(body,LANGS[lang],48,30,C.row,function()
  lang=lang%3+1
  langBtn.Text=LANGS[lang]
- for _,apply in pairs(hooked) do apply() end
+ for o,apply in pairs(hooked) do if o~=langBtn then apply() end end -- o botão de idioma não é retraduzido
 end)
 langBtn=lb
 lb.Parent.Position=UDim2.fromOffset(w-56,39)

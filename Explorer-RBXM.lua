@@ -41,6 +41,11 @@ local function glyph(p,kind,x,y,color)
  end
  local hole=Color3.fromRGB(45,45,50)
  if kind=="close" then bar(9,9,16,3,45); bar(9,9,16,3,-45)
+ elseif kind=="pen" then bar(10,8,14,5,-45); bar(4,14,4,4,45); bar(10,17,14,2)
+ elseif kind=="move" then bar(7,9,12,3); bar(12,6,8,3,45); bar(12,12,8,3,-45); bar(17,9,2,14)
+ elseif kind=="copy" then bar(7,7,11,13); bar(11,11,11,13,0,Color3.fromRGB(150,190,255))
+ elseif kind=="folderplus" then bar(5,4,7,3); bar(9,11,17,11); bar(9,11,8,2,0,hole); bar(9,11,2,8,0,hole)
+ elseif kind=="fileplus" then bar(9,9,13,17); bar(9,9,8,2,0,hole); bar(9,9,2,8,0,hole)
  elseif kind=="min" then bar(9,13,14,3)
  elseif kind=="down" then bar(9,6,4,10); bar(6,9,8,3,45); bar(12,9,8,3,-45); bar(9,16,16,3); bar(2,13,3,6); bar(16,13,3,6)
  elseif kind=="right" then bar(9,6,9,3,45); bar(9,12,9,3,-45)
@@ -120,10 +125,14 @@ local DICT={
  ["Baixar selecionados"]={"Download selected","Descargar selección"},["Limpar"]={"Clear","Limpiar"},["Baixar"]={"Download","Descargar"},
  ["Multiselect"]={"Multiselect","Multiselección"},["Abrir"]={"Open","Abrir"},["Propriedades"]={"Properties","Propiedades"},
  ["Excluir"]={"Delete","Eliminar"},["Tocar de novo p/ excluir"]={"Tap again to delete","Toca otra vez"},["Cancelar"]={"Cancel","Cancelar"},
+ ["Renomear"]={"Rename","Renombrar"},["Mover"]={"Move","Mover"},["Nova pasta"]={"New folder","Nueva carpeta"},
+ ["Novo arquivo"]={"New file","Nuevo archivo"},["Mover para"]={"Move to","Mover a"},["Copiar para"]={"Copy to","Copiar a"},
+ ["Salvar"]={"Save","Guardar"},["Salvo"]={"Saved","Guardado"},["Feito"]={"Done","Listo"},["Nome inválido"]={"Invalid name","Nombre no válido"},
+ ["Confirmar?"]={"Confirm?","¿Confirmar?"},
  ["Caminho"]={"Path","Ruta"},["Tipo"]={"Type","Tipo"},["Tamanho"]={"Size","Tamaño"},["Pasta"]={"Folder","Carpeta"},
  ["Buscar..."]={"Search...","Buscar..."},["Outros serviços"]={"Other services","Otros servicios"},["Atualizar"]={"Refresh","Actualizar"},
  ["Centralizar"]={"Center","Centrar"},["Girar"]={"Spin","Girar"},["< Anterior"]={"< Previous","< Anterior"},["Próxima >"]={"Next >","Siguiente >"},
- ["Copiar"]={"Copy","Copiar"},["Copiado"]={"Copied","Copiado"},["Play/Pausa"]={"Play/Pause","Play/Pausa"},["Parar"]={"Stop","Detener"},
+ ["Mostrar mais"]={"Show more","Ver más"},["Copiar"]={"Copy","Copiar"},["Copiado"]={"Copied","Copiado"},["Play/Pausa"]={"Play/Pause","Play/Pausa"},["Parar"]={"Stop","Detener"},
  ["Carregando..."]={"Loading...","Cargando..."},["Não foi possível carregar o áudio"]={"Could not load audio","No se pudo cargar el audio"},
  ["Loop ligado"]={"Loop on","Bucle activado"},["Loop desligado"]={"Loop off","Bucle desactivado"},
  ["Segure um item para selecionar"]={"Hold an item to select","Mantén un elemento para seleccionar"},
@@ -133,6 +142,7 @@ local DICT={
 local PARTS={
  {"^(%d+) itens$","%1 items","%1 elementos"},{"^(%d+) marc%.$","%1 sel.","%1 marc."},
  {"^Não renderizou:","Could not render:","No se pudo renderizar:"},
+ {"^Falhou:","Failed:","Falló:"},{"^Salvo, mas com erro:","Saved with error:","Guardado con error:"},
  {"^Baixados:","Downloaded:","Descargados:"},{"| Falhas:","| Failed:","| Fallos:"},{"pasta Downloads","Downloads folder","carpeta Downloads"},
  {"download do jogo só em jogos seus","game download only in your games","descarga solo en tus juegos"},
  {"^Excluído:","Deleted:","Eliminado:"},{"^Falha ao excluir:","Delete failed:","Error al eliminar:"},
@@ -379,6 +389,84 @@ local function downloadAll(nodes)
  toast("Baixados: "..ok..(fail>0 and " | Falhas: "..fail.." ("..err:sub(-60)..")" or " -> pasta Downloads"))
 end
 
+-- GERENCIAR ARQUIVOS
+local function parent(p) return p:gsub("\\","/"):match("^(.*)/[^/]*$") or "" end
+local function join(d,n) return (d=="" or d==".") and n or d.."/"..n end
+local function norm(p) return (p:gsub("\\","/"):gsub("^%./","")) end
+local function exists(p) return isfolder(p) or (isfile and isfile(p)) end
+local function xcopy(src,dst)
+ if isfolder(src) then
+  local items=listfiles(src); makefolder(dst)
+  for _,c in ipairs(items) do xcopy(c,join(dst,base(c))) end
+ else writefile(dst,readfile(src)) end
+end
+local function remove(p)
+ if isfolder(p) then assert(delfolder,"executor sem delfolder"); delfolder(p)
+ else assert(delfile,"executor sem delfile"); delfile(p) end
+end
+local function transfer(src,dst,keep)
+ assert(not exists(dst),"já existe um item com esse nome")
+ assert((norm(dst).."/"):sub(1,#norm(src)+1)~=norm(src).."/","destino dentro da própria pasta")
+ if not keep then assert(isfolder(src) and delfolder or delfile,"executor não permite apagar o original") end
+ xcopy(src,dst)
+ if not keep then remove(src) end
+end
+local function run(fn,done)
+ local ok,err=pcall(fn)
+ toast(ok and "Feito" or "Falhou: "..tostring(err):sub(-70))
+ if ok and done then done() end
+end
+local function ask(title,default,cb)
+ local root,body,w=window(title,60,80,300,120)
+ local box=new("TextBox",{Position=UDim2.fromOffset(10,42),Size=UDim2.fromOffset(w-20,30),BackgroundColor3=rgb(24,24,27),BorderSizePixel=0,
+  Text=default,TextColor3=C.txt,Font=Enum.Font.Code,TextSize=14,ClearTextOnFocus=false},body)
+ local ok=button3D(body,"OK",w-20,34,C.sel,function()
+  local name=box.Text:match("^%s*(.-)%s*$")
+  if name=="" or name=="." or name==".." then return toast("Nome inválido") end
+  root:Destroy(); cb(clean(name))
+ end)
+ ok.Position=UDim2.fromOffset(10,80)
+ sizers[body](124)
+end
+local function pickFolder(title,cb)
+ local root,body,w,h=window(title,70,70,300,360)
+ local sc=new("ScrollingFrame",{Position=UDim2.fromOffset(8,40),Size=UDim2.fromOffset(w-16,h-48),BackgroundTransparency=1,BorderSizePixel=0,ScrollBarThickness=8},body)
+ local y=0
+ local function add(path,text)
+  local b=button3D(sc,text,w-26,34,C.row,function() root:Destroy(); cb(path) end)
+  b.Position=UDim2.fromOffset(0,y); y+=38; sc.CanvasSize=UDim2.fromOffset(0,y)
+ end
+ add("","/ (workspace)")
+ local function walk(p)
+  for _,c in ipairs(list(p)) do
+   if isfolder(c) then add(c,norm(c)); walk(c) end
+  end
+ end
+ walk("")
+end
+local function fileAction(node,kind,done)
+ local p=node.path
+ local dir=isfolder(p) and p or parent(p)
+ if kind=="rename" then
+  ask("Renomear",base(p),function(n) if n~=base(p) then run(function() transfer(p,join(parent(p),n)) end,done) end end)
+ elseif kind=="move" or kind=="copy" then
+  pickFolder(kind=="move" and "Mover para" or "Copiar para",function(d)
+   run(function()
+    local dst=join(d,base(p))
+    if kind=="copy" then
+     local stem,e=base(p):match("^(.+)(%.[^%.]+)$"); if isfolder(p) or not stem then stem,e=base(p),"" end
+     local n=1; while exists(dst) do n+=1; dst=join(d,stem.." ("..n..")"..e) end
+    end
+    transfer(p,dst,kind=="copy")
+   end,done)
+  end)
+ elseif kind=="folder" then
+  ask("Nova pasta","Nova pasta",function(n) run(function() assert(not exists(join(dir,n)),"já existe"); makefolder(join(dir,n)) end,done) end)
+ else
+  ask("Novo arquivo","novo.lua",function(n) run(function() assert(not exists(join(dir,n)),"já existe"); writefile(join(dir,n),"") end,done) end)
+ end
+end
+
 -- ÁRVORE (usada por todas as janelas)
 local popup
 local function closePopup() if popup then popup:Destroy(); popup=nil end end
@@ -410,10 +498,12 @@ local function tree(body,w,h,getRoots,onOpen,studio)
   popup.Activated:Connect(closePopup)
   tw(popup,.2,{BackgroundTransparency=.55})
   local cam=workspace.CurrentCamera.ViewportSize
-  local m=frame(popup,math.clamp(pos.X,4,cam.X-184),math.clamp(pos.Y,4,cam.Y-320),200,node.path and 260 or 218,C.top,10)
+  local mh=(node.path and 6 or 3)*44+8
+  local m=frame(popup,math.clamp(pos.X,4,math.max(4,cam.X-284)),math.clamp(pos.Y,4,math.max(4,cam.Y-mh-4)),280,mh,C.top,10)
   new("UIStroke",{Color=C.acc},m)
   pop(m)
-  new("UIListLayout",{Padding=UDim.new(0,4),HorizontalAlignment=Enum.HorizontalAlignment.Center,VerticalAlignment=Enum.VerticalAlignment.Center},m)
+  new("UIGridLayout",{CellSize=UDim2.fromOffset(132,40),CellPadding=UDim2.fromOffset(4,4),SortOrder=Enum.SortOrder.LayoutOrder,
+   HorizontalAlignment=Enum.HorizontalAlignment.Center,VerticalAlignment=Enum.VerticalAlignment.Center},m)
   button3D(m,"Baixar",186,38,C.sel,function() closePopup(); downloadAll({node}) end)
   button3D(m,"Multiselect",186,38,C.row,function() closePopup(); multi=true; selected[node.key]=node; redraw() end)
   button3D(m,"Abrir",186,38,C.row,function() closePopup(); onOpen(node) end)
@@ -423,10 +513,13 @@ local function tree(body,w,h,getRoots,onOpen,studio)
    elseif node.path then onOpen({path=node.path,name=node.name,props=true}) end
   end)
   if node.path then
+   for _,a in ipairs({{"Renomear","rename"},{"Mover","move"},{"Copiar","copy"},{"Nova pasta","folder"},{"Novo arquivo","file"}}) do
+    button3D(m,a[1],132,40,C.row,function() closePopup(); fileAction(node,a[2],function() selected={}; redraw() end) end)
+   end
    local sure=false
    local _,del
    _,del=button3D(m,"Excluir",186,38,rgb(200,70,70),function()
-    if not sure then sure=true; del.Text="Tocar de novo p/ excluir"; return end
+    if not sure then sure=true; del.Text="Confirmar?"; return end
     closePopup()
     local ok,err=pcall(function()
      if isfolder(node.path) then assert(delfolder,"executor sem delfolder"); delfolder(node.path)
@@ -437,10 +530,10 @@ local function tree(body,w,h,getRoots,onOpen,studio)
    end)
   end
   button3D(m,"Cancelar",186,38,rgb(150,60,60),closePopup)
-  local kinds=node.path and {"down","multi","eye","props","trash","close"} or {"down","multi","eye","props","close"}
+  local kinds=node.path and {"down","multi","eye","props","pen","move","copy","folderplus","fileplus","trash","close"} or {"down","multi","eye","props","close"}
   local n=0
   for _,o in ipairs(m:GetChildren()) do
-   if o:IsA("Frame") then n+=1; local t=o:FindFirstChildOfClass("TextButton"); t.TextSize=14; glyph(t,kinds[n],12,.5) end
+   if o:IsA("Frame") then n+=1; local t=o:FindFirstChildOfClass("TextButton"); t.TextSize=12; t.TextXAlignment=Enum.TextXAlignment.Right; new("UIPadding",{PaddingRight=UDim.new(0,8)},t); glyph(t,kinds[n],14,.5) end
   end
  end
 
@@ -491,35 +584,55 @@ local function tree(body,w,h,getRoots,onOpen,studio)
   end)
  end
 
+ local PAGE=120
+ local limit,gen,lastQ=PAGE,0,""
  redraw=function()
   if not sc.Parent then return end
-  for _,c in ipairs(sc:GetChildren()) do if c:IsA("GuiButton") then c:Destroy() end end
-  local total=0
-  order=0
-  local function walk(nodes,d)
-   for _,n in ipairs(nodes) do
-    
-    total+=1; row(n,d)
-    if open[n.key] and n.children then walk(n.children(),d+1) end
-   end
-  end
+  gen+=1; local my=gen
   local q=search.Text:lower()
-  if q=="" then walk(getRoots(),0) else
+  if q~=lastQ then lastQ,limit=q,PAGE end
+  for _,c in ipairs(sc:GetChildren()) do if c:IsA("GuiButton") then c:Destroy() end end
+  local total,more=0,false
+  order=0
+  local function add(n,d)
+   if total>=limit then more=true; return false end
+   total+=1; row(n,d); return true
+  end
+  if q=="" then
+   local function walk(nodes,d)
+    for _,n in ipairs(nodes) do
+     if not add(n,d) then return end
+     if open[n.key] and n.children then walk(n.children(),d+1) end
+     if more then return end
+    end
+   end
+   walk(getRoots(),0)
+  else
    local visited=0
    local function find(nodes)
     for _,n in ipairs(nodes) do
      visited+=1
-     visited+=0
-     if n.name:lower():find(q,1,true) then total+=1; row(n,0) end
+     if visited%300==0 then task.wait() end -- respira um frame
+     if my~=gen or not sc.Parent or more then return end
+     if n.name:lower():find(q,1,true) and not add(n,0) then return end
      if n.children then find(n.children()) end
     end
    end
    find(getRoots())
+   if my~=gen or not sc.Parent then return end
   end
+  if more then
+   local m=new("TextButton",{Size=UDim2.new(1,-10,0,studio and 32 or 38),BackgroundColor3=C.sel,Text="Mostrar mais",
+    TextColor3=C.txt,Font=Enum.Font.GothamBold,TextSize=12,BorderSizePixel=0},sc)
+   new("UICorner",{CornerRadius=UDim.new(0,5)},m)
+   m.Activated:Connect(function() limit+=PAGE; redraw() end)
+  end
+  local shown=total
+  if more then total+=1 end
   sc.CanvasSize=UDim2.fromOffset(0,total*(studio and 34 or 40))
   local want=math.clamp(118+total*(studio and 34 or 40),math.min(220,h),h)
   sizers[body](want); sc.Size=UDim2.fromOffset(w-12,want-114); bar.Position=UDim2.fromOffset(6,want-38)
-  info.Text=multi and (#count().." marc.") or (total.." itens")
+  info.Text=multi and (#count().." marc.") or (shown..(more and "+" or "").." itens")
  end
  redraw()
  return redraw,open
@@ -720,9 +833,10 @@ local function modelWindow(o)
  local model=Instance.new("Model")
  local c=safeClone(o); if c then c.Parent=model end
  model.Parent=vp
+ local heavy=#model:GetDescendants()>2500
  local cf,size=model:GetBoundingBox()
  local cam=new("Camera",{FieldOfView=50},vp); vp.CurrentCamera=cam
- local yaw,pitch,dist,spin=.6,-.35,math.max(size.Magnitude*1.2,4),true
+ local yaw,pitch,dist,spin=.6,-.35,math.max(size.Magnitude*1.2,4),not heavy
  local conn=game:GetService("RunService").RenderStepped:Connect(function(dt)
   if spin then yaw+=dt*.6 end
   cam.CFrame=CFrame.new(cf.Position)*CFrame.fromEulerAnglesYXZ(pitch,yaw,0)*CFrame.new(0,0,dist)
@@ -1033,7 +1147,110 @@ local function hexDump(data)
  end
  return table.concat(out,"\n")
 end
+local KEYWORDS={}
+for w in ("and break continue do else elseif end false for function if in local nil not or repeat return then true until while null"):gmatch("%a+") do KEYWORDS[w]=true end
+local function color(c,t) return '<font color="#'..c..'">'..esc(t)..'</font>' end
+local function highlight(src,e)
+ if e=="txt" then return esc(src) end
+ local lua,out,i,n=e~="json",{},1,#src
+ while i<=n do
+  local c=src:sub(i,i)
+  local j,col=i,nil
+  if lua and src:sub(i,i+3)=="--[[" then j=select(2,src:find("]]",i+4,true)) or n; col="6a9955"
+  elseif lua and src:sub(i,i+1)=="--" then j=(src:find("\n",i,true) or n+1)-1; col="6a9955"
+  elseif lua and src:sub(i,i+1)=="[[" then j=select(2,src:find("]]",i+2,true)) or n; col="ce9178"
+  elseif c=='"' or (lua and c=="'") then
+   j=i+1
+   while j<=n do
+    local d=src:sub(j,j)
+    if d==c or d=="\n" then break end
+    j+=d=="\\" and 2 or 1
+   end
+   j=math.min(j,n)
+   col=(not lua and src:find("^%s*:",j+1)) and "9cdcfe" or "ce9178"
+  elseif c:match("%d") then j=select(2,src:find("^[%w%.]+",i)); col="b5cea8"
+  elseif c:match("[%a_]") then
+   j=select(2,src:find("^[%w_]+",i))
+   col=KEYWORDS[src:sub(i,j)] and "c586c0" or (src:find("^%s*%(",j+1) and "dcdcaa") or nil
+  else j=select(2,src:find("^[^%w_\"'%-%[]+",i)) or i end
+  local tok=src:sub(i,j)
+  table.insert(out,col and color(col,tok) or esc(tok))
+  i=j+1
+ end
+ return table.concat(out)
+end
+local function editorWindow(path,e,data)
+ local _,body,w,h=window(base(path),40,40,520,440)
+ local crlf=data:find("\r\n",1,true)~=nil
+ local lines=string.split((data:gsub("\r\n","\n")),"\n")
+ local page,first,count=1,1,0
+ local sc=new("ScrollingFrame",{Position=UDim2.fromOffset(8,40),Size=UDim2.fromOffset(w-16,h-86),BackgroundColor3=rgb(30,30,30),BorderSizePixel=0,
+  ScrollBarThickness=8,ScrollBarImageColor3=C.acc,ScrollingDirection=Enum.ScrollingDirection.XY},body)
+ local props={Position=UDim2.fromOffset(6,4),BackgroundTransparency=1,Font=Enum.Font.Code,TextSize=14,TextColor3=C.txt,
+  TextXAlignment=Enum.TextXAlignment.Left,TextYAlignment=Enum.TextYAlignment.Top}
+ local box=new("TextBox",props,sc); box.MultiLine=true; box.ClearTextOnFocus=false; box.TextTransparency=.8
+ local paint=new("TextLabel",props,sc); paint.RichText=true; paint.ZIndex=2
+ local bar=frame(body,8,h-38,w-16,32,C.bg)
+ new("UIListLayout",{FillDirection=Enum.FillDirection.Horizontal,Padding=UDim.new(0,6)},bar)
+ local info
+ local function fit()
+  local tw_,th=0,0
+  for _,l in ipairs(string.split(box.Text,"\n")) do tw_=math.max(tw_,#l*9); th+=16 end
+  local size=UDim2.fromOffset(math.max(w-30,tw_+40),math.max(h-96,th+40))
+  box.Size=size; paint.Size=size; sc.CanvasSize=size
+ end
+ local function refresh()
+  local t=box.Text
+  paint.Text=#t<20000 and highlight(t,e) or esc(t)
+  fit()
+ end
+ local function commit()
+  local new_=string.split((box.Text:gsub("\r","")),"\n")
+  local t=table.move(lines,1,first-1,1,{})
+  table.move(new_,1,#new_,#t+1,t)
+  table.move(lines,first+count,#lines,#t+1,t)
+  lines=t
+  count=#new_
+ end
+ local function load()
+  first=(page-1)*200+1
+  local last=math.min(#lines,first+199)
+  count=last-first+1
+  box.Text=table.concat(lines,"\n",first,last)
+  sc.CanvasPosition=Vector2.zero
+  info.Text=page.."/"..math.max(1,math.ceil(#lines/200))
+  refresh()
+ end
+ local function go(d) commit(); page=math.clamp(page+d,1,math.max(1,math.ceil(#lines/200))); load() end
+ button3D(bar,"Salvar",66,32,C.sel,function()
+  commit()
+  local text=table.concat(lines,crlf and "\r\n" or "\n")
+  local ok,err=pcall(writefile,path,text)
+  if not ok then return toast("Falhou: "..tostring(err):sub(-60)) end
+  if (e=="lua" or e=="luau") and loadstring then
+   local fn,bad=loadstring(text)
+   if not fn then return toast("Salvo, mas com erro: "..tostring(bad):sub(-70)) end
+  end
+  toast("Salvo")
+ end)
+ button3D(bar,"<",36,32,C.row,function() go(-1) end)
+ button3D(bar,">",36,32,C.row,function() go(1) end)
+ if setclipboard then button3D(bar,"Copiar",60,32,C.row,function() commit(); setclipboard(table.concat(lines,"\n")) toast("Copiado") end) end
+ info=label(bar,"",{Size=UDim2.fromOffset(44,32),TextColor3=C.dim})
+ local edit=0
+ box:GetPropertyChangedSignal("Text"):Connect(function()
+  edit+=1; local my=edit
+  paint.Visible=false; box.TextTransparency=0 -- mostra o texto cru enquanto digita
+  task.delay(.35,function()
+   if my~=edit or not box.Parent then return end
+   refresh(); paint.Visible=true; box.TextTransparency=.8
+  end)
+ end)
+ load()
+end
+
 local function openOther(path,e,data)
+ if e=="lua" or e=="luau" or e=="txt" or e=="json" then return editorWindow(path,e,data) end
  local name=base(path)
  if READERS[e] then
   local ok,err=pcall(function() meshWindow(name,READERS[e](data)) end)
@@ -1125,9 +1342,11 @@ end
 task.spawn(function()
  local last=signature()
  while root.Parent do
-  task.wait(2)
-  local now=signature()
-  if now~=last then last=now; redraw() end
+  task.wait(4)
+  if root.Visible then -- não varre o disco com o menu minimizado
+   local now=signature()
+   if now~=last then last=now; redraw() end
+  end
  end
 end)
 local ids,nextId=setmetatable({},{__mode="k"}),0
@@ -1211,7 +1430,7 @@ glyph(minB,"min",8,.5)
 minBtn.Position=UDim2.fromOffset(w-76,2)
 toggle=button3D(gui,"RBX",66,52,C.acc,function() setMini(false) end)
 toggle.Position=UDim2.new(0,8,.5,0); toggle.Visible=false
-local toggleScale=new("UIScale",{},toggle)
+toggleScale=new("UIScale",{},toggle)
 local key=UIS.InputBegan:Connect(function(i,typing)
  if not typing and i.KeyCode==Enum.KeyCode.RightShift then setMini(not mini) end
 end)

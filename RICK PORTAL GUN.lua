@@ -357,6 +357,11 @@ local Config = {
 	SeverRegrowFitJoints = true,
 	SeverRegrowFitJointsR6 = false,
 	SeverRegrowBand = false, -- true = volta o circulo/faixa branca durante a regeneracao
+	-- v132: repasse da arma: a mao esquerda entrega a arma pra direita quando o braco direito regenera
+	HandoffEnabled = true,
+	HandoffAlpha = 0.3, -- comeca quando a pele do braco direito ja voltou ~70%
+	HandoffReach = 0.4, -- segundos: os dois bracos se encontram na frente do peito
+	HandoffGrab = 0.3, -- segundos: a arma desliza pro encaixe da mao direita e a esquerda solta
 	-- v131: texturas de particula oficiais do Roblox (tutorial 'Create waterfalls with VFX' + textura nativa do cliente)
 	RegrowTexDroplet = "rbxassetid://17082061238", -- gotas (sangue)
 	RegrowTexMist = "rbxassetid://16830667309", -- vapor / nevoa
@@ -1846,7 +1851,7 @@ end
 
 -- v119: segurar com uma mao (IK). R15: ombro+cotovelo+pulso. R6: braco reto.
 -- v125: serve para as duas maos; a esquerda e o espelho da direita (side = "left").
-State.holdOneHand = function(A, J, dir, rotationFromDown, humanoid, side)
+State.holdOneHand = function(A, J, dir, rotationFromDown, humanoid, side, ov)
 	side = side or "right"
 	local sgn = side == "left" and -1 or 1
 	local sr = J[side].shoulder
@@ -1915,6 +1920,7 @@ State.holdOneHand = function(A, J, dir, rotationFromDown, humanoid, side)
 	A.used = A.used or {}
 	A.blend = math.min(1, (A.blend or 0) + dt * 4.5)
 	local w = A.blend * A.blend * (3 - 2 * A.blend)
+	if ov and ov.w then w = ov.w end -- v132: peso forcado no repasse
 
 	local move = humanoid.MoveDirection.Magnitude
 	A.walk = (A.walk or 0) + (move - (A.walk or 0)) * math.min(1, dt * 8)
@@ -1938,6 +1944,7 @@ State.holdOneHand = function(A, J, dir, rotationFromDown, humanoid, side)
 	local sway = right * (math.cos(A.phase * 0.5) * 0.04 * A.walk * sgn)
 		+ up * (math.sin(now * 1.9) * 0.014 + math.abs(math.sin(A.phase * 0.5)) * 0.045 * A.walk)
 	local grip = sr.C0.Position + (aim * 0.66 - right * (0.3 * sgn) - up * 0.2 - aim * (0.18 * kick) + sway) * L
+	if ov and ov.reach then grip = grip:Lerp(ov.reach, ov.k or 1) end -- v132: alvo do repasse (espaco do torso)
 	solve(side, grip, right * (0.7 * sgn) - up, aim, rotationFromDown(aim), w)
 	A.holdAim, A.holdSide = aim, side
 	return true
@@ -19880,6 +19887,47 @@ local function setupRickGun(character)
 		O.shoulder, O.sc0, O.rot, O.alpha = nil, nil, nil, 0
 	end
 
+	-- v132: repasse da arma. Fase 1 (reach): os dois bracos vao ao encontro na frente do peito, a arma segue na esquerda.
+	-- Fase 2 (grab): o encaixe troca pra mao direita (a arma desliza ate o grip original) e a esquerda solta.
+	local function handoffStep(dt)
+		local O = OffHand
+		local ho = O.ho
+		if not ho then
+			ho = {ph = "reach", t = 0, k = 0}
+			O.ho = ho
+		end
+		ho.t = ho.t + dt
+		local w = O.weld
+		if ho.ph == "reach" then
+			local k = math.min(ho.t / math.max(Config.HandoffReach or 0.4, 0.05), 1)
+			ho.k = k * k * (3 - 2 * k)
+			if k >= 1 then
+				local ok = pcall(function()
+					local cf = w.Part1.CFrame
+					w.Part0 = O.part0
+					ho.from = O.part0.CFrame:Inverse() * cf * w.C1
+					w.C0 = ho.from
+				end)
+				if not ok then
+					O.ho = nil
+					restoreOffHand()
+					return true
+				end
+				O.swapped = false
+				ho.ph, ho.t, ho.k = "grab", 0, 0
+			end
+		else
+			local k = math.min(ho.t / math.max(Config.HandoffGrab or 0.3, 0.05), 1)
+			ho.k = k * k * (3 - 2 * k)
+			pcall(function() w.C0 = ho.from:Lerp(O.c0, ho.k) end)
+			if k >= 1 then
+				O.ho = nil
+				restoreOffHand()
+			end
+		end
+		return true
+	end
+
 	local function updateOffHand(dt)
 		if not Z.alive then return end
 		local O = OffHand
@@ -19895,9 +19943,30 @@ local function setupRickGun(character)
 			return
 		end
 
+		local rA = rHand and Severed[rHand]
+		local rBack = rHand ~= nil and Config.HandoffEnabled ~= false and (rA == nil or rA < (Config.HandoffAlpha or 0.3))
 		local want = tool.Parent == character and humanoid.Health > 0
 			and rHand ~= nil and lHand ~= nil
 			and Severed[rHand] ~= nil and Severed[lHand] == nil
+			and not rBack
+
+		-- v132: braco direito voltou: repassa a arma em vez de trocar de mao no estalo
+		if O.ho or O.swapped then
+			local canHO = rBack and lHand ~= nil and Severed[lHand] == nil
+				and tool.Parent == character and humanoid.Health > 0
+				and O.weld ~= nil and O.weld.Parent ~= nil and O.part0 ~= nil and O.part0.Parent ~= nil
+			if canHO then
+				local okH, doneH = pcall(handoffStep, dt)
+				if okH and doneH then return end
+				O.ho = nil
+				restoreOffHand()
+				return
+			elseif O.ho then
+				O.ho = nil
+				restoreOffHand()
+				return
+			end
+		end
 
 		if want and not O.swapped then
 			local w = findGripWeld()
@@ -20013,10 +20082,15 @@ local function setupRickGun(character)
 		local rHand, lHand = findHandParts()
 
 		local side = nil
+		local ho = OffHand.ho
+		local rA = rHand and Severed[rHand]
+		local rOK = rHand ~= nil and (rA == nil or (Config.HandoffEnabled ~= false and rA < (Config.HandoffAlpha or 0.3)))
 		if Config.ArmAim and Z.alive and tool.Parent == character and humanoid.Health > 0 then
-			if OffHand.swapped then
+			if ho then
+				side = (ho.ph == "reach") and "left" or "right"
+			elseif OffHand.swapped then
 				if lHand and Severed[lHand] == nil then side = "left" end
-			elseif rHand and Severed[rHand] == nil then
+			elseif rOK then
 				side = "right"
 			end
 		end
@@ -20043,7 +20117,26 @@ local function setupRickGun(character)
 		A.dir[side] = cur
 
 		-- v119/v125: pose de uma mao (IK), direita ou esquerda espelhada
-		if State.holdOneHand(A, A.joints, cur, rotationFromDown, humanoid, side) then
+		-- v132: repasse da arma (os dois bracos se encontram na frente do peito)
+		local ov = nil
+		if ho then
+			local sl, sr = A.joints.left.shoulder, A.joints.right.shoulder
+			if sl and sl.Parent and sl.Part0 and sr and sr.Parent and sr.Part0 then
+				local pl = sl.C0.Position
+				local M = Vector3.new(0, pl.Y - 0.15, pl.Z - 1.3)
+				local ML, MR = M - Vector3.new(0.12, 0, 0), M + Vector3.new(0.22, 0, 0)
+				local tR = clampToCone(sr.Part0.CFrame:VectorToObjectSpace(camera.CFrame.LookVector), maxA)
+				local tL = A.dir.left or clampToCone(sl.Part0.CFrame:VectorToObjectSpace(camera.CFrame.LookVector), maxA)
+				if ho.ph == "reach" then
+					pcall(State.holdOneHand, A, A.joints, tR, rotationFromDown, humanoid, "right", {w = ho.k, reach = MR, k = 1})
+					ov = {reach = ML, k = ho.k}
+				else
+					pcall(State.holdOneHand, A, A.joints, tL, rotationFromDown, humanoid, "left", {w = 1 - ho.k, reach = ML, k = 1})
+					ov = {reach = MR, k = 1 - ho.k}
+				end
+			end
+		end
+		if State.holdOneHand(A, A.joints, cur, rotationFromDown, humanoid, side, ov) then
 			return
 		end
 

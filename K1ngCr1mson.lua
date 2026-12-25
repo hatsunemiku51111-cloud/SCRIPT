@@ -1,4 +1,4 @@
-print("[K1ng] build v13 (ultimato: flutuacao livre pelo mapa)")
+print("[K1ng] build v15 (ultimato: flutuacao livre pelo mapa)")
 local Players      = game:GetService("Players")
 local RunService   = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
@@ -600,7 +600,27 @@ do
             end
         end
 
-        model.Parent = workspace
+        if main then
+            model.Parent = workspace
+        else
+            local pasta = workspace:FindFirstChild("FantasmasKC")
+            if not pasta then
+                pasta = Instance.new("Model")
+                pasta.Name = "FantasmasKC"
+                pasta:SetAttribute("StandFX", true)
+                local contorno = Instance.new("Highlight")
+                contorno.FillTransparency, contorno.OutlineTransparency = 1, 0.15
+                contorno.OutlineColor = BLACK
+                contorno.DepthMode = Enum.HighlightDepthMode.Occluded
+                contorno.Parent = pasta
+                pasta.Parent = workspace
+            end
+            model.Parent = pasta
+        end
+        if main then
+            local ref = summonSound:FindFirstChild("Rig") or Instance.new("ObjectValue")
+            ref.Name, ref.Value, ref.Parent = "Rig", model, summonSound
+        end
         return rig
     end
 
@@ -1995,6 +2015,15 @@ do
     end
     -- cutscene do Stand: mesmas texturas do Ultimato, so que mais rapida e com metade dos quadrados
     ULT.standStride = 2
+    ULT.standFrames = {}
+    for _, asset in ipairs(introList(false, ULT.standStride)) do
+        local im = Instance.new("ImageLabel")
+        im.Size, im.BackgroundTransparency, im.BorderSizePixel = UDim2.fromOffset(1, 1), 1, 0
+        im.ScaleType, im.ZIndex = Enum.ScaleType.Stretch, 65
+        im.Image, im.ImageTransparency = asset, 0.99
+        im.Parent = fxGui
+        table.insert(ULT.standFrames, im)
+    end
     standIntro = function(total)
         if ultimating or #introList(false) == 0 then return end
         local holder = Instance.new("Frame")
@@ -2005,7 +2034,17 @@ do
         flash.Size, flash.BorderSizePixel, flash.ZIndex = UDim2.fromScale(1, 1), 0, 70
         flash.BackgroundColor3, flash.BackgroundTransparency = Color3.new(1, 1, 1), 1
         flash.Parent = fxGui
-        playSeq(holder, false, total, ULT.standStride)
+        ULT.introRun = (ULT.introRun or 0) + 1
+        local run, start = ULT.introRun, os.clock()
+        for _, im in ipairs(ULT.standFrames) do
+            im.Size, im.ImageTransparency = UDim2.fromOffset(1, 1), 0.99
+        end
+        for i, im in ipairs(ULT.standFrames) do
+            if run ~= ULT.introRun then break end
+            im.Size, im.ImageTransparency = UDim2.fromScale(1, 1), 0
+            repeat RunService.RenderStepped:Wait() until os.clock() >= start + total * i / #ULT.standFrames
+            im.Size, im.ImageTransparency = UDim2.fromOffset(1, 1), 0.99
+        end
         -- clarao no instante em que o Stand surge
         flash.BackgroundTransparency = 0.1
         TweenService:Create(flash, TweenInfo.new(0.3), {BackgroundTransparency = 1}):Play()
@@ -3557,80 +3596,105 @@ task.spawn(function()
     		end
     	end
     end
-    local player = Players.LocalPlayer
-    local img = AssetService:CreateEditableImage({ Size = Vector2.new(W, H) })
+    RunService:UnbindFromRenderStep("AuraGosma")
+    local tela = player:WaitForChild("PlayerGui")
+    for _, v in ipairs(tela:GetChildren()) do
+        if v.Name == "AuraGosma" then v:Destroy() end
+    end
     local out = buffer.create(W * H * 4)
 
-    RunService:UnbindFromRenderStep("AuraGosma")
-    local antigo = player:WaitForChild("PlayerGui"):FindFirstChild("AuraGosma")
-    if antigo then antigo:Destroy() end
-    local brilho
-    local gui = Instance.new("BillboardGui")
-    gui.Name = "AuraGosma"
-    gui.Size = UDim2.fromScale(UNIT * W * PX, UNIT * H * PX)
-    gui.StudsOffset = Vector3.new(0, 0, -1.2)
-    gui.StudsOffsetWorldSpace = Vector3.new(0, 0.2, 0)
-    gui.LightInfluence = 0
-    gui.ResetOnSpawn = false
-    gui.Enabled = false
-    local label = Instance.new("ImageLabel")
-    label.Size = UDim2.fromScale(1, 1)
-    label.BackgroundTransparency = 1
-    label.ImageContent = Content.fromObject(img)
-    label.Parent = gui
-    gui.Parent = player:WaitForChild("PlayerGui")
+    local function criarAura()
+        local a = {nivel = 0}
+        a.img = AssetService:CreateEditableImage({ Size = Vector2.new(W, H) })
+        local bb = Instance.new("BillboardGui")
+        bb.Name = "AuraGosma"
+        bb.Size = UDim2.fromScale(UNIT * W * PX, UNIT * H * PX)
+        bb.StudsOffset = Vector3.new(0, 0, -1.2)
+        bb.StudsOffsetWorldSpace = Vector3.new(0, 0.2, 0)
+        bb.LightInfluence = 0
+        bb.ResetOnSpawn = false
+        bb.Enabled = false
+        local label = Instance.new("ImageLabel")
+        label.Size = UDim2.fromScale(1, 1)
+        label.BackgroundTransparency = 1
+        label.ImageContent = Content.fromObject(a.img)
+        label.Parent = bb
+        bb.Parent = tela
+        a.gui, a.label = bb, label
+        return a
+    end
+
+    local auraStand, auraEu = criarAura(), criarAura()
+
     local PARTES = {
-    	Head = true, Torso = true, ["Left Arm"] = true, ["Right Arm"] = true, ["Left Leg"] = true, ["Right Leg"] = true,
-    	UpperTorso = true, LowerTorso = true,
-    	LeftUpperArm = true, LeftLowerArm = true, RightUpperArm = true, RightLowerArm = true,
-    	LeftUpperLeg = true, LeftLowerLeg = true, RightUpperLeg = true, RightLowerLeg = true,
+        Head = true, Torso = true, ["Left Arm"] = true, ["Right Arm"] = true, ["Left Leg"] = true, ["Right Leg"] = true,
+        UpperTorso = true, LowerTorso = true,
+        LeftUpperArm = true, LeftLowerArm = true, RightUpperArm = true, RightLowerArm = true,
+        LeftUpperLeg = true, LeftLowerLeg = true, RightUpperLeg = true, RightLowerLeg = true,
     }
 
-    local character, root, humanoid
     local pulso = 0
     local riseX, riseY, velX, velY = 0, 0.065, 0, 0
 
     local function attach(char)
-    	character = char
-    	root = char:WaitForChild("HumanoidRootPart")
-    	humanoid = char:WaitForChild("Humanoid")
-    	gui.Adornee = root
-    	riseX, riseY, velX, velY = 0, 0.065, 0, 0
-    	if brilho then brilho:Destroy() end
-    	local hl = Instance.new("Highlight")
-    	hl.Name = "AuraDiavolo"
-    	brilho = hl
-    	hl.Enabled = false
-    	hl.FillColor = Color3.new(CR * 0.1, CG * 0.1, CB * 0.15)
-    	hl.FillTransparency = 0.55
-    	hl.OutlineColor = Color3.new(CR, CG, CB)
-    	hl.DepthMode = Enum.HighlightDepthMode.Occluded
-    	hl.Parent = char
-    	humanoid.StateChanged:Connect(function(_, novo)
-    		if novo == Enum.HumanoidStateType.Jumping then
-    			velY -= 1.4
-    			pulso = 0.35
-    		elseif novo == Enum.HumanoidStateType.Landed then
-    			velY += 1.8
-    			pulso = 0.7
-    		end
-    	end)
+        local hum = char:WaitForChild("Humanoid")
+        hum.StateChanged:Connect(function(_, novo)
+            if novo == Enum.HumanoidStateType.Jumping then
+                velY -= 1.4
+                pulso = 0.35
+            elseif novo == Enum.HumanoidStateType.Landed then
+                velY += 1.8
+                pulso = 0.7
+            end
+        end)
     end
     player.CharacterAdded:Connect(attach)
     if player.Character then task.spawn(attach, player.Character) end
+
+    local modo = 1
+    local NOMES = {"Aura: Stand", "Aura: Eu", "Aura: Os 2"}
+    local mini = Instance.new("TextButton")
+    mini.Size = UDim2.fromOffset(86, 26)
+    mini.AnchorPoint = Vector2.new(0.5, 0.5)
+    mini.Position = UDim2.new(0.5, 0, 0.75, -66)
+    mini.BackgroundColor3 = BLACK
+    mini.Font, mini.TextSize, mini.TextColor3 = Enum.Font.Bangers, 15, Color3.new(1, 1, 1)
+    mini.Text = NOMES[modo]
+    mini.Visible = false
+    mini.Parent = gui
+    Instance.new("UICorner", mini).CornerRadius = UDim.new(1, 0)
+    mini.Activated:Connect(function()
+        modo = modo % 3 + 1
+        mini.Text = NOMES[modo]
+    end)
+
     local corpo = table.create(FW * FH, 1)
     local field = table.create(FW * FH, 1)
     local limpo = table.create(FW * FH, 1)
     local readu16, fill, move = buffer.readu16, buffer.fill, table.move
-    local function coletarCaixas()
+    local function coletarCaixas(character, root)
     	local caixas = {}
     	local cf = workspace.CurrentCamera.CFrame
     	local centro = cf:PointToObjectSpace(root.Position + Vector3.new(0, 0.2, 0)) + Vector3.new(0, 0, -1.2)
     	if centro.Z > -0.5 then return caixas end
     	local right, up = cf.RightVector, cf.UpVector
 
-    	for _, part in character:GetChildren() do
+    	local partes = character:GetChildren()
+    	local pasta = workspace:FindFirstChild("FantasmasKC")
+    	if pasta and character:GetAttribute("StandFX") then
+    		for _, m in pasta:GetChildren() do
+    			if not m:IsA("Model") then continue end
+    			for _, nome in { "Left Arm", "Right Arm" } do
+    				local braco = m:FindFirstChild(nome)
+    				if braco then table.insert(partes, braco) end
+    			end
+    		end
+    	end
+
+    	for _, part in partes do
     		if not (part:IsA("BasePart") and PARTES[part.Name]) then continue end
+    		if part.LocalTransparencyModifier >= 0.95 then continue end
+    		if part.Transparency >= 0.95 and (part:GetAttribute("Shown") or 0) < 0.95 then continue end
     		local p = cf:PointToObjectSpace(part.Position)
     		if p.Z > -0.5 then continue end
     		local s = centro.Z / p.Z
@@ -3706,7 +3770,7 @@ task.spawn(function()
     local BASE = cor(CR, CG, CB)
     local CLARO = cor((CR + 1) / 2, (CG + 1) / 2, (CB + 1) / 2)
 
-    local function desenhar(n, grossura)
+    local function desenhar(img, n, grossura)
     	local k0, k1, j0, j1 = FW, -1, FH, -1
     	for j = 0, FH - 1 do
     		for k = 0, FW - 1 do
@@ -3778,59 +3842,131 @@ task.spawn(function()
     end)
 
     local fase, acc, custo = 0, 0, 0
-    local nivel = 0
+    local ultimo
+
+    local function destaque(a, model, proprio)
+        local n = a.nivel
+        local hl = a.hl
+        if a.alvoHl ~= model or (hl and not hl.Parent) then
+            if hl and hl.Parent then
+                if a.proprio then
+                    hl:Destroy()
+                else
+                    hl.FillTransparency, hl.OutlineColor = 1, BLACK
+                end
+            end
+            hl = nil
+            if model then
+                if proprio then
+                    hl = Instance.new("Highlight")
+                    hl.Name = "AuraDiavolo"
+                    hl.DepthMode = Enum.HighlightDepthMode.Occluded
+                    hl.Parent = model
+                else
+                    hl = model:FindFirstChildOfClass("Highlight")
+                end
+            end
+            a.hl, a.alvoHl, a.proprio = hl, model, proprio
+        end
+        if not hl then return end
+        hl.FillColor = Color3.new(CR * 0.1, CG * 0.1, CB * 0.15)
+        hl.FillTransparency = 1 - 0.45 * n
+        hl.OutlineColor = BLACK:Lerp(Color3.new(CR, CG, CB), n)
+        if proprio then hl.OutlineTransparency = 1 - n end
+    end
+
+    local function atualizar(a, ligado, model, dt)
+        local alvo = 0
+        if ligado and isActive then
+            local inicio = summonSound:GetAttribute("Inicio")
+            if stand or armsMode then
+                alvo = 1
+            elseif inicio then
+                alvo = clamp((os.clock() - inicio) / summonSound:GetAttribute("Metade"), 0, 1)
+            end
+        end
+        if alvo > a.nivel then
+            a.nivel = min(alvo, a.nivel + dt * (if armsMode then 1.6 else 4))
+        else
+            a.nivel = max(alvo, a.nivel - dt * 2)
+        end
+        local root = model and model:FindFirstChild("HumanoidRootPart")
+        a.model, a.root = model, root
+        a.gui.Adornee = root
+        a.gui.Enabled = a.nivel > 0 and root ~= nil and a.cheia == true
+        a.label.ImageTransparency = 1 - a.nivel
+    end
+
     RunService:BindToRenderStep("AuraGosma", Enum.RenderPriority.Camera.Value + 1, function(dt)
-    	local alvo = 0
-    	if isActive then
-    		local inicio = summonSound:GetAttribute("Inicio")
-    		if stand or armsMode then
-    			alvo = 1
-    		elseif inicio then
-    			alvo = clamp((os.clock() - inicio) / summonSound:GetAttribute("Metade"), 0, 1)
-    		end
-    	end
-    	if alvo > nivel then
-    		nivel = min(alvo, nivel + dt * (if armsMode then 1.6 else 4))
-    	else
-    		nivel = max(alvo, nivel - dt)
-    	end
-    	gui.Enabled = nivel > 0
-    	label.ImageTransparency = 1 - nivel
-    	if brilho then
-    		brilho.Enabled = nivel > 0
-    		brilho.FillTransparency = 1 - 0.45 * nivel
-    		brilho.OutlineTransparency = 1 - nivel
-    	end
-    	if nivel <= 0 or not (root and root.Parent) or #baked == 0 then return end
-    	dt = min(dt, 1 / 20)
+        local char = player.Character
+        local root = char and char:FindFirstChild("HumanoidRootPart")
+        if not root then return end
 
-    	local cam = workspace.CurrentCamera.CFrame
-    	local vel = root.AssemblyLinearVelocity
-    	local corrida = min(Vector3.new(vel.X, 0, vel.Z).Magnitude / 16, 2.2)
-    	local alvoX = clamp(-vel:Dot(cam.RightVector) * ARRASTO, -0.13, 0.13)
-    	local alvoY = clamp(0.065 * (1 + 0.3 * corrida) - vel:Dot(cam.UpVector) * PULO, -0.11, 0.17)
-    	velX += ((alvoX - riseX) * MOLA - velX * FREIO) * dt
-    	velY += ((alvoY - riseY) * MOLA - velY * FREIO) * dt
-    	riseX = clamp(riseX + velX * dt, -0.15, 0.15)
-    	riseY = clamp(riseY + velY * dt, -0.13, 0.19)
-    	pulso = max(0, pulso - dt * 2)
+        if stand then ultimo = stand end
+        local ref = summonSound:FindFirstChild("Rig")
+        local rig = ref and ref.Value
+        local alvoStand
+        if rig and rig.Parent then
+            alvoStand = rig
+        elseif stand then
+            alvoStand = stand
+        elseif isActive and not armsMode then
+            alvoStand = char
+        elseif ultimo and ultimo.Parent then
+            alvoStand = ultimo
+        end
 
-    	fase += dt * FPS * (1 + 0.7 * corrida + pulso)
+        mini.Visible = isActive
+        local noStand, noEu = modo ~= 2, modo ~= 1
+        if alvoStand == char and noEu then noStand = false end
+        atualizar(auraStand, noStand, alvoStand, dt)
+        atualizar(auraEu, noEu, char, dt)
+        destaque(auraStand, if auraStand.nivel > 0 and alvoStand ~= char then alvoStand else nil, false)
+        destaque(auraEu, if auraEu.nivel > 0 then char else nil, true)
 
-    	acc += dt
-    	local intervalo = max(1 / UPDATE, custo * 1.8)
-    	if acc < intervalo then return end
-    	acc = 0
-    	local inicio = os.clock()
+        local pasta = workspace:FindFirstChild("FantasmasKC")
+        local contorno = pasta and pasta:FindFirstChildOfClass("Highlight")
+        if contorno then
+            local n = auraStand.nivel
+            contorno.FillColor = Color3.new(CR * 0.1, CG * 0.1, CB * 0.15)
+            contorno.FillTransparency = 1 - 0.45 * n
+            contorno.OutlineColor = BLACK:Lerp(Color3.new(CR, CG, CB), n)
+        end
 
-    	local respiro = sin(os.clock() * 2.2) * 0.04
-    	local grossura = E * (1 + 0.1 * corrida + 0.45 * pulso + respiro)
+        if (auraStand.nivel <= 0 and auraEu.nivel <= 0) or #baked == 0 then return end
+        dt = min(dt, 1 / 20)
 
-    	local caixas = coletarCaixas()
-    	if #caixas == 0 then return end
-    	montarCampo(caixas, riseX, riseY)
-    	desenhar(baked[floor(fase) % #baked + 1], grossura)
-    	custo = os.clock() - inicio
-    	gui:SetAttribute("CustoMs", floor(custo * 1000))
+        local cam = workspace.CurrentCamera.CFrame
+        local vel = root.AssemblyLinearVelocity
+        local corrida = min(Vector3.new(vel.X, 0, vel.Z).Magnitude / 16, 2.2)
+        local alvoX = clamp(-vel:Dot(cam.RightVector) * ARRASTO, -0.13, 0.13)
+        local alvoY = clamp(0.065 * (1 + 0.3 * corrida) - vel:Dot(cam.UpVector) * PULO, -0.11, 0.17)
+        velX += ((alvoX - riseX) * MOLA - velX * FREIO) * dt
+        velY += ((alvoY - riseY) * MOLA - velY * FREIO) * dt
+        riseX = clamp(riseX + velX * dt, -0.15, 0.15)
+        riseY = clamp(riseY + velY * dt, -0.13, 0.19)
+        pulso = max(0, pulso - dt * 2)
+
+        fase += dt * FPS * (1 + 0.7 * corrida + pulso)
+
+        acc += dt
+        if acc < max(1 / UPDATE, custo * 1.8) then return end
+        acc = 0
+        local inicio = os.clock()
+
+        local respiro = sin(os.clock() * 2.2) * 0.04
+        local grossura = E * (1 + 0.1 * corrida + 0.45 * pulso + respiro)
+
+        for _, a in { auraStand, auraEu } do
+            if a.nivel > 0 and a.root then
+                local caixas = coletarCaixas(a.model, a.root)
+                a.cheia = #caixas > 0
+                if a.cheia then
+                    montarCampo(caixas, riseX, riseY)
+                    desenhar(a.img, baked[floor(fase) % #baked + 1], grossura)
+                end
+            end
+        end
+        custo = os.clock() - inicio
     end)
 end)

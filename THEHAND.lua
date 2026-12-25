@@ -32,7 +32,7 @@ local Falar, legendaCancelar   -- o resto fica dentro de um bloco (limite de 200
 do
 local LEGENDA_ATIVA = true
 local LEGENDA_NOME = "OKUYASU NIJIMURA"   -- nome do falante mostrado em cima do texto
-local LEGENDA_POS_Y = 0.72                -- altura na tela (0 = topo, 1 = base)
+local LEGENDA_BASE = 245                  -- distância (px) da base da tela: fica acima da hotbar
 local LEGENDA_COR_NOME = Color3.fromRGB(255, 214, 40)   -- amarelo JoJo
 local LEGENDA_CAMADA_A = Color3.fromRGB(170, 60, 255)   -- roxo (esquerda)
 local LEGENDA_CAMADA_B = Color3.fromRGB(40, 140, 255)   -- azul The Hand (direita)
@@ -150,7 +150,8 @@ local function legendaGarantirGui()
     local raiz = Instance.new("Frame")
     raiz.Name = "Legenda"
     raiz.Size = UDim2.new(0.84, 0, 0, 84)
-    raiz.Position = UDim2.new(0.08, 0, LEGENDA_POS_Y, 0)
+    raiz.AnchorPoint = Vector2.new(0, 1)
+    raiz.Position = UDim2.new(0.08, 0, 1, -LEGENDA_BASE)
     raiz.BackgroundTransparency = 1
     raiz.Visible = false
     raiz.ZIndex = 17
@@ -283,7 +284,7 @@ local function legendaMostrar(texto, emo, prio, duracao)
             local dy = 0
             if e.pulo then dy = -math.abs(math.sin(t * 9)) * 3 end
             if e.balanca then dy = math.sin(t * 3) * 1.5 end
-            ui.raiz.Position = UDim2.new(0.08, 0, LEGENDA_POS_Y, dy)
+            ui.raiz.Position = UDim2.new(0.08, 0, 1, dy - LEGENDA_BASE)
 
             RunService.RenderStepped:Wait()
         end
@@ -1205,350 +1206,335 @@ local function canUseStrict(abilityName)
 end
 
 -- ============================================================
--- SISTEMA DE COOLDOWN VISUAL
+-- HUD "THE HAND": hotbar estilo Battlegrounds (mesmo padrão do King Crimson)
+-- Slots: 1 Stand | 2 Erase | 3 Dash (Self Erase) | 4 Modo do Erase
+-- Tudo fica dentro da tabela HUD para não estourar o limite de 200 locals.
+-- ============================================================
+local HUD = {
+    NAVY   = Color3.fromRGB(8, 12, 30),
+    DEEP   = Color3.fromRGB(18, 34, 84),
+    BLUE   = Color3.fromRGB(0, 140, 255),
+    CYAN   = Color3.fromRGB(90, 225, 255),
+    SILVER = Color3.fromRGB(215, 228, 245),
+    GOLD   = Color3.fromRGB(255, 208, 70),
+    SIZE = 74, GAP = 82,
+}
+
+do
+    for _, n in ipairs({"TheHandStand"}) do
+        local old = player.PlayerGui:FindFirstChild(n)
+        if old then old:Destroy() end
+    end
+
+    local gui = Instance.new("ScreenGui")
+    gui.Name = "TheHandStand"
+    gui.ResetOnSpawn = false
+    gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+    gui.DisplayOrder = 999
+    gui.Parent = player.PlayerGui
+    HUD.gui = gui
+
+    local bar = Instance.new("Frame") -- todos os slots escalam juntos com a tela
+    bar.Name, bar.BackgroundTransparency = "Hotbar", 1
+    bar.Size = UDim2.fromOffset(320, HUD.SIZE)
+    bar.AnchorPoint = Vector2.new(0.5, 1)
+    bar.Position = UDim2.new(0.5, 0, 1, -98) -- acima da hotbar do Roblox
+    bar.Parent = gui
+    HUD.bar = bar
+
+    local fit = Instance.new("UIScale", bar)
+    local function refit()
+        local v = gui.AbsoluteSize
+        if v.X > 0 and v.Y > 0 then
+            fit.Scale = math.clamp(math.min(v.X / 760, v.Y / 480), 0.65, 1.25)
+        end
+    end
+    gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(refit)
+    refit()
+
+    local function label(parent, name, size, pos, text, maxSize, color, z)
+        local l = Instance.new("TextLabel")
+        l.Name, l.BackgroundTransparency, l.ZIndex = name, 1, z
+        l.Size, l.Position = size, pos
+        l.Font, l.Text, l.TextColor3 = Enum.Font.Bangers, text, color
+        l.TextScaled = true
+        l.TextStrokeTransparency, l.TextStrokeColor3 = 0, Color3.new(0, 0, 0)
+        Instance.new("UITextSizeConstraint", l).MaxTextSize = maxSize
+        l.Parent = parent
+        return l
+    end
+    HUD.label = label
+
+    -- ícone: 1) arquivo local via executor, 2) rbxassetid, 3) thumbnail (igual ao King Crimson)
+    local function fetchLocal(id)
+        local gca = getcustomasset or getsynasset
+        if not (gca and writefile) then return nil end
+        local function get(url)
+            local ok, body = pcall(function() return game:HttpGet(url) end)
+            if ok and type(body) == "string" and #body > 0 then return body end
+        end
+        local body = get("https://assetdelivery.roblox.com/v1/asset/?id=" .. id)
+        if body and body:sub(1, 7) == "<roblox" then -- Decal: pega a imagem de dentro
+            local inner = body:match("[?&]id=(%d+)") or body:match("rbxassetid://(%d+)")
+            body = inner and get("https://assetdelivery.roblox.com/v1/asset/?id=" .. inner)
+        end
+        if not body then return nil end
+        local isPng = body:sub(2, 4) == "PNG"
+        local isJpg = body:byte(1) == 255 and body:byte(2) == 216
+        if not (isPng or isJpg) then return nil end
+        local name = "thehand_icon_" .. id .. (isPng and ".png" or ".jpg")
+        writefile(name, body)
+        return gca(name)
+    end
+
+    local function setIcon(image, id)
+        task.spawn(function()
+            local ok, custom = pcall(fetchLocal, id)
+            if ok and custom then image.Image = custom return end
+            image.Image = "rbxassetid://" .. id
+            local t0 = os.clock()
+            while not image.IsLoaded and os.clock() - t0 < 4 do task.wait(0.1) end
+            if not image.IsLoaded then
+                image.Image = "rbxthumb://type=Asset&id=" .. id .. "&w=420&h=420"
+            end
+        end)
+    end
+
+    -- cria um slot. O texto nativo fica invisível e o "Lbl" espelha btn.Text
+    function HUD.slot(name, index, text, color, iconId)
+        local btn = Instance.new("TextButton")
+        btn.Name = name
+        btn.Size = UDim2.fromOffset(HUD.SIZE, HUD.SIZE)
+        btn.AnchorPoint = Vector2.new(0.5, 0.5)
+        btn.Position = UDim2.new(0.5, (index - 2.5) * HUD.GAP, 0.5, 0)
+        btn.BackgroundColor3 = Color3.new(1, 1, 1) -- o gradiente dá a cor
+        btn.AutoButtonColor = false
+        btn.Text, btn.TextTransparency = text, 1
+        btn.Parent = bar
+        Instance.new("UICorner", btn).CornerRadius = UDim.new(0, 6)
+
+        local grad = Instance.new("UIGradient", btn)
+        grad.Color = ColorSequence.new(HUD.DEEP, HUD.NAVY)
+        grad.Rotation = 90
+
+        local stroke = Instance.new("UIStroke", btn)
+        stroke.Name, stroke.Color, stroke.Thickness = "MainStroke", color, 3
+        stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+        local shine = Instance.new("UIGradient", stroke) -- borda metálica
+        shine.Color = ColorSequence.new({
+            ColorSequenceKeypoint.new(0, Color3.new(1, 1, 1)),
+            ColorSequenceKeypoint.new(0.45, Color3.fromRGB(150, 165, 190)),
+            ColorSequenceKeypoint.new(1, Color3.new(1, 1, 1)),
+        })
+        shine.Rotation = 45
+
+        -- moldura de brilho (um segundo UIStroke no mesmo botão não é confiável)
+        local halo = Instance.new("Frame")
+        halo.Name, halo.BackgroundTransparency = "Halo", 1
+        halo.AnchorPoint, halo.Position = Vector2.new(0.5, 0.5), UDim2.fromScale(0.5, 0.5)
+        halo.Size = UDim2.new(1, 8, 1, 8)
+        halo.Parent = btn
+        Instance.new("UICorner", halo).CornerRadius = UDim.new(0, 10)
+        local glow = Instance.new("UIStroke", halo)
+        glow.Name, glow.Color, glow.Thickness, glow.Transparency = "GlowStroke", color, 2, 0.6
+
+        if iconId then
+            local icon = Instance.new("ImageLabel")
+            icon.Name, icon.BackgroundTransparency, icon.BorderSizePixel = "Icon", 1, 0
+            icon.Size, icon.ScaleType, icon.ZIndex = UDim2.fromScale(1, 1), Enum.ScaleType.Crop, 2
+            icon.Parent = btn
+            Instance.new("UICorner", icon).CornerRadius = UDim.new(0, 6)
+            setIcon(icon, iconId)
+        end
+
+        local lbl = label(btn, "Lbl", UDim2.fromScale(0.92, 0.3), UDim2.fromScale(0.04, 0.68), text, 17, Color3.new(1, 1, 1), 3)
+        btn:GetPropertyChangedSignal("Text"):Connect(function() lbl.Text = btn.Text end)
+        label(btn, "Num", UDim2.fromOffset(16, 18), UDim2.fromOffset(4, 1), tostring(index), 17, HUD.GOLD, 6)
+
+        local pop = Instance.new("UIScale")
+        pop.Name, pop.Parent = "Pop", btn
+        btn.MouseEnter:Connect(function()
+            TweenService:Create(glow, TweenInfo.new(0.15), {Transparency = 0.15, Thickness = 4}):Play()
+        end)
+        btn.MouseLeave:Connect(function()
+            TweenService:Create(glow, TweenInfo.new(0.25), {Transparency = 0.6, Thickness = 2}):Play()
+        end)
+
+        return btn, stroke, glow
+    end
+
+    -- "corte de espaço": uma faixa branca varre o slot quando ele é usado
+    function HUD.swipe(button)
+        local f = Instance.new("Frame")
+        f.Name, f.BorderSizePixel, f.ZIndex = "Swipe", 0, 7
+        f.BackgroundColor3, f.Size = Color3.new(1, 1, 1), UDim2.fromScale(1, 1)
+        f.Parent = button
+        Instance.new("UICorner", f).CornerRadius = UDim.new(0, 6)
+        local g = Instance.new("UIGradient", f)
+        g.Rotation, g.Offset = 20, Vector2.new(-1, 0)
+        g.Transparency = NumberSequence.new({
+            NumberSequenceKeypoint.new(0, 1),
+            NumberSequenceKeypoint.new(0.4, 1),
+            NumberSequenceKeypoint.new(0.5, 0),
+            NumberSequenceKeypoint.new(0.6, 1),
+            NumberSequenceKeypoint.new(1, 1),
+        })
+        TweenService:Create(g, TweenInfo.new(0.28, Enum.EasingStyle.Quad), {Offset = Vector2.new(1, 0)}):Play()
+        task.delay(0.3, function() f:Destroy() end)
+    end
+
+    -- placa com o nome do Stand, acima da hotbar
+    local plate = Instance.new("Frame")
+    plate.Name = "Plate"
+    plate.AnchorPoint, plate.Position = Vector2.new(0.5, 1), UDim2.new(0.5, 0, 0, -10)
+    plate.Size = UDim2.fromOffset(170, 24)
+    plate.BackgroundColor3, plate.BorderSizePixel = Color3.new(1, 1, 1), 0
+    plate.Parent = bar
+    local pg = Instance.new("UIGradient", plate)
+    pg.Color = ColorSequence.new(HUD.NAVY, HUD.DEEP)
+    pg.Transparency = NumberSequence.new({
+        NumberSequenceKeypoint.new(0, 1),
+        NumberSequenceKeypoint.new(0.25, 0.1),
+        NumberSequenceKeypoint.new(0.75, 0.1),
+        NumberSequenceKeypoint.new(1, 1),
+    })
+    local title = label(plate, "Title", UDim2.fromScale(1, 1), UDim2.new(), "THE HAND", 22, HUD.SILVER, 2)
+    local tg = Instance.new("UIGradient", title)
+    tg.Color = ColorSequence.new({
+        ColorSequenceKeypoint.new(0, HUD.CYAN),
+        ColorSequenceKeypoint.new(0.5, Color3.new(1, 1, 1)),
+        ColorSequenceKeypoint.new(1, HUD.CYAN),
+    })
+    label(plate, "Kanji", UDim2.fromOffset(22, 22), UDim2.fromOffset(2, 1), "億", 18, HUD.GOLD, 2)
+    label(plate, "Yen", UDim2.fromOffset(22, 22), UDim2.new(1, -24, 0, 1), "¥$", 16, HUD.GOLD, 2)
+
+    local line = Instance.new("Frame")
+    line.AnchorPoint, line.Position = Vector2.new(0.5, 0), UDim2.new(0.5, 0, 1, 0)
+    line.Size, line.BorderSizePixel, line.BackgroundColor3 = UDim2.fromOffset(150, 2), 0, HUD.BLUE
+    line.Parent = plate
+
+    -- ゴ ゴ ゴ tremendo ao lado da placa enquanto o Stand está ativo
+    local menace = {}
+    for i, x in ipairs({-152, -124, -97, 97, 124, 152}) do
+        local m = label(bar, "Go", UDim2.fromOffset(26, 26), UDim2.new(0.5, x, 0, -24), "ゴ", 22, HUD.CYAN, 2)
+        m.AnchorPoint, m.Visible = Vector2.new(0.5, 0.5), false
+        menace[i] = m
+    end
+
+    function HUD.setStand(on)
+        for _, m in ipairs(menace) do m.Visible = on end
+        TweenService:Create(line, TweenInfo.new(0.35, Enum.EasingStyle.Back), {
+            Size = UDim2.fromOffset(on and 190 or 150, on and 3 or 2),
+            BackgroundColor3 = on and HUD.GOLD or HUD.BLUE,
+        }):Play()
+    end
+
+    local conn
+    conn = RunService.RenderStepped:Connect(function()
+        if not gui.Parent then conn:Disconnect() return end
+        local t = os.clock()
+        tg.Offset = Vector2.new(math.sin(t * 1.4) * 0.5, 0)
+        if menace[1].Visible then
+            for i, m in ipairs(menace) do
+                m.Position = UDim2.new(0.5, m.Position.X.Offset, 0, -24 + math.sin(t * 5 + i * 1.3) * 4)
+                m.Rotation = math.sin(t * 9 + i) * 8
+                m.TextTransparency = 0.15 + 0.25 * math.abs(math.sin(t * 2 + i))
+            end
+        end
+    end)
+end
+
+local activateBtn, actStroke, actGlow = HUD.slot("ActivateBtn", 1, "Show", HUD.BLUE, 90779096925802)
+local eraseBtn, eraseStroke, eraseGlow = HUD.slot("EraseBtn", 2, "Erase", HUD.BLUE, 118242534572091)
+local selfEraseBtn, seStroke, seGlow = HUD.slot("SelfEraseBtn", 3, "Dash", HUD.CYAN, 100962685865638)
+eraseBtn.Visible = false
+
+-- slot 4: mostra o modo atual do Erase (tocar troca; segurar o Erase também troca)
+do
+    local btn, stroke, glow = HUD.slot("ModeBtn", 4, "ALVO", HUD.BLUE, nil)
+    btn.Visible = false
+    local glyph = HUD.label(btn, "Glyph", UDim2.fromScale(0.8, 0.5), UDim2.fromScale(0.1, 0.15), "◎", 36, HUD.BLUE, 2)
+    HUD.modeBtn = btn
+
+    function HUD.onVariant(v)
+        btn.Text = v.label
+        glyph.Text = v.label == "PUXAR" and "»«" or "◎"
+        glyph.TextColor3, stroke.Color, glow.Color = v.color, v.color, v.color
+        HUD.swipe(btn)
+    end
+end
+
+-- ============================================================
+-- SISTEMA DE COOLDOWN VISUAL (véu descendo + contagem, como no King Crimson)
 -- ============================================================
 
 local cooldownBars = {}
 
-local function createCooldownBar(button, abilityName, duration)
-    local barContainer = Instance.new("Frame")
-    barContainer.Name = abilityName .. "_Cooldown"
-    barContainer.Size = UDim2.new(1.1, 0, 0, 10)
-    barContainer.Position = UDim2.new(-0.05, 0, -0.15, 0)
-    barContainer.AnchorPoint = Vector2.new(0, 1)
-    barContainer.BackgroundColor3 = Color3.fromRGB(10, 10, 10)
-    barContainer.BackgroundTransparency = 1
-    barContainer.ZIndex = 10
-    barContainer.Parent = button
-    
-    local border = Instance.new("UIStroke")
-    border.Color = Color3.fromRGB(0, 150, 255)
-    border.Thickness = 1.5
-    border.Transparency = 0.3
-    border.Parent = barContainer
-    
-    local background = Instance.new("Frame")
-    background.Name = "Background"
-    background.Size = UDim2.new(1, 0, 1, 0)
-    background.Position = UDim2.new(0, 0, 0, 0)
-    background.BackgroundColor3 = Color3.fromRGB(20, 20, 20)
-    background.BorderSizePixel = 0
-    background.ZIndex = 10
-    background.Parent = barContainer
-    Instance.new("UICorner", background).CornerRadius = UDim.new(0, 3)
-    
-    local fill = Instance.new("Frame")
-    fill.Name = "Fill"
-    fill.Size = UDim2.new(1, 0, 1, 0)
-    fill.Position = UDim2.new(0, 0, 0, 0)
-    fill.BackgroundColor3 = Color3.fromRGB(0, 150, 255)
-    fill.BorderSizePixel = 0
-    fill.ZIndex = 11
-    fill.Parent = barContainer
-    Instance.new("UICorner", fill).CornerRadius = UDim.new(0, 3)
-    
-    local gradient = Instance.new("UIGradient")
-    gradient.Color = ColorSequence.new{
-        ColorSequenceKeypoint.new(0, Color3.fromRGB(0, 180, 255)),
-        ColorSequenceKeypoint.new(0.5, Color3.fromRGB(0, 120, 255)),
-        ColorSequenceKeypoint.new(1, Color3.fromRGB(0, 60, 200))
-    }
-    gradient.Parent = fill
-    
-    local countText = Instance.new("TextLabel")
-    countText.Name = "Count"
-    countText.Size = UDim2.new(1, 0, 1, 0)
-    countText.Position = UDim2.new(0, 0, 0, 0)
-    countText.BackgroundTransparency = 1
-    countText.Text = string.format("%.1f", duration)
-    countText.TextColor3 = Color3.fromRGB(255, 255, 255)
-    countText.TextStrokeTransparency = 0
-    countText.TextStrokeColor3 = Color3.fromRGB(0, 0, 0)
-    countText.Font = Enum.Font.Bangers
-    countText.TextSize = 8
-    countText.ZIndex = 12
-    countText.Parent = barContainer
-    
-    barContainer.Size = UDim2.new(1.1, 0, 0, 0)
-    barContainer.BackgroundTransparency = 1
-    
-    TweenService:Create(barContainer, TweenInfo.new(0.2, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
-        Size = UDim2.new(1.1, 0, 0, 10),
-        BackgroundTransparency = 0
-    }):Play()
-    
-    task.spawn(function()
-    while barContainer and barContainer.Parent do
-            TweenService:Create(border, TweenInfo.new(0.5, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut), {
-                Transparency = 0.6
-            }):Play()
-            task.wait(0.5)
-            TweenService:Create(border, TweenInfo.new(0.5, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut), {
-                Transparency = 0.2
-            }):Play()
-            task.wait(0.5)
-        end
-    end)
-    
-    return barContainer, fill, countText, gradient
-end
-
 local function showCooldownOnButton(button, abilityName)
-    if cooldownBars[abilityName] and cooldownBars[abilityName].Parent then
-        cooldownBars[abilityName]:Destroy()
-    end
-    
+    local old = cooldownBars[abilityName]
+    if old and old.Parent then old:Destroy() end
+
     local duration = COOLDOWNS[abilityName]
-    local barContainer, fill, countText, gradient = createCooldownBar(button, abilityName, duration)
-    cooldownBars[abilityName] = barContainer
-    
-    local startTime = tick()
-    local endTime = startTime + duration
-    
-    local updateConnection
-    updateConnection = RunService.RenderStepped:Connect(function()
-        if not barContainer or not barContainer.Parent then
-            updateConnection:Disconnect()
-            return
-        end
-        
+
+    local veil = Instance.new("Frame")
+    veil.Name = abilityName .. "_Cooldown"
+    veil.BackgroundTransparency, veil.Size, veil.ZIndex = 1, UDim2.fromScale(1, 1), 5
+    veil.Parent = button
+    cooldownBars[abilityName] = veil
+
+    local shade = Instance.new("Frame")
+    shade.BorderSizePixel = 0
+    shade.BackgroundColor3, shade.BackgroundTransparency = Color3.fromRGB(150, 215, 255), 0.55
+    shade.AnchorPoint, shade.Position, shade.Size = Vector2.new(0, 1), UDim2.fromScale(0, 1), UDim2.fromScale(1, 1)
+    shade.Parent = veil
+    Instance.new("UICorner", shade).CornerRadius = UDim.new(0, 6)
+    TweenService:Create(shade, TweenInfo.new(duration, Enum.EasingStyle.Linear), {Size = UDim2.fromScale(1, 0)}):Play()
+
+    local count = Instance.new("TextLabel")
+    count.BackgroundTransparency, count.ZIndex = 1, 2
+    count.Size, count.Position = UDim2.fromScale(1, 0.55), UDim2.fromScale(0, 0.14)
+    count.Font, count.TextSize, count.TextColor3 = Enum.Font.Bangers, 28, Color3.new(1, 1, 1)
+    count.TextStrokeTransparency = 0
+    count.Text = string.format("%.1f", duration)
+    count.Parent = veil
+
+    local endTime = tick() + duration
+    local conn
+    conn = RunService.RenderStepped:Connect(function()
+        if not veil.Parent then conn:Disconnect() return end
         local remaining = endTime - tick()
         if remaining <= 0 then
-            TweenService:Create(barContainer, TweenInfo.new(0.15, Enum.EasingStyle.Quad, Enum.EasingDirection.In), {
-                Size = UDim2.new(1.1, 0, 0, 1),
-                BackgroundTransparency = 1
-            }):Play()
-            
-            task.delay(0.2, function()
-                if barContainer and barContainer.Parent then
-                    barContainer:Destroy()
-                end
-            end)
-            
-            updateConnection:Disconnect()
+            conn:Disconnect()
+            veil:Destroy()
+            if button.Visible then HUD.swipe(button) end -- pronto!
             return
         end
-        
-        local progress = remaining / duration
-        fill.Size = UDim2.new(progress, 0, 1, 0)
-        countText.Text = string.format("%.1f", remaining)
-        
-        if progress < 0.3 then
-            gradient.Color = ColorSequence.new{
-                ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 50, 50)),
-                ColorSequenceKeypoint.new(0.5, Color3.fromRGB(255, 100, 50)),
-                ColorSequenceKeypoint.new(1, Color3.fromRGB(200, 30, 30))
-            }
-            countText.TextColor3 = Color3.fromRGB(255, 100, 100)
-        end
+        count.Text = string.format("%.1f", remaining)
     end)
-    
-    local existingBars = 0
-    for _, child in ipairs(button:GetChildren()) do
-        if child:IsA("Frame") and child.Name:find("_Cooldown") and child ~= barContainer then
-            existingBars = existingBars + 1
-        end
-    end
-    
-    barContainer.Position = UDim2.new(-0.05, 0, -0.15 - (existingBars * 0.12), 0)
 end
 
 -- ============================================================
--- FUNÇÕES DE ANIMAÇÃO DOS BOTÕES
+-- FUNÇÕES DE ANIMAÇÃO DOS BOTÕES (aparecer / sumir)
 -- ============================================================
 
-local function animateButtonOut(button, targetPosition, delay)
-    delay = delay or 0
-    
-    local startPos = UDim2.new(0.5, 0, 0.75, 0)
-    
-    button.Position = startPos
-    button.Size = UDim2.fromOffset(0, 0)
-    button.BackgroundTransparency = 1
-    button.TextTransparency = 1
+local function animateButtonOut(button, delay)
+    task.wait(delay or 0)
+    local pop = button:FindFirstChild("Pop")
+    if not pop or not isStandActive then return end
+    pop.Scale = 0
     button.Visible = true
-    
-    task.wait(delay)
-    
-    local expandTween = TweenService:Create(button, 
-        TweenInfo.new(0.4, Enum.EasingStyle.Back, Enum.EasingDirection.Out), 
-        {
-            Position = targetPosition,
-            Size = UDim2.fromOffset(80, 80),
-            BackgroundTransparency = 0,
-            TextTransparency = 0
-        }
-    )
-    expandTween:Play()
-    
-    expandTween.Completed:Connect(function()
-        button.TextTransparency = 0
-    end)
-    
-    return expandTween
+    TweenService:Create(pop, TweenInfo.new(0.4, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {Scale = 1}):Play()
 end
 
-local function animateButtonIn(button, delay)
-    delay = delay or 0
-    
-    local shrinkTween = TweenService:Create(button,
-        TweenInfo.new(0.3, Enum.EasingStyle.Back, Enum.EasingDirection.In),
-        {
-            Position = UDim2.new(0.5, 0, 0.75, 0),
-            Size = UDim2.fromOffset(0, 0),
-            BackgroundTransparency = 1,
-            TextTransparency = 1
-        }
-    )
-    shrinkTween:Play()
-    
-    shrinkTween.Completed:Connect(function()
-        button.Visible = false
+local function animateButtonIn(button)
+    local pop = button:FindFirstChild("Pop")
+    if not pop then return end
+    local shrink = TweenService:Create(pop, TweenInfo.new(0.25, Enum.EasingStyle.Back, Enum.EasingDirection.In), {Scale = 0})
+    shrink.Completed:Connect(function(state)
+        if state == Enum.PlaybackState.Completed and not isStandActive then button.Visible = false end
     end)
-    
-    return shrinkTween
+    shrink:Play()
 end
-
--- ============================================================
--- SCREEN GUI
--- ============================================================
-local screenGui = Instance.new("ScreenGui", player.PlayerGui)
-screenGui.Name = "TheHandStand"
-screenGui.ResetOnSpawn = false
-screenGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling  
-screenGui.DisplayOrder = 999  
-
-local function createButton(name, pos, text, color, size)
-    size = size or 70
-    color = color or Color3.fromRGB(0, 150, 255)
-    
-    local btn = Instance.new("TextButton", screenGui)
-    btn.Name = name
-    btn.Size = UDim2.fromOffset(size, size)
-    btn.Position = pos
-    btn.AnchorPoint = Vector2.new(0.5, 0.5)
-    btn.BackgroundColor3 = Color3.fromRGB(15, 15, 15)
-    btn.Text = text
-    btn.TextColor3 = Color3.fromRGB(255, 255, 255)
-    btn.Font = Enum.Font.Bangers
-    btn.TextSize = 14
-    btn.TextTransparency = 0
-    btn.TextStrokeTransparency = 0
-    btn.TextStrokeColor3 = Color3.fromRGB(0, 0, 0)
-    btn.AutoButtonColor = false
-    btn.ZIndex = 1
-    
-    Instance.new("UICorner", btn).CornerRadius = UDim.new(1, 0)
-    
-    local stroke = Instance.new("UIStroke", btn)
-    stroke.Name = "MainStroke"
-    stroke.Color = color
-    stroke.Thickness = 3
-    stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
-    stroke.ZIndex = 2
-    
-    local glowStroke = Instance.new("UIStroke", btn)
-    glowStroke.Name = "GlowStroke"
-    glowStroke.Color = color
-    glowStroke.Thickness = 5
-    glowStroke.Transparency = 0.6
-    glowStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
-    glowStroke.ZIndex = 0
-    
-    local gradient = Instance.new("UIGradient", btn)
-    gradient.Name = "ButtonGradient"
-    gradient.Color = ColorSequence.new{
-        ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 255, 255)),
-        ColorSequenceKeypoint.new(0.5, Color3.fromRGB(15, 15, 20)),
-        ColorSequenceKeypoint.new(1, Color3.fromRGB(20, 20, 35))
-    }
-    gradient.Rotation = 45
-    
-    spawn(function()
-        while btn and btn.Parent do
-            TweenService:Create(glowStroke, TweenInfo.new(1.0, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut), {
-                Transparency = 0.75,
-                Thickness = 6
-            }):Play()
-            task.wait(1.0)
-            TweenService:Create(glowStroke, TweenInfo.new(1.0, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut), {
-                Transparency = 0.45,
-                Thickness = 4
-            }):Play()
-            task.wait(1.0)
-        end
-    end)
-    
-    return btn, stroke, glowStroke
-end
-
-local activateBtn, actStroke, actGlow = createButton("ActivateBtn", UDim2.new(0.5, 0, 0.75, 0), "", COLORS.Blue, 95)
-local eraseBtn, eraseStroke, eraseGlow = createButton("EraseBtn", UDim2.new(0.6, 0, 0.78, 0), "", Color3.fromRGB(0, 150, 255), 80)
-local selfEraseBtn, seStroke, seGlow = createButton("SelfEraseBtn", UDim2.new(0.37, 0, 0.78, 0), "", Color3.fromRGB(0, 255, 200), 70)
-
--- ═══════════════════════════════════════
---  IMAGENS NOS BOTÕES 
--- ═══════════════════════════════════════
-
-local standImage = Instance.new("ImageLabel")
-standImage.Name = "StandIcon"
-standImage.Size = UDim2.new(1, -6, 1, -6)
-standImage.Position = UDim2.new(0, 3, 0, 3)
-standImage.BackgroundTransparency = 1
-standImage.Image = "rbxassetid://90779096925802"
-standImage.ScaleType = Enum.ScaleType.Fit
-standImage.ZIndex = 10
-standImage.Parent = activateBtn
-local standCorner = Instance.new("UICorner", standImage)
-standCorner.CornerRadius = UDim.new(1, 0)  -- Totalmente esférico
-
-local eraseImage = Instance.new("ImageLabel")
-eraseImage.Name = "EraseIcon"
-eraseImage.Size = UDim2.new(1, -6, 1, -6)
-eraseImage.Position = UDim2.new(0, 3, 0, 3)
-eraseImage.BackgroundTransparency = 1
-eraseImage.Image = "rbxassetid://118242534572091"
-eraseImage.ScaleType = Enum.ScaleType.Fit
-eraseImage.ZIndex = 10
-eraseImage.Parent = eraseBtn
-local eraseCorner = Instance.new("UICorner", eraseImage)
-eraseCorner.CornerRadius = UDim.new(1, 0)  -- Totalmente esférico
-
-local dashImage = Instance.new("ImageLabel")
-dashImage.Name = "DashIcon"
-dashImage.Size = UDim2.new(1, -6, 1, -6)
-dashImage.Position = UDim2.new(0, 3, 0, 3)
-dashImage.BackgroundTransparency = 1
-dashImage.Image = "rbxassetid://100962685865638"
-dashImage.ScaleType = Enum.ScaleType.Fit
-dashImage.ZIndex = 10
-dashImage.Parent = selfEraseBtn
-local dashCorner = Instance.new("UICorner", dashImage)
-dashCorner.CornerRadius = UDim.new(1, 0)  -- Totalmente esférico
-
-selfEraseBtn.ZIndex = 100
-selfEraseBtn.Active = true
-selfEraseBtn.TextSize = 16
-selfEraseBtn.TextColor3 = Color3.fromRGB(200, 255, 255)
-selfEraseBtn.Visible = true
-selfEraseBtn.Size = UDim2.fromOffset(70, 70)
-selfEraseBtn.BackgroundTransparency = 0
-selfEraseBtn.Position = UDim2.new(0.6, 0, 0.79, 0)
-
-activateBtn.ZIndex = 100  
-activateBtn.Active = true 
-eraseBtn.ZIndex = 100
-eraseBtn.Active = true
-
-activateBtn.TextSize = 28
-activateBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
-
-eraseBtn.TextSize = 22
-eraseBtn.TextColor3 = Color3.fromRGB(255, 255, 200)
-
-eraseBtn.Visible = false
-eraseBtn.Size = UDim2.fromOffset(0, 0)
-eraseBtn.BackgroundTransparency = 1
 
 -- ============================================================
 -- HABILIDADE DO THE HAND - ERASE (COM FLING)
@@ -4461,6 +4447,7 @@ xpcall(function()
         local v = VARIANTS[i]
         eraseStroke.Color = v.color
         eraseGlow.Color = v.color
+        HUD.onVariant(v)
         if i == 1 then
             preview.Adornee = nil
             preview.Enabled = false
@@ -4556,8 +4543,9 @@ local function startStandPulse()
             return
         end
         
-        local pulse = 1 + math.sin(tick() * 3) * 0.05
-        activateBtn.Size = UDim2.fromOffset(95 * pulse, 95 * pulse)
+        local wave = math.abs(math.sin(tick() * 3))
+        actGlow.Thickness = 2 + wave * 4
+        actGlow.Transparency = 0.15 + wave * 0.45
     end)
 end
 
@@ -5356,23 +5344,18 @@ local function toggleStand()
     isStandActive = false
     isAttacking = false
     activateBtn.Text = "Show"
-    activateBtn.Size = UDim2.fromOffset(95, 95)
 
     CleanUpFling()
     
     Falar("stand_off", true)
 
         -- Anima o Erase saindo
-        spawn(function() animateButtonIn(eraseBtn, 0) end)
+        animateButtonIn(eraseBtn)
+        animateButtonIn(HUD.modeBtn)
+        HUD.setStand(false)
+        actStroke.Color = HUD.BLUE
         if HandPose.EV then HandPose.EV.setSwitchVisible(false) end
         
-        local tweenSelfEraseBack = TweenService:Create(selfEraseBtn, 
-    TweenInfo.new(0.35, Enum.EasingStyle.Back, Enum.EasingDirection.Out), 
-    {
-        Position = UDim2.new(0.6, 0, 0.79, 0),
-    }
-)
-        tweenSelfEraseBack:Play()
 
         if idleTrack then idleTrack:Stop(0.1) end
         if walkTrack then walkTrack:Stop(0.1) end
@@ -5399,19 +5382,14 @@ local function toggleStand()
         isStandActive = true
         startStandPulse()
         activateBtn.Text = "Rest"
-        activateBtn.Size = UDim2.fromOffset(95, 95)
 
         -- Anima o Erase aparecendo
-        spawn(function() animateButtonOut(eraseBtn, UDim2.new(0.6, 0, 0.78, 0), 0.12) end)
+        task.spawn(animateButtonOut, eraseBtn, 0.08)
+        task.spawn(animateButtonOut, HUD.modeBtn, 0.16)
+        HUD.setStand(true)
+        actStroke.Color = HUD.GOLD
         if HandPose.EV then HandPose.EV.setSwitchVisible(true) end
         
-        local tweenSelfEraseSlide = TweenService:Create(selfEraseBtn, 
-    TweenInfo.new(0.35, Enum.EasingStyle.Back, Enum.EasingDirection.Out), 
-    {
-        Position = UDim2.new(0.7, 0, 0.79, 0),
-    }
-)
-        tweenSelfEraseSlide:Play()
 
         if firstActivation then
             firstActivation = false
@@ -5705,36 +5683,13 @@ end -- fim do bloco do voo do Stand
 -- ANIMAÇÃO DE CLIQUE NOS BOTÕES
 -- ============================================================
 local function animateClick(button)
-    -- Efeito de pressionar (scale down rápido)
-    local pressDown = TweenService:Create(button, 
-        TweenInfo.new(0.08, Enum.EasingStyle.Quad, Enum.EasingDirection.In), 
-        {
-            Size = UDim2.fromOffset(button.Size.X.Offset * 0.85, button.Size.Y.Offset * 0.85)
-        }
-    )
-    pressDown:Play()
-    pressDown.Completed:Wait()
-    
-    -- Brilho no clique
-    local originalColor = button.BackgroundColor3
-    TweenService:Create(button, 
-        TweenInfo.new(0.05, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), 
-        {BackgroundColor3 = Color3.fromRGB(255, 255, 255)}
-    ):Play()
-    task.wait(0.05)
-    TweenService:Create(button, 
-        TweenInfo.new(0.1, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), 
-        {BackgroundColor3 = originalColor}
-    ):Play()
-    
-    -- Efeito de soltar (scale up com bounce)
-    local releaseUp = TweenService:Create(button, 
-        TweenInfo.new(0.25, Enum.EasingStyle.Back, Enum.EasingDirection.Out), 
-        {
-            Size = UDim2.fromOffset(button.Size.X.Offset / 0.85, button.Size.Y.Offset / 0.85)
-        }
-    )
-    releaseUp:Play()
+    local pop = button:FindFirstChild("Pop")
+    if not pop then return end
+    HUD.swipe(button)
+    local down = TweenService:Create(pop, TweenInfo.new(0.08), {Scale = 0.82})
+    down:Play()
+    down.Completed:Wait()
+    TweenService:Create(pop, TweenInfo.new(0.25, Enum.EasingStyle.Back), {Scale = 1}):Play()
 end
 
 -- ============================================================
@@ -5777,6 +5732,14 @@ do
         buttonDebounce = false
     end)
 end
+
+HUD.modeBtn.MouseButton1Click:Connect(function()
+    if buttonDebounce or not HandPose.EV then return end
+    buttonDebounce = true
+    HandPose.EV.cycleVariant()
+    animateClick(HUD.modeBtn)
+    buttonDebounce = false
+end)
 
 selfEraseBtn.MouseButton1Click:Connect(function()
     if buttonDebounce then return end
@@ -6415,8 +6378,10 @@ local function fullCleanup(preserveStand)
         
         -- Reseta o botão principal para "STAND"
         if activateBtn and activateBtn.Parent then
-            activateBtn.Text = "STAND"
-            activateBtn.Size = UDim2.fromOffset(95, 95)
+            activateBtn.Text = "Show"
+            actStroke.Color = HUD.BLUE
+            actGlow.Thickness, actGlow.Transparency = 2, 0.6
+            HUD.setStand(false)
         end
         
         -- Para o pulso do botão
@@ -6428,16 +6393,12 @@ local function fullCleanup(preserveStand)
         -- Esconde o botão de variant do Erase (e solta o contorno da mira); aqui é o fim do script
         if HandPose.EV then pcall(HandPose.EV.cleanup, true) end
 
-        -- Esconde o botão de ERASE
-        if eraseBtn and eraseBtn.Parent then
-            pcall(function()
-                eraseBtn.Visible = false
-                eraseBtn.Size = UDim2.fromOffset(0, 0)
-                eraseBtn.BackgroundTransparency = 1
-            end)
-        end
+        -- Esconde os slots de Erase e Modo
+        eraseBtn.Visible = false
+        HUD.modeBtn.Visible = false
     end
     
+
     -- Limpa sons (sempre)
     for _, sound in ipairs(workspace:GetDescendants()) do
         if sound:IsA("Sound") and sound.SoundId:find("140225325762905") then

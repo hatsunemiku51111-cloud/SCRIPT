@@ -157,6 +157,57 @@ stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
 
 local scale = Instance.new("UIScale", btn)
 
+-- HUD estilo Battlegrounds: hotbar de 4 slots embaixo, usando os icones do script
+local hotbar = Instance.new("Frame") -- todos os slots escalam juntos com a tela
+hotbar.Name, hotbar.BackgroundTransparency = "Hotbar", 1
+hotbar.Size = UDim2.fromOffset(320, 74)
+hotbar.AnchorPoint = Vector2.new(0.5, 1)
+hotbar.Position = UDim2.new(0.5, 0, 1, -98) -- margem fixa: fica acima da hotbar do Roblox
+hotbar.Parent = gui
+do
+    local fit = Instance.new("UIScale", hotbar)
+    local function refit()
+        local v = gui.AbsoluteSize
+        if v.X > 0 and v.Y > 0 then
+            fit.Scale = math.clamp(math.min(v.X / 760, v.Y / 480), 0.65, 1.25)
+        end
+    end
+    gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(refit)
+    refit()
+end
+
+local function skin(button, slot)
+    button.Parent = hotbar
+    button.Size = UDim2.fromOffset(74, 74)
+    button.AnchorPoint = Vector2.new(0.5, 0.5)
+    button.Position = UDim2.new(0.5, (slot - 2.5) * 82, 0.5, 0)
+    button.ClipsDescendants = false
+    for _, c in ipairs(button:GetDescendants()) do
+        if c:IsA("UICorner") then c.CornerRadius = UDim.new(0, 6) end
+        if c.Name == "Num" or c.Name == "Veil" then c:Destroy() end
+    end
+    local lbl = button:FindFirstChild("Lbl")
+    if lbl then lbl.Size, lbl.Position = UDim2.fromScale(0.92, 0.3), UDim2.fromScale(0.04, 0.68) end
+
+    local num = Instance.new("TextLabel")
+    num.Name, num.BackgroundTransparency, num.ZIndex = "Num", 1, 6
+    num.Size, num.Position = UDim2.fromOffset(16, 18), UDim2.fromOffset(4, 1)
+    num.Font, num.TextSize, num.Text = Enum.Font.Bangers, 17, tostring(slot)
+    num.TextColor3, num.TextStrokeTransparency = Color3.fromRGB(235, 185, 60), 0
+    num.Parent = button
+end
+
+local function veil(button, t) -- veu de cooldown descendo
+    local f = Instance.new("Frame")
+    f.Name, f.BorderSizePixel, f.ZIndex = "Veil", 0, 5
+    f.BackgroundColor3, f.BackgroundTransparency = Color3.new(1, 1, 1), 0.65
+    f.AnchorPoint, f.Position, f.Size = Vector2.new(0, 1), UDim2.fromScale(0, 1), UDim2.fromScale(1, 1)
+    f.Parent = button
+    TweenService:Create(f, TweenInfo.new(t, Enum.EasingStyle.Linear), {Size = UDim2.fromScale(1, 0)}):Play()
+    task.delay(t, function() f:Destroy() end)
+end
+skin(btn, 1)
+
 local cache = {}
 local function loadAsset(id)
     if not cache[id] then
@@ -522,6 +573,7 @@ do
     b.Text = "Barrage"
     b.Visible = false
     b.Parent = gui
+    skin(b, 2)
     RunService.Heartbeat:Connect(function()
         b.Visible = isActive
     end)
@@ -1923,6 +1975,7 @@ do
         if running or boosting or not armsMode or not follow then return end
         local f = follow
         boosting = true
+        veil(hotbar:FindFirstChild("BoostSlot"), CFG.boostCooldown)
         f.boostStart, f.launched = os.clock(), false
         task.delay(CFG.boostCooldown, function() boosting = false end)
     end
@@ -1933,6 +1986,8 @@ do
     boostBtn.Text = "Pezinho"
     boostBtn.Visible = false
     boostBtn.Parent = gui
+    skin(boostBtn, 3)
+    boostBtn.Name = "BoostSlot"
     RunService.Heartbeat:Connect(function()
         boostBtn.Visible = isActive and armsMode
     end)
@@ -2079,6 +2134,7 @@ do
     -- icone do Ultimato: colorido normal, monocromatico enquanto a habilidade esta ativa
     local ultIcon = ultBtn:FindFirstChild("Icon")
     mirrorText(ultBtn)
+    skin(ultBtn, 4)
     local ultUrl = "rbxassetid://" .. ICON_ULT
     local grayImage -- EditableImage em tons de cinza (se o executor permitir); senao cai no escurecimento
     setIcon(ultIcon, ICON_ULT, function(url)
@@ -3109,6 +3165,7 @@ do
         introImg:Destroy()
 
         setUltGray(false)
+        veil(ultBtn, ULT.cooldown)
         for i = ULT.cooldown, 1, -1 do
             ultBtn.Text = tostring(i)
             task.wait(1)
@@ -3149,6 +3206,7 @@ do
         if myStand then myStand:SetAttribute("Windup", nil) end
         hideStand(myStand, false)
         b.Text = "Barrage"
+        veil(b, CFG.cooldown)
         task.wait(CFG.cooldown)
         running = false
     end)
@@ -3656,12 +3714,12 @@ task.spawn(function()
     local mini = Instance.new("TextButton")
     mini.Size = UDim2.fromOffset(86, 26)
     mini.AnchorPoint = Vector2.new(0.5, 0.5)
-    mini.Position = UDim2.new(0.5, 0, 0.75, -66)
+    mini.Position = UDim2.new(0.5, -123, 0, -23)
     mini.BackgroundColor3 = BLACK
     mini.Font, mini.TextSize, mini.TextColor3 = Enum.Font.Bangers, 15, Color3.new(1, 1, 1)
     mini.Text = NOMES[modo]
     mini.Visible = false
-    mini.Parent = gui
+    mini.Parent = hotbar
     Instance.new("UICorner", mini).CornerRadius = UDim.new(1, 0)
     mini.Activated:Connect(function()
         modo = modo % 3 + 1

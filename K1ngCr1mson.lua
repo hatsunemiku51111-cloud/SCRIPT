@@ -1,4 +1,4 @@
-print("[K1ng] build v11 (ultimato: flutuacao livre pelo mapa)")
+print("[K1ng] build v13 (ultimato: flutuacao livre pelo mapa)")
 local Players      = game:GetService("Players")
 local RunService   = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
@@ -294,6 +294,7 @@ summonSound.Parent = gui
 
 local function summon()
     generation += 1
+    summonSound:SetAttribute("Inicio", nil)
     local mine = generation
     local ok, model = pcall(buildStand)
     if not ok then warn("Falha ao criar o Stand: " .. tostring(model)) end
@@ -326,6 +327,8 @@ local function summon()
 
     summonSound.TimePosition = 0
     summonSound:Play()
+    summonSound:SetAttribute("Inicio", os.clock())
+    summonSound:SetAttribute("Metade", half)
 
     -- cutscene (a mesma do Ultimato, mais curta e com menos quadros) termina exatamente na metade do som
     if standIntro then
@@ -349,6 +352,7 @@ end
 
 local function dismiss()
     generation += 1
+    summonSound:SetAttribute("Inicio", nil)
     local model = stand
     stand, joints = nil, nil
     if not model then return end
@@ -3467,3 +3471,366 @@ end
         refresh()
     end)
 end)()
+
+task.spawn(function()
+    local AssetService = game:GetService("AssetService")
+    local Players = game:GetService("Players")
+    local RunService = game:GetService("RunService")
+    local E, G, VEL, P, FPS = 0.08, 1.15, 0.7, 0.55, 14
+    local CR, CG, CB = 1, 0.16, 0.42
+    local ARRASTO = 0.007
+    local PULO = 0.0026
+    local MOLA, FREIO = 110, 10
+    local UPDATE = 30
+
+    local W, H = 96, 114
+    local FRAMES = 24
+    local BUDGET = 0.012
+    local UNIT = 1 / 0.15
+    local PX = 1 / 72
+    local CY = 0.07
+    local LEFT = -W * PX / 2
+    local TOP = CY + H * PX / 2
+    local FW, FH = W // 2 + 1, H // 2 + 1
+    local STEP = PX * 2
+
+    local floor, sin, sqrt, max, min, abs, exp, clamp = math.floor, math.sin, math.sqrt, math.max, math.min, math.abs, math.exp, math.clamp
+    local readu8, writeu8, writeu32 = buffer.readu8, buffer.writeu8, buffer.writeu32
+    local LAT = table.create(65536, 0)
+    for i = 0, 255 do
+    	for j = 0, 255 do
+    		local v = sin(i * 127.1 + j * 311.7) * 43758.5453
+    		LAT[i * 256 + j + 1] = v - floor(v)
+    	end
+    end
+
+    local function noise(x, y, per)
+    	local ix, iy = floor(x), floor(y)
+    	local fx, fy = x - ix, y - iy
+    	fx = fx * fx * (3 - 2 * fx)
+    	fy = fy * fy * (3 - 2 * fy)
+    	local x0, x1 = (ix % 256) * 256, ((ix + 1) % 256) * 256
+    	local y0, y1 = iy % per + 1, (iy + 1) % per + 1
+    	local a = LAT[x0 + y0] + (LAT[x1 + y0] - LAT[x0 + y0]) * fx
+    	local b = LAT[x0 + y1] + (LAT[x1 + y1] - LAT[x0 + y1]) * fx
+    	return a + (b - a) * fy
+    end
+
+    local function fbm(x, y, per, phase)
+    	y -= phase * per
+    	return 0.57 * noise(x, y, per) + 0.29 * noise(x * 2 + 3.7, y * 2 + 3.7, per * 2) + 0.14 * noise(x * 4 + 9.1, y * 4 + 9.1, per * 4)
+    end
+
+    local function smooth(a, b, x)
+    	local t = clamp((x - a) / (b - a), 0, 1)
+    	return t * t * (3 - 2 * t)
+    end
+
+    local function byte(v)
+    	return floor(clamp(v, 0, 1) * 255)
+    end
+    local function bake(ph, buf)
+    	local clockStart = os.clock()
+    	local off = 0
+    	for row = 0, H - 1 do
+    		local py = TOP - (row + 0.5) * PX
+    		for col = 0, W - 1 do
+    			local px = LEFT + (col + 0.5) * PX
+    			local wx = fbm(px * 7, py * 7, 5, ph) - 0.5
+    			local wy = fbm(px * 7 + 5.2, py * 7 + 5.2, 5, ph) - 0.5
+    			local qx, qy = px + wx * 0.075 * G, py + wy * 0.075 * G
+    			local gx = clamp((qx - LEFT) / STEP, 0, FW - 1.01)
+    			local gy = clamp((TOP - qy) / STEP, 0, FH - 1.01)
+    			local ix, iy = floor(gx), floor(gy)
+    			buffer.writeu16(buf, off, iy * FW + ix + 1)
+    			writeu8(buf, off + 2, floor((gx - ix) * 255))
+    			writeu8(buf, off + 3, floor((gy - iy) * 255))
+    			writeu8(buf, off + 4, byte(fbm(qx * 11, qy * 7, 8, ph)))
+    			writeu8(buf, off + 5, byte(fbm(px * 19 + wx * 3, py * 14, 18, ph)))
+    			writeu8(buf, off + 6, byte(fbm(px * 23 + wx * 4, py * 18, 24, ph)))
+    			writeu8(buf, off + 7, byte(fbm(qx * 9, qy * 8, 10, ph)))
+    			off += 8
+    		end
+    		if os.clock() - clockStart > BUDGET then
+    			task.wait()
+    			clockStart = os.clock()
+    		end
+    	end
+    end
+    local player = Players.LocalPlayer
+    local img = AssetService:CreateEditableImage({ Size = Vector2.new(W, H) })
+    local out = buffer.create(W * H * 4)
+
+    RunService:UnbindFromRenderStep("AuraGosma")
+    local antigo = player:WaitForChild("PlayerGui"):FindFirstChild("AuraGosma")
+    if antigo then antigo:Destroy() end
+    local brilho
+    local gui = Instance.new("BillboardGui")
+    gui.Name = "AuraGosma"
+    gui.Size = UDim2.fromScale(UNIT * W * PX, UNIT * H * PX)
+    gui.StudsOffset = Vector3.new(0, 0, -1.2)
+    gui.StudsOffsetWorldSpace = Vector3.new(0, 0.2, 0)
+    gui.LightInfluence = 0
+    gui.ResetOnSpawn = false
+    gui.Enabled = false
+    local label = Instance.new("ImageLabel")
+    label.Size = UDim2.fromScale(1, 1)
+    label.BackgroundTransparency = 1
+    label.ImageContent = Content.fromObject(img)
+    label.Parent = gui
+    gui.Parent = player:WaitForChild("PlayerGui")
+    local PARTES = {
+    	Head = true, Torso = true, ["Left Arm"] = true, ["Right Arm"] = true, ["Left Leg"] = true, ["Right Leg"] = true,
+    	UpperTorso = true, LowerTorso = true,
+    	LeftUpperArm = true, LeftLowerArm = true, RightUpperArm = true, RightLowerArm = true,
+    	LeftUpperLeg = true, LeftLowerLeg = true, RightUpperLeg = true, RightLowerLeg = true,
+    }
+
+    local character, root, humanoid
+    local pulso = 0
+    local riseX, riseY, velX, velY = 0, 0.065, 0, 0
+
+    local function attach(char)
+    	character = char
+    	root = char:WaitForChild("HumanoidRootPart")
+    	humanoid = char:WaitForChild("Humanoid")
+    	gui.Adornee = root
+    	riseX, riseY, velX, velY = 0, 0.065, 0, 0
+    	if brilho then brilho:Destroy() end
+    	local hl = Instance.new("Highlight")
+    	hl.Name = "AuraDiavolo"
+    	brilho = hl
+    	hl.Enabled = false
+    	hl.FillColor = Color3.new(CR * 0.1, CG * 0.1, CB * 0.15)
+    	hl.FillTransparency = 0.55
+    	hl.OutlineColor = Color3.new(CR, CG, CB)
+    	hl.DepthMode = Enum.HighlightDepthMode.Occluded
+    	hl.Parent = char
+    	humanoid.StateChanged:Connect(function(_, novo)
+    		if novo == Enum.HumanoidStateType.Jumping then
+    			velY -= 1.4
+    			pulso = 0.35
+    		elseif novo == Enum.HumanoidStateType.Landed then
+    			velY += 1.8
+    			pulso = 0.7
+    		end
+    	end)
+    end
+    player.CharacterAdded:Connect(attach)
+    if player.Character then task.spawn(attach, player.Character) end
+    local corpo = table.create(FW * FH, 1)
+    local field = table.create(FW * FH, 1)
+    local limpo = table.create(FW * FH, 1)
+    local readu16, fill, move = buffer.readu16, buffer.fill, table.move
+    local function coletarCaixas()
+    	local caixas = {}
+    	local cf = workspace.CurrentCamera.CFrame
+    	local centro = cf:PointToObjectSpace(root.Position + Vector3.new(0, 0.2, 0)) + Vector3.new(0, 0, -1.2)
+    	if centro.Z > -0.5 then return caixas end
+    	local right, up = cf.RightVector, cf.UpVector
+
+    	for _, part in character:GetChildren() do
+    		if not (part:IsA("BasePart") and PARTES[part.Name]) then continue end
+    		local p = cf:PointToObjectSpace(part.Position)
+    		if p.Z > -0.5 then continue end
+    		local s = centro.Z / p.Z
+    		local cx = (p.X * s - centro.X) * 0.15
+    		local cy = (p.Y * s - centro.Y) * 0.15 + CY
+
+    		local size = part.Size
+    		if part.Name == "Head" then size = Vector3.new(1.2, 1.15, 1.2) end
+    		local c = part.CFrame
+    		local ex, ey, ez = c.RightVector * size.X / 2, c.UpVector * size.Y / 2, c.LookVector * size.Z / 2
+
+    		local ux, uy = c.UpVector:Dot(right), c.UpVector:Dot(up)
+    		local len = sqrt(ux * ux + uy * uy)
+    		if len < 0.2 then ux, uy = 0, 1 else ux /= len; uy /= len end
+
+    		local hl, hw = 0, 0
+    		for _, e in { ex, ey, ez } do
+    			local a, b = e:Dot(right), e:Dot(up)
+    			hl += abs(a * ux + b * uy)
+    			hw += abs(a * uy - b * ux)
+    		end
+    		local r = if part.Name == "Head" then 0.055 else 0.02
+    		if part.Name:find("LowerArm") or part.Name:find("LowerLeg") then hl += 0.25 end
+    		hl, hw = hl * s * 0.15, hw * s * 0.15
+    		table.insert(caixas, { cx, cy, ux, uy, hl, hw, min(r, hl, hw) })
+    	end
+    	return caixas
+    end
+
+    local function montarCampo(caixas, rx, ry)
+    	move(limpo, 1, FW * FH, 1, corpo)
+    	for _, b in caixas do
+    		local bx, by, ux, uy, r = b[1], b[2], b[3], b[4], b[7]
+    		local hl, hw = b[5] - r, b[6] - r
+    		local alcance = b[5] + b[6] + 0.3
+    		local k0 = max(0, floor((bx - alcance - LEFT) / STEP))
+    		local k1 = min(FW - 1, floor((bx + alcance - LEFT) / STEP) + 1)
+    		local j0 = max(0, floor((TOP - by - alcance) / STEP))
+    		local j1 = min(FH - 1, floor((TOP - by + alcance) / STEP) + 1)
+    		for j = j0, j1 do
+    			local dy = TOP - j * STEP - by
+    			for k = k0, k1 do
+    				local dx = LEFT + k * STEP - bx
+    				local a = abs(dx * ux + dy * uy) - hl
+    				local c = abs(dx * uy - dy * ux) - hw
+    				local v
+    				if a > 0 and c > 0 then v = sqrt(a * a + c * c) - r
+    				else v = (if a > c then a else c) - r end
+    				local i = j * FW + k + 1
+    				if v < corpo[i] then corpo[i] = v end
+    			end
+    		end
+    	end
+    	move(corpo, 1, FW * FH, 1, field)
+    	for copia = 1, 2 do
+    		local ox, oy = floor(rx * copia / STEP + 0.5), floor(-ry * copia / STEP + 0.5)
+    		local folga = if copia == 1 then 0.012 else 0.038
+    		for j = max(0, oy), min(FH - 1, FH - 1 + oy) do
+    			local base, origem = j * FW + 1, (j - oy) * FW + 1 - ox
+    			for k = max(0, ox), min(FW - 1, FW - 1 + ox) do
+    				local v = corpo[origem + k] + folga
+    				if v < field[base + k] then field[base + k] = v end
+    			end
+    		end
+    	end
+    end
+
+    local function cor(r, g, b)
+    	return floor(r * 255) + floor(g * 255) * 256 + floor(b * 255) * 65536
+    end
+    local ESCURO = cor(CR * 0.34, CG * 0.12, CB * 0.3)
+    local MEDIO = cor(CR * 0.72, CG * 0.72, CB * 0.72)
+    local BASE = cor(CR, CG, CB)
+    local CLARO = cor((CR + 1) / 2, (CG + 1) / 2, (CB + 1) / 2)
+
+    local function desenhar(n, grossura)
+    	local k0, k1, j0, j1 = FW, -1, FH, -1
+    	for j = 0, FH - 1 do
+    		for k = 0, FW - 1 do
+    			if field[j * FW + k + 1] < 0.26 then
+    				if k < k0 then k0 = k end
+    				if k > k1 then k1 = k end
+    				if j < j0 then j0 = j end
+    				if j > j1 then j1 = j end
+    			end
+    		end
+    	end
+    	fill(out, 0, 0)
+    	local c0, c1 = max(0, k0 * 2 - 3), min(W - 1, k1 * 2 + 3)
+    	local l0, l1 = max(0, j0 * 2 - 3), min(H - 1, j1 * 2 + 3)
+
+    	local INV = 1 / 255
+    	local corte = E * 0.75
+    	for row = l0, l1 do
+    		local bordaY = min(row, H - 1 - row)
+    		for col = c0, c1 do
+    			local p = row * W + col
+    			local src = p * 8
+    			local i = readu16(n, src)
+    			local fx, fy = readu8(n, src + 2) * INV, readu8(n, src + 3) * INV
+    			local a0, b0 = field[i], field[i + FW]
+    			a0 += (field[i + 1] - a0) * fx
+    			b0 += (field[i + FW + 1] - b0) * fx
+    			local d = a0 + (b0 - a0) * fy
+    			if d < 0.26 then
+    				local edge = d - grossura * (1 + (readu8(n, src + 4) * INV - 0.5) * 2.4 * G)
+    				local m = 0
+    				if edge < 0.006 then
+    					m = if edge <= -0.006 then 1 else (0.006 - edge) / 0.012
+    					if edge > -corte and readu8(n, src + 5) * INV >= 0.66 - 0.07 * G then
+    						m *= min(1, max(0, -edge / corte))
+    					end
+    				end
+    				if edge >= 0 and edge < 0.12 and readu8(n, src + 6) * INV >= 1 - 0.29 * P then
+    					m = max(m, min(1, (0.12 - edge) * 10))
+    				end
+    				local rgb, a = BASE, m
+    				if m > 0.5 then
+    					local band = readu8(n, src + 7) * INV
+    					if edge >= -E * 0.11 and band >= 0.46 then rgb = CLARO
+    					elseif edge >= -E * 0.45 then rgb = BASE
+    					elseif band >= 0.52 then rgb = MEDIO
+    					else rgb = ESCURO end
+    				end
+    				if m < 1 then
+    					a = m + (1 - m) * exp(-max(edge, 0) * 17) * 0.33
+    				end
+    				local borda = min(col, W - 1 - col, bordaY)
+    				if borda < 7 then a *= borda / 7 end
+    				writeu32(out, p * 4, rgb + floor(a * 255) * 16777216)
+    			end
+    		end
+    	end
+    	img:WritePixelsBuffer(Vector2.zero, img.Size, out)
+    end
+    local baked = {}
+    task.spawn(function()
+    	local start = os.clock()
+    	for f = 1, FRAMES do
+    		local b = buffer.create(W * H * 8)
+    		bake((f - 1) / FRAMES, b)
+    		baked[f] = b
+    	end
+    	print(string.format("[aura] bake pronto em %.1f s", os.clock() - start))
+    end)
+
+    local fase, acc, custo = 0, 0, 0
+    local nivel = 0
+    RunService:BindToRenderStep("AuraGosma", Enum.RenderPriority.Camera.Value + 1, function(dt)
+    	local alvo = 0
+    	if isActive then
+    		local inicio = summonSound:GetAttribute("Inicio")
+    		if stand or armsMode then
+    			alvo = 1
+    		elseif inicio then
+    			alvo = clamp((os.clock() - inicio) / summonSound:GetAttribute("Metade"), 0, 1)
+    		end
+    	end
+    	if alvo > nivel then
+    		nivel = min(alvo, nivel + dt * (if armsMode then 1.6 else 4))
+    	else
+    		nivel = max(alvo, nivel - dt)
+    	end
+    	gui.Enabled = nivel > 0
+    	label.ImageTransparency = 1 - nivel
+    	if brilho then
+    		brilho.Enabled = nivel > 0
+    		brilho.FillTransparency = 1 - 0.45 * nivel
+    		brilho.OutlineTransparency = 1 - nivel
+    	end
+    	if nivel <= 0 or not (root and root.Parent) or #baked == 0 then return end
+    	dt = min(dt, 1 / 20)
+
+    	local cam = workspace.CurrentCamera.CFrame
+    	local vel = root.AssemblyLinearVelocity
+    	local corrida = min(Vector3.new(vel.X, 0, vel.Z).Magnitude / 16, 2.2)
+    	local alvoX = clamp(-vel:Dot(cam.RightVector) * ARRASTO, -0.13, 0.13)
+    	local alvoY = clamp(0.065 * (1 + 0.3 * corrida) - vel:Dot(cam.UpVector) * PULO, -0.11, 0.17)
+    	velX += ((alvoX - riseX) * MOLA - velX * FREIO) * dt
+    	velY += ((alvoY - riseY) * MOLA - velY * FREIO) * dt
+    	riseX = clamp(riseX + velX * dt, -0.15, 0.15)
+    	riseY = clamp(riseY + velY * dt, -0.13, 0.19)
+    	pulso = max(0, pulso - dt * 2)
+
+    	fase += dt * FPS * (1 + 0.7 * corrida + pulso)
+
+    	acc += dt
+    	local intervalo = max(1 / UPDATE, custo * 1.8)
+    	if acc < intervalo then return end
+    	acc = 0
+    	local inicio = os.clock()
+
+    	local respiro = sin(os.clock() * 2.2) * 0.04
+    	local grossura = E * (1 + 0.1 * corrida + 0.45 * pulso + respiro)
+
+    	local caixas = coletarCaixas()
+    	if #caixas == 0 then return end
+    	montarCampo(caixas, riseX, riseY)
+    	desenhar(baked[floor(fase) % #baked + 1], grossura)
+    	custo = os.clock() - inicio
+    	gui:SetAttribute("CustoMs", floor(custo * 1000))
+    end)
+end)

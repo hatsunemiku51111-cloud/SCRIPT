@@ -8,11 +8,6 @@ local player = Players.LocalPlayer
 local character = player.Character or player.CharacterAdded:Wait()
 local hum = character:WaitForChild("Humanoid")
 
--- Check de rig: no R6 NENHUMA animação é aplicada no boneco (só a procedural das facas).
-local function isPlayerR6()
-    return hum ~= nil and hum.RigType == Enum.HumanoidRigType.R6
-end
-
 -- ============================================================
 -- ANTI FALL DAMAGE (roda junto com o script; se falhar, não quebra o resto)
 -- ============================================================
@@ -39,580 +34,19 @@ end)
 
 local ACCESSORY_TAG = "DioAccessory"
 
--- =========================================================
--- SISTEMA DE ANIMAÇÕES CUSTOMIZADAS (CORRIGIDO E MELHORADO)
--- =========================================================
-
-local CUSTOM_ANIMS = {
-    Idle         = "rbxassetid://101516194765447",
-    Walk         = "rbxassetid://89251806503217",
-    Run          = "rbxassetid://101871663749983",
-    JumpRunning  = "rbxassetid://131814798893284",
-    JumpStanding = "rbxassetid://131814798893284",
-    IdleVariant  = "rbxassetid://133201196209194",
-    Fall         = "rbxassetid://122194794537519",
-    SRun         = "rbxassetid://121350640829746",
-}
-
-local SETTINGS = {
-    JumpPower          = 50,
-    Enabled            = true,
-    RunAnimSpeed       = 1.5,
-    SRunAnimSpeed      = 3,
-    SRunRestartInterval = 1.3
-}
-
-local originalIDs_anim = {}
-local originalWalkSpeed_anim = 16
-local jumpingConnection_anim = nil
-local activeJumpTrack_anim = nil
-local jumpStateConnection_anim = nil
-local animLoopConnection_anim = nil
-local idleVariantTrack_anim = nil
-local idleTimer_anim = nil
-local isIdle_anim = false
-local sRunTrack_anim = nil
-local lastSRunTime_anim = 0
-
-local function loadCustomAnim(animationId)
-    if not hum or not hum:FindFirstChild("Animator") then return nil end
-    local anim = Instance.new("Animation")
-    anim.AnimationId = animationId
-    return hum.Animator:LoadAnimation(anim)
-end
-
-local function safeSetAnim(animate, path, id)
-    local obj = animate
-    for i, key in ipairs(path) do
-        local child = obj:FindFirstChild(key)
-        if not child then
-            if i == #path then
-                child = Instance.new("Animation")
-                child.Name = key
-            else
-                child = Instance.new("Folder")
-                child.Name = key
-            end
-            child.Parent = obj
-        end
-        obj = child
-    end
-    if obj:IsA("Animation") then
-        obj.AnimationId = id
-    end
-end
-
--- =========================================================
--- SISTEMA IDLE VARIANT - SÓ TOCA SE O BONECO FICAR PARADO DE VERDADE
--- =========================================================
--- Regras:
---  • Só conta tempo se o boneco estiver 100% parado no chão
---    (sem andar, pular, cair, sentar, usar habilidade, ser empurrado...)
---  • Qualquer movimento zera o contador e interrompe a animação na hora
---  • Passou WaitTime segundos parado -> toca. Terminou -> agenda a próxima
---    (mais WaitTime segundos parado) e assim por diante.
-
-local IDLE_VARIANT_SETTINGS = {
-    AnimId = "rbxassetid://133201196209194",      -- Animação
-    SoundId = "rbxassetid://119056579190272",     -- Som
-    SpeechId = "107413276128350",                 -- Imagem do balão
-    WaitTime = 10,                                -- Segundos parado para tocar
-    AnimSpeed = 1.7,
-    SoundVolume = 1.8,
-    SpeechDuration = 3,
-    SpeechSide = "right",
-    MoveThreshold = 1.5,                          -- studs/s: acima disso conta como movimento
-}
-
--- VARIÁVEIS INTERNAS
-local idleVariant_Track = nil
-local idleVariant_Timer = 0
-local idleVariant_Playing = false
-local idleVariant_LastPos = nil
-local idleVariant_LastChar = nil
-local idleVariant_Extras = {}   -- som e balão da fala atual
-
--- Estados em que o boneco pode ser considerado "parado"
-local IDLE_ALLOWED_STATES = {
-    [Enum.HumanoidStateType.Running] = true,
-    [Enum.HumanoidStateType.RunningNoPhysics] = true,
-    [Enum.HumanoidStateType.Landed] = true,
-}
-
--- Se alguma animação de ação (ataque, barrage, etc.) estiver tocando, não é idle
-local IDLE_BLOCKING_PRIORITIES = {
-    [Enum.AnimationPriority.Action] = true,
-    [Enum.AnimationPriority.Action2] = true,
-    [Enum.AnimationPriority.Action3] = true,
-    [Enum.AnimationPriority.Action4] = true,
-}
-
-local function isBaseLocomotionTrack(track)
-    local id = track.Animation and track.Animation.AnimationId
-    if not id then return false end
-    return id == CUSTOM_ANIMS.Idle or id == CUSTOM_ANIMS.Walk or id == CUSTOM_ANIMS.Run
-        or id == IDLE_VARIANT_SETTINGS.AnimId
-        or id == originalIDs_anim.Idle or id == originalIDs_anim.Idle2
-        or id == originalIDs_anim.Walk or id == originalIDs_anim.Run
-end
-
--- ==================== LIMPEZA ====================
-local function clearIdleVariantExtras()
-    for _, obj in ipairs(idleVariant_Extras) do
-        pcall(function()
-            if obj:IsA("Sound") then obj:Stop() end
-            obj:Destroy()
-        end)
-    end
-    table.clear(idleVariant_Extras)
-end
-
--- Para tudo (animação + som + balão) e zera o contador
-local function resetIdleVariant(fadeTime)
-    local track = idleVariant_Track
-    idleVariant_Track = nil
-    idleVariant_Playing = false
-    idleVariant_Timer = 0
-    if track then
-        pcall(function() track:Stop(fadeTime or 0.2) end)
-    end
-    clearIdleVariantExtras()
-end
-
--- ==================== TOCAR A ANIMAÇÃO ====================
-local function playIdleVariant()
-    local currentHum, currentChar = hum, character
-    if not currentHum or not currentChar then return end
-
-    resetIdleVariant(0)
-
-    local anim = Instance.new("Animation")
-    anim.AnimationId = IDLE_VARIANT_SETTINGS.AnimId
-    local ok, track = pcall(function() return currentHum:LoadAnimation(anim) end)
-    if not ok or not track then return end
-
-    idleVariant_Track = track
-    idleVariant_Playing = true
-    idleVariant_Timer = 0
-
-    track.Looped = false
-    track.Priority = Enum.AnimationPriority.Idle
-    track:Play(0.3)
-    track:AdjustSpeed(IDLE_VARIANT_SETTINGS.AnimSpeed)
-
-    -- Terminou sozinha: libera e agenda a próxima (mais WaitTime segundos parado)
-    track.Stopped:Once(function()
-        if idleVariant_Track == track then
-            idleVariant_Track = nil
-            idleVariant_Playing = false
-            idleVariant_Timer = 0
-        end
-    end)
-
-    -- 🔊 SOM
-    local head = currentChar:FindFirstChild("Head")
-    local sound = Instance.new("Sound")
-    sound.SoundId = IDLE_VARIANT_SETTINGS.SoundId
-    sound.Volume = IDLE_VARIANT_SETTINGS.SoundVolume
-    sound.Parent = head or currentChar:FindFirstChild("HumanoidRootPart") or workspace
-    sound:Play()
-    Debris:AddItem(sound, 6)
-    table.insert(idleVariant_Extras, sound)
-
-    -- 💬 BALÃO DE FALA COM ANIMAÇÃO
-    if head then
-        local billboard = Instance.new("BillboardGui")
-        billboard.Adornee = head
-        billboard.Size = UDim2.new(3.5, 0, 3.5, 0)
-        billboard.StudsOffset = Vector3.new(
-            IDLE_VARIANT_SETTINGS.SpeechSide == "right" and 1.8 or -1.8,
-            1.5,
-            0
-        )
-        billboard.AlwaysOnTop = true
-        billboard.LightInfluence = 0
-        billboard.MaxDistance = 100
-        billboard.Parent = head
-        table.insert(idleVariant_Extras, billboard)
-
-        local imageLabel = Instance.new("ImageLabel")
-        imageLabel.BackgroundTransparency = 1
-        imageLabel.Image = "rbxassetid://" .. IDLE_VARIANT_SETTINGS.SpeechId
-        imageLabel.Size = UDim2.new(0.1, 0, 0.1, 0)
-        imageLabel.Position = UDim2.new(0.5, 0, 0.5, 0)
-        imageLabel.AnchorPoint = Vector2.new(0.5, 0.5)
-        imageLabel.ImageTransparency = 1
-        imageLabel.Rotation = -15
-        imageLabel.Parent = billboard
-
-        -- ENTRADA: cresce, aparece e endireita
-        TweenService:Create(imageLabel, TweenInfo.new(0.4, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
-            Size = UDim2.new(1.1, 0, 1.1, 0),
-            ImageTransparency = 0,
-            Rotation = 0
-        }):Play()
-
-        -- "pop" de volta ao tamanho normal
-        task.delay(0.4, function()
-            if imageLabel.Parent then
-                TweenService:Create(imageLabel, TweenInfo.new(0.2, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
-                    Size = UDim2.new(1, 0, 1, 0)
-                }):Play()
-            end
-        end)
-
-        -- Pulsa suave 3 vezes
-        task.delay(0.6, function()
-            for _ = 1, 3 do
-                if not imageLabel.Parent then return end
-                TweenService:Create(imageLabel, TweenInfo.new(0.3, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut), {
-                    Size = UDim2.new(1.05, 0, 1.05, 0)
-                }):Play()
-                task.wait(0.3)
-                if not imageLabel.Parent then return end
-                TweenService:Create(imageLabel, TweenInfo.new(0.3, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut), {
-                    Size = UDim2.new(1, 0, 1, 0)
-                }):Play()
-                task.wait(0.3)
-            end
-        end)
-
-        -- SAÍDA: encolhe, some e gira
-        task.delay(IDLE_VARIANT_SETTINGS.SpeechDuration - 0.4, function()
-            if billboard.Parent and imageLabel.Parent then
-                TweenService:Create(imageLabel, TweenInfo.new(0.4, Enum.EasingStyle.Quad, Enum.EasingDirection.In), {
-                    Size = UDim2.new(0.1, 0, 0.1, 0),
-                    ImageTransparency = 1,
-                    Rotation = 15
-                }):Play()
-                task.delay(0.4, function()
-                    if billboard.Parent then billboard:Destroy() end
-                end)
-            end
-        end)
-    end
-end
-
--- ==================== O BONECO ESTÁ PARADO DE VERDADE? ====================
-local function isReallyStill(root, dt)
-    -- Deslocamento real entre frames (pega movimento por CFrame/teleporte/empurrão também)
-    local pos = root.Position
-    local moved = false
-    if idleVariant_LastPos and dt > 0 then
-        moved = (pos - idleVariant_LastPos).Magnitude / dt > IDLE_VARIANT_SETTINGS.MoveThreshold
-    end
-    idleVariant_LastPos = pos
-    if moved then return false end
-
-    if not hum or hum.Health <= 0 then return false end
-    if root.Anchored then return false end                                  -- congelado/habilidade
-    if not IDLE_ALLOWED_STATES[hum:GetState()] then return false end       -- pulo, queda, sentado, etc.
-    if hum.FloorMaterial == Enum.Material.Air then return false end        -- no ar
-    if hum.MoveDirection.Magnitude > 0.05 then return false end            -- apertando andar
-    if root.AssemblyLinearVelocity.Magnitude > IDLE_VARIANT_SETTINGS.MoveThreshold then return false end
-
-    -- Alguma animação de ação (ataque, barrage...) tocando? então não está idle
-    for _, t in ipairs(hum:GetPlayingAnimationTracks()) do
-        if t ~= idleVariant_Track and t.IsPlaying
-            and IDLE_BLOCKING_PRIORITIES[t.Priority]
-            and not isBaseLocomotionTrack(t) then
-            return false
-        end
-    end
-
-    return true
-end
-
--- ==================== LOOP ====================
-RunService.Heartbeat:Connect(function(dt)
-    local char, h = character, hum
-    if not char or not h or not h.Parent then return end
-
-    if h.RigType == Enum.HumanoidRigType.R6 then return end -- RIG 6: sem Idle Variant
-
-    local root = char:FindFirstChild("HumanoidRootPart")
-    if not root then return end
-
-    -- Personagem novo (respawn): começa do zero
-    if idleVariant_LastChar ~= char then
-        idleVariant_LastChar = char
-        idleVariant_LastPos = nil
-        resetIdleVariant(0)
-    end
-
-    if not isReallyStill(root, dt) then
-        -- QUALQUER movimento/ação: zera o contador e interrompe a animação
-        if idleVariant_Timer > 0 or idleVariant_Playing then
-            resetIdleVariant(0.2)
-        end
-        return
-    end
-
-    -- Tocando agora: espera ela terminar (o timer só volta a contar depois)
-    if idleVariant_Playing then return end
-
-    idleVariant_Timer = idleVariant_Timer + dt
-    if idleVariant_Timer >= IDLE_VARIANT_SETTINGS.WaitTime then
-        playIdleVariant()
-    end
-end)
-
--- ==================== RESETAR AO MORRER/RESPAWNAR ====================
-player.CharacterAdded:Connect(function()
-    idleVariant_LastPos = nil
-    resetIdleVariant(0)
-end)
-
-
--- ====================== OUTRAS FUNÇÕES DE ANIMAÇÃO ======================
-
-local function updateNormalRunSpeed_anim()
-    if not hum or not SETTINGS.Enabled then return end
-    for _, track in ipairs(hum:GetPlayingAnimationTracks()) do
-        if track and track.Animation and track.Animation.AnimationId == CUSTOM_ANIMS.Run then
-            pcall(function()
-                track.Speed = SETTINGS.RunAnimSpeed
-            end)
-        end
-    end
-end
-
-local function updateRunAnimation_anim()
-    if not hum or not character or not SETTINGS.Enabled then
-        if sRunTrack_anim then 
-            pcall(function() sRunTrack_anim:Stop(0.2) end) 
-            sRunTrack_anim = nil 
-        end
-        return
-    end
-
-    local root = character:FindFirstChild("HumanoidRootPart")
-    if not root then return end
-    local horizSpeed = Vector3.new(root.Velocity.X, 0, root.Velocity.Z).Magnitude
-
-    if horizSpeed > 20 then
-        if not sRunTrack_anim then
-            sRunTrack_anim = loadCustomAnim(CUSTOM_ANIMS.SRun)
-            if not sRunTrack_anim then return end
-            sRunTrack_anim.Looped = false
-            sRunTrack_anim.Priority = Enum.AnimationPriority.Movement
-        end
-
-        local now = os.clock()
-        if (now - lastSRunTime_anim >= SETTINGS.SRunRestartInterval) or not sRunTrack_anim.IsPlaying then
-            if sRunTrack_anim.IsPlaying then sRunTrack_anim:Stop(0) end
-            sRunTrack_anim:Play(0.1, 1, SETTINGS.SRunAnimSpeed)
-            lastSRunTime_anim = now
-        end
-    else
-        if sRunTrack_anim then
-            pcall(function() sRunTrack_anim:Stop(0.2) end)
-            sRunTrack_anim = nil
-        end
-        lastSRunTime_anim = 0
-    end
-end
-
-local function cleanupCustomAnims()
-    -- Reseta o IdleVariant
-    resetIdleVariant(0)
-
-    if sRunTrack_anim then 
-        pcall(function() sRunTrack_anim:Stop() end) 
-        sRunTrack_anim = nil 
-    end
-    lastSRunTime_anim = 0
-
-    if animLoopConnection_anim then animLoopConnection_anim:Disconnect() animLoopConnection_anim = nil end
-    if jumpingConnection_anim then jumpingConnection_anim:Disconnect() jumpingConnection_anim = nil end
-    if jumpStateConnection_anim then jumpStateConnection_anim:Disconnect() jumpStateConnection_anim = nil end
-
-    if hum then hum.JumpPower = SETTINGS.JumpPower end
-end
-
-local function setCustomAnims()
-    if not character then return end
-    local animate = character:FindFirstChild("Animate")
-    if not animate then return end
-
-    local ids
-    if not SETTINGS.Enabled then
-        ids = originalIDs_anim
-    else
-        ids = {
-            Idle = CUSTOM_ANIMS.Idle, 
-            Idle2 = CUSTOM_ANIMS.Idle,
-            Walk = CUSTOM_ANIMS.Walk, 
-            Run = CUSTOM_ANIMS.Run,
-            Fall = CUSTOM_ANIMS.Fall
-        }
-    end
-
-    safeSetAnim(animate, {"idle", "Animation1"}, ids.Idle)
-    safeSetAnim(animate, {"idle", "Animation2"}, ids.Idle2 or ids.Idle)
-    safeSetAnim(animate, {"walk", "WalkAnim"}, ids.Walk)
-    safeSetAnim(animate, {"run", "RunAnim"}, ids.Run)
-    safeSetAnim(animate, {"fall", "FallAnim"}, ids.Fall)
-    
-    -- Refresh animations
-    if character and hum then
-        for _, track in ipairs(hum:GetPlayingAnimationTracks()) do
-            track:Stop(0)
-        end
-        local animate2 = character:FindFirstChild("Animate")
-        if animate2 then
-            animate2.Disabled = true
-            task.wait(0.08)
-            animate2.Disabled = false
-        end
-    end
-    
-    if hum then hum.WalkSpeed = originalWalkSpeed_anim end
-end
-
-local function onCharacterAddedCustomAnims(char)
-    cleanupCustomAnims()
-    character = char
-    hum = char:WaitForChild("Humanoid")
-    
-    originalWalkSpeed_anim = hum.WalkSpeed
-
-    -- RIG 6: não mexe em nenhuma animação do boneco (idle/walk/run/jump/fall)
-    if isPlayerR6() then
-        hum.JumpPower = SETTINGS.JumpPower
-        return
-    end
-
-    local animate = char:FindFirstChild("Animate")
-    if not animate then
-        warn("[DioStand] Animate não encontrado no personagem!")
-        return
-    end
-    
-    -- Garante que as animações existem (cria se necessário)
-    local function ensureAnimationFolder(parent, folderName, animName, defaultId)
-        local folder = parent:FindFirstChild(folderName)
-        if not folder then
-            folder = Instance.new("Folder")
-            folder.Name = folderName
-            folder.Parent = parent
-        end
-        local anim = folder:FindFirstChild(animName)
-        if not anim then
-            anim = Instance.new("Animation")
-            anim.Name = animName
-            anim.AnimationId = defaultId or ""
-            anim.Parent = folder
-        end
-        return anim
-    end
-    
-    ensureAnimationFolder(animate, "idle", "Animation1", "rbxassetid://0")
-    ensureAnimationFolder(animate, "idle", "Animation2", "rbxassetid://0")
-    ensureAnimationFolder(animate, "walk", "WalkAnim", "rbxassetid://0")
-    ensureAnimationFolder(animate, "run", "RunAnim", "rbxassetid://0")
-    ensureAnimationFolder(animate, "fall", "FallAnim", "rbxassetid://0")
-    
-    local anim2Id = animate.idle.Animation1.AnimationId
-    if animate.idle:FindFirstChild("Animation2") then 
-        anim2Id = animate.idle.Animation2.AnimationId 
-    end
-    
-    local fallId = ""
-    if animate.fall and animate.fall:FindFirstChild("FallAnim") then 
-        fallId = animate.fall.FallAnim.AnimationId 
-    end
-    
-    originalIDs_anim = {
-        Idle  = animate.idle.Animation1.AnimationId,
-        Idle2 = anim2Id,
-        Walk  = animate.walk.WalkAnim.AnimationId,
-        Run   = animate.run.RunAnim.AnimationId,
-        Fall  = fallId
-    }
-
-    hum.JumpPower = SETTINGS.JumpPower
-    setCustomAnims()
-
-    -- Conexões de Jumping
-    if jumpingConnection_anim then jumpingConnection_anim:Disconnect() end
-    jumpingConnection_anim = hum.Jumping:Connect(function()
-        if not SETTINGS.Enabled then return end
-        local root = character:FindFirstChild("HumanoidRootPart")
-        if not root then return end
-        local speed = Vector3.new(root.Velocity.X, 0, root.Velocity.Z).Magnitude
-        local animId = speed >= 8 and CUSTOM_ANIMS.JumpRunning or CUSTOM_ANIMS.JumpStanding
-        
-        if activeJumpTrack_anim and activeJumpTrack_anim.IsPlaying then 
-            activeJumpTrack_anim:Stop(0.2) 
-        end
-        
-        activeJumpTrack_anim = loadCustomAnim(animId)
-        if not activeJumpTrack_anim then return end
-        activeJumpTrack_anim.Looped = false
-        activeJumpTrack_anim.Priority = Enum.AnimationPriority.Movement
-        activeJumpTrack_anim:Play(0.3)
-        activeJumpTrack_anim.Stopped:Once(function() activeJumpTrack_anim = nil end)
-    end)
-
-    if jumpStateConnection_anim then jumpStateConnection_anim:Disconnect() end
-    jumpStateConnection_anim = hum.StateChanged:Connect(function(oldState, newState)
-        if activeJumpTrack_anim and activeJumpTrack_anim.IsPlaying then
-            if newState ~= Enum.HumanoidStateType.Jumping and newState ~= Enum.HumanoidStateType.Freefall then
-                activeJumpTrack_anim:Stop(0.15)
-            end
-        end
-    end)
-
-    -- Heartbeat das animações de corrida
-    if animLoopConnection_anim then animLoopConnection_anim:Disconnect() end
-    animLoopConnection_anim = RunService.Heartbeat:Connect(function()
-        updateRunAnimation_anim()
-        updateNormalRunSpeed_anim()
-    end)
-end
-
-player.CharacterRemoving:Connect(cleanupCustomAnims)
-player.CharacterAdded:Connect(onCharacterAddedCustomAnims)
-if player.Character then onCharacterAddedCustomAnims(player.Character) end
-
--- Motion Blur e Vento
+-- Motion Blur ao girar a câmera
 local Camera = workspace.CurrentCamera
 local blurEffect = Instance.new("BlurEffect")
 blurEffect.Name = "TzeMotionBlur"
 blurEffect.Size = 0
 blurEffect.Parent = Lighting
 
-local windAttachment = nil
-local windEmitter = nil
-
-local function createWindParticles()
-    if windEmitter then return end
-    windAttachment = Instance.new("Attachment")
-    windAttachment.Parent = Camera
-    windEmitter = Instance.new("ParticleEmitter")
-    windEmitter.Name = "TzeWindParticles"
-    windEmitter.Texture = "rbxassetid://241650885"
-    windEmitter.Color = ColorSequence.new(Color3.fromRGB(200, 230, 255))
-    windEmitter.LightEmission = 0.7
-    windEmitter.Rate = 0
-    windEmitter.Lifetime = NumberRange.new(0.45, 0.9)
-    windEmitter.Speed = NumberRange.new(110, 160)
-    windEmitter.SpreadAngle = Vector2.new(35, 35)
-    windEmitter.Size = NumberSequence.new({NumberSequenceKeypoint.new(0, 0.15), NumberSequenceKeypoint.new(0.4, 0.07), NumberSequenceKeypoint.new(1, 0.01)})
-    windEmitter.Transparency = NumberSequence.new({NumberSequenceKeypoint.new(0, 0.3), NumberSequenceKeypoint.new(1, 1)})
-    windEmitter.Rotation = NumberRange.new(-120, 120)
-    windEmitter.Acceleration = Vector3.new(0, -12, 0)
-    windEmitter.Parent = windAttachment
-end
-
-local isSRunning_wind = false
-local lastCameraCFrame_wind = Camera.CFrame
+local lastCameraCFrame = Camera.CFrame
 
 RunService.RenderStepped:Connect(function(dt)
     if not Camera then return end
     local currentCFrame = Camera.CFrame
-    local rotDiff = lastCameraCFrame_wind.Rotation:Inverse() * currentCFrame.Rotation
+    local rotDiff = lastCameraCFrame.Rotation:Inverse() * currentCFrame.Rotation
     local _, yaw, _ = rotDiff:ToEulerAnglesYXZ()
     local turnSpeed = math.abs(yaw) / dt
     if turnSpeed > 3.5 then
@@ -620,42 +54,14 @@ RunService.RenderStepped:Connect(function(dt)
     else
         blurEffect.Size = math.max(blurEffect.Size - 45 * dt, 0)
     end
-    lastCameraCFrame_wind = currentCFrame
-
-    local speed = 0
-    local root = character and character:FindFirstChild("HumanoidRootPart")
-    if root then
-        local vel = root.Velocity
-        speed = Vector3.new(vel.X, 0, vel.Z).Magnitude
-    end
-
-    isSRunning_wind = (speed > 18.5 and SETTINGS.Enabled)
-
-    if isSRunning_wind then
-        if not windEmitter then createWindParticles() end
-        windEmitter.Rate = 380
-        local shakeIntensity = 0.045 + (speed - 20) * 0.0022
-        local shakeX = math.sin(os.clock() * 28) * shakeIntensity
-        local shakeY = math.sin(os.clock() * 19) * shakeIntensity * 0.7
-        Camera.CFrame *= CFrame.new(shakeX, shakeY, 0)
-    else
-        if windEmitter then
-            windEmitter.Rate = 0
-        end
-    end
+    lastCameraCFrame = currentCFrame
 end)
-
-if character then
-    createWindParticles()
-end
 
 local STAND_OFFSET = Vector3.new(-3, 1.4, 2.5)
 local isTimeStopped = false
 local isStandActive = false
 local isAttacking = false
 local currentStand = nil
-local idleTrack = nil
-local walkTrack = nil
 local frozenParts = {}
 local frozenKnives = {} -- Lista de facas congeladas
 local mudaComboCount = 0
@@ -682,24 +88,14 @@ local COLORS = {
 local ASSETS = {
 	TS_START_SFX = "rbxassetid://7514417921",
 	TS_END_SFX = "rbxassetid://97139043906890",
-	ANIM_DIO = "rbxassetid://97640991968989",
-	ANIM_DIO_VARIANT = "rbxassetid://102345422749885",
-	STAND_IDLE = "rbxassetid://127063604572089",
 	MUDA_SOUND = "rbxassetid://616593932",
 	KNIFE_HIT_SOUND = "rbxassetid://743521337",
-	BARRAGE_ANIM = "rbxassetid://90073013818806",
-	PLAYER_BARRAGE = "rbxassetid://105746954691593",
-	TS_IMAGE = "rbxassetid://107526909795121",
-	STAND_IMAGE = "rbxassetid://71063600838165",
-	KNIFE_IMAGE = "rbxassetid://128478684091020",
 	ROAD_ROLLER_MESH = "rbxassetid://123055050240257",
 	ROAD_ROLLER_TEXTURE = "rbxassetid://70977204379919",
 	ROAD_ROLLER_DA = "124648495201789",
 	ROAD_ROLLER_SPAWN_SFX = "rbxassetid://6273171415",
 	ROAD_ROLLER_IMPACT_SFX1 = "rbxassetid://122293342039104",
 	ROAD_ROLLER_IMPACT_SFX2 = "rbxassetid://138680390593747",
-	ROAD_ROLLER_RIDE_ANIM = "rbxassetid://140327538515031",
-	STAND_WALK = "rbxassetid://123349905320515",
 	KNIFE_THROW_DIO_SFX = "rbxassetid://4415007771", 
 KNIFE_THROW_STAND_SFX = "rbxassetid://118093612783120"
 }
@@ -833,12 +229,6 @@ local function startFinisher(targetRoot)
 			return
 		end
 
-		local tHum = tRoot.Parent:FindFirstChildOfClass("Humanoid")
-		if tHum and tHum.Health <= 0 then
-			endFinisher()
-			return
-		end
-
 		local homeCFrame = myRoot.CFrame
 		if FF.cameraAnchor then
 			FF.cameraAnchor.CFrame = homeCFrame
@@ -946,9 +336,15 @@ function endFinisher()
 	finisherTargetRoot = nil
 end
 
+do
+	local old = player.PlayerGui:FindFirstChild("DioStandUniversal")
+	if old then old:Destroy() end
+end
+
 local screenGui = Instance.new("ScreenGui", player.PlayerGui)
 screenGui.Name = "DioStandUniversal"
 screenGui.ResetOnSpawn = false
+screenGui.DisplayOrder = 999
 
 local function showComboCounter()
 	for _, tween in ipairs(comboTweens) do
@@ -963,7 +359,7 @@ local function showComboCounter()
 	comboDisplay = Instance.new("TextLabel")
 	comboDisplay.Name = "MudaComboHUD"
 	comboDisplay.Size = UDim2.new(0, 60, 0, 25)
-	comboDisplay.Position = UDim2.new(0.6, -30, 0.68, 0)
+	comboDisplay.Position = UDim2.new(0.5, 90, 1, -186)
 	comboDisplay.AnchorPoint = Vector2.new(0.5, 1)
 	comboDisplay.BackgroundTransparency = 1
 	comboDisplay.Text = "x" .. mudaComboCount
@@ -1561,7 +957,6 @@ function CINE.timeStopStart(root)
             end)
         end
         CINE.groundStreaks(gcf, 34, S.GroundRadius * 0.8, 0.9)
-        CINE.clockDial(gcf)
 
         local cam = workspace.CurrentCamera
         local look = cam and cam.CFrame.LookVector or root.CFrame.LookVector
@@ -1872,102 +1267,175 @@ local function showSpeechBubble(imageId, side, duration, customHead)
 	end)
 end
 
-local TS_POS = UDim2.new(0.4, 0, 0.78, 0)
-local ROAD_POS = UDim2.new(0.3, 0, 0.79, 0)
-local ACTIVATE_POS = UDim2.new(0.5, 0, 0.75, 0)
-local BARRAGEM_POS = UDim2.new(0.6, 0, 0.78, 0)
-local KNIFE_POS_ON = UDim2.new(0.7, 0, 0.78, 0)
-local KNIFE_POS_OFF = BARRAGEM_POS
+-- ============================================================
+-- HUD THE WORLD: hotbar de 5 slots (mesmo layout do King Crimson), tema DIO
+-- Tudo dentro de HUD (limite de 200 locals do chunk)
+-- ============================================================
+local HUD = {
+	GOLD = Color3.fromRGB(255, 204, 51),
+	GREEN = Color3.fromRGB(46, 170, 92),
+	PURPLE = Color3.fromRGB(150, 60, 220),
+	SIZE = 74, GAP = 82, COUNT = 5,
+	veils = {},
+}
 
-local function createCircularButton(name, pos, text, color, imageId, sizeOffset)
-	sizeOffset = sizeOffset or 70
-	color = color or COLORS.Yellow
-	local btn = Instance.new("TextButton", screenGui)
-	btn.Name = name
-	btn.Size = UDim2.fromOffset(sizeOffset, sizeOffset)
-	btn.Position = pos
-	btn.AnchorPoint = Vector2.new(0.5, 0.5)
-	btn.BackgroundColor3 = Color3.fromRGB(15, 15, 15)
-	btn.Text = text
-	btn.TextColor3 = Color3.new(1, 1, 1)
-	btn.Font = Enum.Font.Bangers
-	btn.TextSize = 14
-	btn.TextStrokeTransparency = 0
-	btn.TextStrokeColor3 = Color3.new(0, 0, 0)
-	btn.AutoButtonColor = false
-	Instance.new("UICorner", btn).CornerRadius = UDim.new(1, 0)
-	local stroke = Instance.new("UIStroke", btn)
-	stroke.Color = color
-	stroke.Thickness = 3
-	stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
-	local icon = nil
-	if imageId then
-		icon = Instance.new("ImageLabel", btn)
-		icon.Name = "Icon"
-		icon.Size = UDim2.new(1, 0, 1, 0)
-		icon.Position = UDim2.new(0.49, 0, 0.5, 0)
-		icon.AnchorPoint = Vector2.new(0.5, 0.5)
-		icon.BackgroundTransparency = 1
-		icon.Image = imageId
-		icon.ImageColor3 = Color3.fromRGB(255, 255, 255)
-		icon.ScaleType = Enum.ScaleType.Fit
-		icon.ZIndex = 2
-		Instance.new("UICorner", icon).CornerRadius = UDim.new(1, 0)
+do
+	local bar = Instance.new("Frame")
+	bar.Name, bar.BackgroundTransparency = "Hotbar", 1
+	bar.Size = UDim2.fromOffset(HUD.GAP * HUD.COUNT, HUD.SIZE)
+	bar.AnchorPoint = Vector2.new(0.5, 1)
+	bar.Position = UDim2.new(0.5, 0, 1, -98)
+	bar.Parent = screenGui
+	HUD.bar = bar
+
+	local fit = Instance.new("UIScale", bar)
+	local function refit()
+		local v = screenGui.AbsoluteSize
+		if v.X > 0 and v.Y > 0 then
+			fit.Scale = math.clamp(math.min(v.X / 760, v.Y / 480), 0.65, 1.25)
+		end
 	end
-	return btn, stroke, icon
+	screenGui:GetPropertyChangedSignal("AbsoluteSize"):Connect(refit)
+	refit()
 end
 
-local tsBtn, tsStroke, tsIcon = createCircularButton("TimeStopBtn", TS_POS, "STOP", nil, ASSETS.TS_IMAGE, 80)
-local roadBtn, roadStroke = createCircularButton("RoadRollerBtn", ROAD_POS, "ROAD", Color3.fromRGB(170, 0, 255), nil, 70)
-local activateBtn, actStroke, standIcon = createCircularButton("ActivateBtn", ACTIVATE_POS, "STAND", nil, ASSETS.STAND_IMAGE, 95)
-local barragemBtn, barragemStroke = createCircularButton("BarragemBtn", BARRAGEM_POS, "BARRAGEM", nil, nil, 80)
-local knifeBtn, knifeStroke, knifeIcon = createCircularButton("KnifeBtn", KNIFE_POS_OFF, "KNIFE", nil, ASSETS.KNIFE_IMAGE, 80)
+function HUD.label(parent, text, size, pos, textSize, color, z)
+	local l = Instance.new("TextLabel")
+	l.BackgroundTransparency, l.ZIndex = 1, z
+	l.Size, l.Position = size, pos
+	l.Font, l.Text, l.TextColor3 = Enum.Font.Bangers, text, color
+	l.TextScaled, l.TextWrapped = true, true
+	l.TextStrokeTransparency, l.TextStrokeColor3 = 0, Color3.new(0, 0, 0)
+	Instance.new("UITextSizeConstraint", l).MaxTextSize = textSize
+	l.Parent = parent
+	return l
+end
+
+function HUD.slot(name, slot, text, glyph, accent)
+	local btn = Instance.new("TextButton")
+	btn.Name = name
+	btn.Size = UDim2.fromOffset(HUD.SIZE, HUD.SIZE)
+	btn.AnchorPoint = Vector2.new(0.5, 0.5)
+	btn.Position = UDim2.new(0.5, (slot - (HUD.COUNT + 1) / 2) * HUD.GAP, 0.5, 0)
+	btn.BackgroundColor3 = Color3.new(1, 1, 1)
+	btn.AutoButtonColor = false
+	btn.Text, btn.TextTransparency = text, 1
+	Instance.new("UICorner", btn).CornerRadius = UDim.new(0, 6)
+
+	local grad = Instance.new("UIGradient", btn)
+	grad.Rotation = 90
+	grad.Color = ColorSequence.new({
+		ColorSequenceKeypoint.new(0, Color3.fromRGB(92, 70, 8)),
+		ColorSequenceKeypoint.new(0.55, Color3.fromRGB(28, 22, 10)),
+		ColorSequenceKeypoint.new(1, Color3.fromRGB(10, 26, 16)),
+	})
+
+	local stroke = Instance.new("UIStroke", btn)
+	stroke.Color, stroke.Thickness = accent or HUD.GOLD, 3
+	stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+
+	HUD.label(btn, glyph, UDim2.fromScale(0.84, 0.5), UDim2.fromScale(0.08, 0.15), 30, HUD.GOLD, 2)
+
+	-- moldura interna verde e coracao (o emblema do DIO)
+	local inner = Instance.new("Frame")
+	inner.Name, inner.BackgroundTransparency, inner.ZIndex = "Inner", 1, 4
+	inner.Size, inner.Position = UDim2.new(1, -8, 1, -8), UDim2.fromOffset(4, 4)
+	Instance.new("UICorner", inner).CornerRadius = UDim.new(0, 4)
+	local innerStroke = Instance.new("UIStroke", inner)
+	innerStroke.Color, innerStroke.Thickness, innerStroke.Transparency = HUD.GREEN, 1, 0.35
+	inner.Parent = btn
+	HUD.label(btn, "\u{2665}", UDim2.fromOffset(16, 16), UDim2.new(1, -19, 0, 3), 16, HUD.GREEN, 6)
+	HUD.label(btn, tostring(slot), UDim2.fromOffset(16, 18), UDim2.fromOffset(4, 1), 17, HUD.GOLD, 6)
+
+	local lbl = HUD.label(btn, text, UDim2.fromScale(0.92, 0.3), UDim2.fromScale(0.04, 0.68), 16, Color3.new(1, 1, 1), 6)
+	lbl.Name = "Lbl"
+	btn:GetPropertyChangedSignal("Text"):Connect(function() lbl.Text = btn.Text end)
+
+	Instance.new("UIScale", btn).Name = "Press"
+	btn.Parent = HUD.bar
+	return btn, stroke
+end
+
+function HUD.pop(btn, from)
+	local sc = btn:FindFirstChild("Press")
+	sc.Scale = from
+	TweenService:Create(sc, TweenInfo.new(0.25, Enum.EasingStyle.Back), {Scale = 1}):Play()
+end
+
+function HUD.show(btn, on)
+	btn.Visible = on
+	if on then HUD.pop(btn, 0.3) end
+end
+
+function HUD.press(btn, isLocked)
+	btn.InputBegan:Connect(function(input)
+		local kind = input.UserInputType
+		if kind ~= Enum.UserInputType.MouseButton1 and kind ~= Enum.UserInputType.Touch then return end
+		if isLocked and isLocked() then
+			btn.Rotation = -7
+			TweenService:Create(btn, TweenInfo.new(0.3, Enum.EasingStyle.Elastic), {Rotation = 0}):Play()
+			return
+		end
+		HUD.pop(btn, 0.82)
+	end)
+end
+
+-- veu de cooldown descendo + contagem no meio do slot
+function HUD.cooldown(btn, duration)
+	local old = HUD.veils[btn]
+	if old then old:Destroy() end
+
+	local holder = Instance.new("Frame")
+	holder.Name, holder.BackgroundTransparency, holder.ZIndex = "Veil", 1, 5
+	holder.Size = UDim2.fromScale(1, 1)
+	holder.Parent = btn
+	HUD.veils[btn] = holder
+
+	local f = Instance.new("Frame")
+	f.BorderSizePixel, f.ZIndex = 0, 5
+	f.BackgroundColor3, f.BackgroundTransparency = HUD.GOLD, 0.6
+	f.AnchorPoint, f.Position, f.Size = Vector2.new(0, 1), UDim2.fromScale(0, 1), UDim2.fromScale(1, 1)
+	f.Parent = holder
+	TweenService:Create(f, TweenInfo.new(duration, Enum.EasingStyle.Linear), {Size = UDim2.fromScale(1, 0)}):Play()
+
+	local count = HUD.label(holder, "", UDim2.fromScale(0.8, 0.44), UDim2.fromScale(0.1, 0.2), 28, Color3.new(1, 1, 1), 7)
+	task.spawn(function()
+		local finish = os.clock() + duration
+		while holder.Parent and os.clock() < finish do
+			count.Text = string.format("%.1f", finish - os.clock())
+			task.wait(0.1)
+		end
+		holder:Destroy()
+		if HUD.veils[btn] == holder then
+			HUD.veils[btn] = nil
+			if btn.Parent then HUD.pop(btn, 1.15) end
+		end
+	end)
+end
+
+local activateBtn, actStroke = HUD.slot("ActivateBtn", 1, "Show", "世界")
+local barragemBtn, barragemStroke = HUD.slot("BarragemBtn", 2, "Muda", "無駄")
+local knifeBtn, knifeStroke = HUD.slot("KnifeBtn", 3, "Knife", "ナイフ")
+local tsBtn, tsStroke = HUD.slot("TimeStopBtn", 4, "Za Warudo", "時")
+local roadBtn, roadStroke = HUD.slot("RoadRollerBtn", 5, "Roller", "ロード", HUD.PURPLE)
 
 barragemBtn.Visible = false
-barragemBtn.Position = ACTIVATE_POS
-barragemBtn.Size = UDim2.fromOffset(0, 0)
-knifeBtn.Visible = true
 roadBtn.Visible = false
-roadBtn.Position = TS_POS
-roadBtn.Size = UDim2.fromOffset(0, 0)
 
-local function updateIconState(icon, isActive)
-	if not icon then return end
-	icon.ImageColor3 = isActive and Color3.fromRGB(128, 128, 128) or Color3.fromRGB(255, 255, 255)
-end
-
-updateIconState(tsIcon, false)
-updateIconState(standIcon, false)
-updateIconState(knifeIcon, false)
-
-local function updateKnifePosition(isActive)
-	if isActive then
-		TweenService:Create(knifeBtn, TweenInfo.new(0.35, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {
-			Position = UDim2.new(0.7, 0, 0.79, 0), 
-			Size = UDim2.fromOffset(70, 70)
-		}):Play()
-	else
-		TweenService:Create(knifeBtn, TweenInfo.new(0.35, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {
-		    Position = KNIFE_POS_OFF, 
-			Size = UDim2.fromOffset(80, 80)
+-- ゴゴゴ flutuando sobre a hotbar enquanto o Stand esta ativo
+do
+	local marks = {}
+	for i = 1, 3 do
+		local m = HUD.label(HUD.bar, "ゴ", UDim2.fromOffset(34, 34), UDim2.fromOffset((i - 1) * 27, -30 - i * 8), 20 + i * 4, HUD.PURPLE, 2)
+		m.Rotation, m.Visible = -16 + i * 6, false
+		marks[i] = m
+		TweenService:Create(m, TweenInfo.new(0.55, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true, i * 0.15), {
+			Position = m.Position - UDim2.fromOffset(0, 7),
 		}):Play()
 	end
-end
-
-local function playAnim(target, animId, speed, looped, priority)
-    if not target or not target.Parent then return end
-    local a = Instance.new("Animation")
-    a.AnimationId = animId
-    local track = target:LoadAnimation(a)
-    
-    track.Looped = (looped == true)
-    
-    if priority then track.Priority = priority end
-    
-    track:Play()
-    if speed then track:AdjustSpeed(speed) end
-    
-    return track
+	activateBtn:GetPropertyChangedSignal("Text"):Connect(function()
+		for _, m in ipairs(marks) do m.Visible = activateBtn.Text == "Rest" end
+	end)
 end
 
 -- ============================================================
@@ -2512,49 +1980,97 @@ local KNIFE_PLAYER_FRAMES = {
 -- STAND (The World): abre os dois braços em "V" com as facas, arqueado,
 -- depois cruza e dispara direita -> esquerda em sequência, freeze e relaxa.
 local KNIFE_STAND_FRAMES = {
-    -- guarda
-    { t = 0.00, crouch = 0.10,
-      waist = V3d(-10, 0, 0),   neck = V3d(8, 0, 0),
-      rsh = V3d(20, 0, 16),     rel = V3d(60, 0, 0),
-      lsh = V3d(20, 0, -16),    lel = V3d(60, 0, 0),
-      rh = V3d(-14, 0, 8),      rk = V3d(-22, 0, 0),
-      lh = V3d(26, 0, -8),      lk = V3d(-36, 0, 0) },
-    -- ANTECIPAÇÃO: braços escancarados, peito aberto, cabeça erguida
-    { t = 0.22, hold = true, crouch = 0.06,
-      waist = V3d(16, 0, 0),    neck = V3d(14, 0, 0),
-      rsh = V3d(8, 0, 98),      rel = V3d(14, 0, 0),   rwr = V3d(-10, 0, 0),
-      lsh = V3d(8, 0, -98),     lel = V3d(14, 0, 0),   lwr = V3d(-10, 0, 0),
-      rh = V3d(-8, 0, 16),      rk = V3d(-12, 0, 0),
-      lh = V3d(8, 0, -16),      lk = V3d(-12, 0, 0) },
-    -- 1ª faca: direita varre pra frente
-    { t = 0.30, crouch = 0.22,
-      waist = V3d(-26, 38, 0),  neck = V3d(8, -30, 0),
-      rsh = V3d(104, 0, -22),   rel = V3d(4, 0, 0),    rwr = V3d(-40, 0, 0),
-      lsh = V3d(25, 0, -70),    lel = V3d(20, 0, 0),
-      rh = V3d(-30, 0, 10),     rk = V3d(-10, 0, 0),
-      lh = V3d(44, 0, -10),     lk = V3d(-56, 0, 0) },
-    -- 2ª faca: tronco chicoteia pro outro lado, esquerda varre
-    { t = 0.38, crouch = 0.22,
-      waist = V3d(-26, -38, 0), neck = V3d(8, 30, 0),
-      rsh = V3d(20, 0, 66),     rel = V3d(40, 0, 0),
-      lsh = V3d(104, 0, 22),    lel = V3d(4, 0, 0),    lwr = V3d(-40, 0, 0),
-      rh = V3d(-30, 0, 10),     rk = V3d(-10, 0, 0),
-      lh = V3d(44, 0, -10),     lk = V3d(-56, 0, 0) },
-    -- IMPACTO: congela
-    { t = 0.52, crouch = 0.24,
-      waist = V3d(-30, -42, 0), neck = V3d(10, 34, 0),
-      rsh = V3d(16, 0, 70),     rel = V3d(44, 0, 0),
-      lsh = V3d(98, 0, 20),     lel = V3d(6, 0, 0),    lwr = V3d(-36, 0, 0),
-      rh = V3d(-32, 0, 10),     rk = V3d(-10, 0, 0),
-      lh = V3d(46, 0, -10),     lk = V3d(-58, 0, 0) },
-    -- relaxa com os braços levemente abertos
-    { t = 0.95, hold = true, crouch = 0.08,
-      waist = V3d(4, 0, 0),     neck = V3d(-4, 0, 0),
-      rsh = V3d(25, 0, 30),     rel = V3d(30, 0, 0),
-      lsh = V3d(25, 0, -30),    lel = V3d(30, 0, 0),
-      rh = V3d(-10, 0, 6),      rk = V3d(-16, 0, 0),
-      lh = V3d(16, 0, -6),      lk = V3d(-24, 0, 0) },
+    -- rh/lh descontam inclinação e giro do tronco: pés plantados
+    -- surge
+    { t = 0.00, crouch = 0.00, waist = V3d(0, 0, 0), neck = V3d(0, 0, 0),
+      rsh = V3d(12, 0, 18), lsh = V3d(12, 0, -18), rh = V3d(-8, 0, 5), lh = V3d(8, 0, -5) },
+    -- mergulha pra frente
+    { t = 0.16, crouch = 0.00, waist = V3d(-22, 0, 0), neck = V3d(16, 0, 0),
+      rsh = V3d(-35, 0, 30), lsh = V3d(-35, 0, -30), rh = V3d(-30, 0, 5), lh = V3d(-12, 0, -5) },
+    -- abre os braços, imponente
+    { t = 0.34, hold = true, crouch = 0.00, waist = V3d(14, 0, 0), neck = V3d(-6, 0, -8),
+      rsh = V3d(20, 0, 112), lsh = V3d(20, 0, -112), rh = V3d(-6, 0, 3), lh = V3d(-26, 0, -3) },
+    -- tensão: faca direita erguida
+    { t = 0.42, hold = true, crouch = 0.00, waist = V3d(16, -28, 0), neck = V3d(-6, 26, -8),
+      rsh = V3d(40, 0, 134), lsh = V3d(80, 0, -28), rh = V3d(-4, 0, 3), lh = V3d(-28, 0, -3) },
+    -- 1ª faca (estalo)
+    { t = 0.48, crouch = 0.00, waist = V3d(-8, 30, 0), neck = V3d(6, -28, 0),
+      rsh = V3d(94, 0, -10), lsh = V3d(12, 0, -82), rh = V3d(-30, 0, 4), lh = V3d(-8, 0, -4) },
+    -- carga esquerda
+    { t = 0.57, hold = true, crouch = 0.00, waist = V3d(6, 34, 0), neck = V3d(-2, -30, 6),
+      rsh = V3d(96, 0, -14), lsh = V3d(60, 0, -128), rh = V3d(-28, 0, 4), lh = V3d(-8, 0, -4) },
+    -- 2ª faca (estalo)
+    { t = 0.64, crouch = 0.00, waist = V3d(-10, -30, 0), neck = V3d(6, 28, 0),
+      rsh = V3d(12, 0, 82), lsh = V3d(94, 0, 10), rh = V3d(-8, 0, 4), lh = V3d(-30, 0, -4) },
+    -- segura o golpe
+    { t = 0.80, hold = true, crouch = 0.00, waist = V3d(-6, -34, 0), neck = V3d(2, 32, -6),
+      rsh = V3d(12, 0, 88), lsh = V3d(92, 0, 14), rh = V3d(-8, 0, 4), lh = V3d(-28, 0, -4) },
+    -- braços cruzados, queixo alto
+    { t = 1.02, hold = true, crouch = 0.00, waist = V3d(16, 0, 0), neck = V3d(-10, 0, 12),
+      rsh = V3d(62, 0, -52), lsh = V3d(74, 0, 52), rh = V3d(-4, 0, 2), lh = V3d(-24, 0, -2) },
+    -- encara
+    { t = 1.28, hold = true, crouch = 0.00, waist = V3d(16, 0, 0), neck = V3d(-10, 0, 12),
+      rsh = V3d(62, 0, -52), lsh = V3d(74, 0, 52), rh = V3d(-4, 0, 2), lh = V3d(-24, 0, -2) },
+    -- volta
+    { t = 1.50, hold = true, crouch = 0.00, waist = V3d(0, 0, 0), neck = V3d(0, 0, 0),
+      rsh = V3d(12, 0, 18), lsh = V3d(12, 0, -18), rh = V3d(-8, 0, 5), lh = V3d(8, 0, -5) },
 }
+
+-- camadas: atraso dos braços/cabeça e rebote em cada soltura
+function STAND_POSE.knifePose(frames, t, side)
+    local function at(lag) return spEvalFrames(frames, math.max(t - lag, 0)) end
+    local function spring(at0)
+        local d = t - at0
+        if d < 0 then return 0 end
+        return math.exp(-d * 9) * math.sin(d * 2 * math.pi * 4)
+    end
+    local B, A, N = at(0), at(0.012), at(0.035)
+    local s1, s2 = spring(0.48), spring(0.64)
+    local f = math.sin(t * 5)
+    return {
+        crouch = 0,
+        waist = B.waist + V3d(-6 * (s1 + s2), 0, 0),
+        neck = N.neck + V3d(6 * (s1 + s2), 0, 0),
+        rsh = A.rsh + V3d(f * 2, 0, 12 * (s1 + s2) + f * 3),
+        lsh = A.lsh + V3d(f * 2, 0, -12 * (s1 + s2) - f * 3),
+        rh = B.rh + V3d(math.sin(t * 5 - 1) * 4, 0, 0),
+        lh = B.lh + V3d(math.sin(t * 5 - 2) * 4, 0, 0),
+    }
+end
+
+-- trajetória de Stand: sobe flutuando, avança num rasante, coice em cada faca
+function STAND_POSE.knifeMove(t, side)
+    local function step(a, d) return spSmooth(math.clamp((t - a) / d, 0, 1)) end
+    local function kick(at) local d = t - at return d < 0 and 0 or math.exp(-d * 14) end
+    local back = step(1.2, 0.3)
+    local y = (1.4 * step(0, 0.3) + math.sin(t * 5) * 0.14) * (1 - back)
+    local z = -1.5 * step(0.02, 0.16) * (1 - back) + 0.5 * (kick(0.48) + kick(0.64))
+    return CFrame.new(0, y, z)
+end
+
+-- rastro dourado: cópia fantasma do Stand que some rápido
+function STAND_POSE.afterimage(model)
+    for _, p in ipairs(model:GetDescendants()) do
+        if p:IsA("BasePart") and p.Transparency < 1 then
+            local ok, c = pcall(p.Clone, p)
+            if ok and c then
+                for _, ch in ipairs(c:GetChildren()) do
+                    if not ch:IsA("SpecialMesh") then ch:Destroy() end
+                end
+                if c:IsA("MeshPart") then c.TextureID = "" end
+                local m = c:FindFirstChildOfClass("SpecialMesh")
+                if m then m.TextureId = "" end
+                c.Name = "CineFX"
+                c.Anchored, c.CanCollide, c.CanQuery, c.CanTouch = true, false, false, false
+                c.Material, c.Color, c.Transparency = Enum.Material.Neon, Color3.fromRGB(255, 200, 40), 0.6
+                c.CFrame = p.CFrame
+                c.Parent = workspace
+                TweenService:Create(c, TweenInfo.new(0.22), {Transparency = 1}):Play()
+                Debris:AddItem(c, 0.25)
+            end
+        end
+    end
+end
 for _, set in ipairs({ KNIFE_PLAYER_FRAMES, KNIFE_STAND_FRAMES }) do
     for _, f in ipairs(set) do
         if f.rh and f.rk then f.ra = spAnkle(f.rh, f.rk) end
@@ -2587,9 +2103,9 @@ local KNIFE_STAND_FRAMES_L = mirrorKnifeFrames(KNIFE_STAND_FRAMES)
 local KNIFE_ANIM = {
     Player = { frames = KNIFE_PLAYER_FRAMES,  release = { 0.28 },       total = 0.88 },
     -- Variant A: direita -> esquerda
-    Stand  = { frames = KNIFE_STAND_FRAMES,   release = { 0.29, 0.37 }, total = 0.95, leftFirst = false },
+    Stand  = { frames = KNIFE_STAND_FRAMES, release = { 0.48, 0.64 }, total = 1.50, leftFirst = false },
     -- Variant B: esquerda -> direita (espelhada)
-    StandL = { frames = KNIFE_STAND_FRAMES_L, release = { 0.29, 0.37 }, total = 0.95, leftFirst = true },
+    StandL = { frames = KNIFE_STAND_FRAMES_L, release = { 0.48, 0.64 }, total = 1.50, leftFirst = true },
 }
 
 -- Qual variant do Stand usar: "alternate" (A, B, A, B...) | "right" (sempre A) | "left" (sempre B)
@@ -2620,118 +2136,138 @@ end
 -- Tempos, distância e ângulos: NÃO calibrados no jogo, ajuste aqui.
 -- ============================================================
 STAND_POSE.TimeStop = {
-    SoundId        = "rbxassetid://119688469417636", -- som do Time Stop COM Stand (sem Stand continua o som atual)
-    ArriveTime     = 1.0,   -- o Stand termina de chegar na frente do boneco até esse instante (s)
-    FreezeTime     = 1.5,   -- instante em que o mundo congela = pico dos braços levantados (s)
-    FrontDistance  = 4.5,   -- distância do Stand à frente do boneco (studs)
-    FacePlayer     = false, -- false = o Stand olha pro mesmo lado que o boneco (não se vira pra você) | true = fica de frente pro boneco
-    Duration       = 5,     -- segundos ativo com Stand (conta depois do congelamento ativar por inteiro)
-    NormalDuration = 9,     -- segundos ativo sem Stand (idem)
-    ClimaxT        = 1.80,  -- instante (no tempo da pose) do pico dos braços levantados nos frames abaixo
-    total          = 3.95,  -- duração da pose no tempo da pose (real = total / velocidade)
+    SoundId        = "rbxassetid://119688469417636",
+    ArriveTime     = 0.26,
+    FreezeTime     = 0.7,   -- pico do estouro = mundo congela
+    SoundStart     = 0.94,  -- segundos pulados no começo do áudio (subir = som mais cedo)
+    ColorTime      = 0.56,  -- os braços começam a abrir = entram as cores e a onda de choque
+    FrontDistance  = 4.5,
+    FacePlayer     = false,
+    Duration       = 5,
+    NormalDuration = 9,
+    ClimaxT        = 0.70,
+    total          = 2.45,
+    -- rh/lh = ângulo das pernas no MUNDO; o avaliador desconta a inclinação do tronco
     frames = {
-        -- guarda (parecida com o idle pra entrada ser suave)
-        { t = 0.00, crouch = 0.08,
-          waist = V3d(-4, 0, 0),    neck = V3d(2, 0, 0),
-          rsh = V3d(12, 0, 14),     rel = V3d(24, 0, 0),
-          lsh = V3d(12, 0, -14),    lel = V3d(24, 0, 0),
-          rh = V3d(-10, 0, 6),      rk = V3d(-14, 0, 0),
-          lh = V3d(14, 0, -6),      lk = V3d(-20, 0, 0) },
-
-        -- AVANÇO (durante o dash): tronco inclinado pra frente, cabeça baixa, braços jogados pra trás, passada aberta
-        { t = 0.84, crouch = 0.30,
-          waist = V3d(-28, 0, 0),   neck = V3d(-12, 0, 0),
-          rsh = V3d(-34, 0, 18),    rel = V3d(40, 0, 0),   rwr = V3d(-8, 0, 0),
-          lsh = V3d(-34, 0, -18),   lel = V3d(40, 0, 0),   lwr = V3d(-8, 0, 0),
-          rh = V3d(-24, 0, 10),     rk = V3d(-38, 0, 0),
-          lh = V3d(28, 0, -10),     lk = V3d(-50, 0, 0) },
-
-        -- CHEGOU: levanta o tronco e os braços começam a subir
-        { t = 1.30, crouch = 0.14,
-          waist = V3d(6, 0, 0),     neck = V3d(6, 0, 0),
-          rsh = V3d(10, 0, 70),     rel = V3d(20, 0, 0),
-          lsh = V3d(10, 0, -70),    lel = V3d(20, 0, 0),
-          rh = V3d(-10, 0, 10),     rk = V3d(-14, 0, 0),
-          lh = V3d(12, 0, -10),     lk = V3d(-20, 0, 0) },
-
-        -- BRAÇOS LEVANTADOS (ClimaxT = o mundo congela aqui): peito arqueado, cabeça pra cima, braços bem abertos pra cima
-        { t = 1.80, crouch = 0.04,
-          waist = V3d(26, 0, 0),    neck = V3d(20, 0, 0),
-          rsh = V3d(14, 0, 148),    rel = V3d(8, 0, 0),    rwr = V3d(-14, 0, 0),
-          lsh = V3d(14, 0, -148),   lel = V3d(8, 0, 0),    lwr = V3d(-14, 0, 0),
-          rh = V3d(-8, 0, 16),      rk = V3d(-8, 0, 0),
-          lh = V3d(8, 0, -16),      lk = V3d(-8, 0, 0) },
-
-        -- ASSENTA: o impulso volta um pouco (follow-through)
-        { t = 2.15, crouch = 0.08,
-          waist = V3d(18, 0, 0),    neck = V3d(12, 0, 0),
-          rsh = V3d(12, 0, 128),    rel = V3d(14, 0, 0),   rwr = V3d(-10, 0, 0),
-          lsh = V3d(12, 0, -128),   lel = V3d(14, 0, 0),   lwr = V3d(-10, 0, 0),
-          rh = V3d(-10, 0, 14),     rk = V3d(-10, 0, 0),
-          lh = V3d(10, 0, -14),     lk = V3d(-10, 0, 0) },
-
-        -- GIRA E CRUZA: tronco gira, braço direito varre pra frente, esquerdo vem pro peito, afunda no afundo
-        { t = 2.55, crouch = 0.22,
-          waist = V3d(-12, 40, 0),  neck = V3d(6, -32, 0),
-          rsh = V3d(112, 0, -18),   rel = V3d(4, 0, 0),    rwr = V3d(-34, 0, 0),
-          lsh = V3d(38, 0, -32),    lel = V3d(104, 0, 0),
-          rh = V3d(-32, 0, 10),     rk = V3d(-8, 0, 0),
-          lh = V3d(48, 0, -8),      lk = V3d(-62, 0, 0) },
-
-        -- POSE DE APONTAR: vai um pouco além e segura
-        { t = 2.95, hold = true, crouch = 0.26,
-          waist = V3d(-18, 48, 0),  neck = V3d(8, -40, 0),
-          rsh = V3d(122, 0, -24),   rel = V3d(2, 0, 0),    rwr = V3d(-42, 0, 0),
-          lsh = V3d(34, 0, -36),    lel = V3d(110, 0, 0),
-          rh = V3d(-36, 0, 10),     rk = V3d(-6, 0, 0),
-          lh = V3d(52, 0, -8),      lk = V3d(-66, 0, 0) },
-
-        -- segura a pose um instante (mesma pose)
-        { t = 3.30, hold = true, crouch = 0.26,
-          waist = V3d(-18, 48, 0),  neck = V3d(8, -40, 0),
-          rsh = V3d(122, 0, -24),   rel = V3d(2, 0, 0),    rwr = V3d(-42, 0, 0),
-          lsh = V3d(34, 0, -36),    lel = V3d(110, 0, 0),
-          rh = V3d(-36, 0, 10),     rk = V3d(-6, 0, 0),
-          lh = V3d(52, 0, -8),      lk = V3d(-66, 0, 0) },
-
-        -- RELAXA: volta pros braços levemente abertos
-        { t = 3.95, hold = true, crouch = 0.08,
-          waist = V3d(2, 0, 0),     neck = V3d(-2, 0, 0),
-          rsh = V3d(22, 0, 26),     rel = V3d(28, 0, 0),
-          lsh = V3d(22, 0, -26),    lel = V3d(28, 0, 0),
-          rh = V3d(-10, 0, 6),      rk = V3d(-14, 0, 0),
-          lh = V3d(16, 0, -6),      lk = V3d(-22, 0, 0) },
+        { t = 0.00, crouch = 0.05, waist = V3d(-4, 0, 0), neck = V3d(2, 0, 0),
+          rsh = V3d(12, 0, 14), lsh = V3d(12, 0, -14), rh = V3d(-8, 0, 5), lh = V3d(10, 0, -5) },
+        { t = 0.13, crouch = 0.18, waist = V3d(-42, 18, -14), neck = V3d(28, -12, 8),
+          rsh = V3d(-70, 0, 30), lsh = V3d(-40, 0, -18), rh = V3d(-44, 0, 6), lh = V3d(38, 0, -6) },
+        { t = 0.32, crouch = 0.36, waist = V3d(-22, -28, 6), neck = V3d(-8, 24, 0),
+          rsh = V3d(70, 0, -42), lsh = V3d(58, 0, 40), rh = V3d(-24, 0, 16), lh = V3d(28, 0, -14) },
+        { t = 0.54, hold = true, crouch = 0.48, waist = V3d(-36, -46, 8), neck = V3d(-24, 38, -6),
+          rsh = V3d(92, 0, -62), lsh = V3d(78, 0, 60), rh = V3d(-30, 0, 20), lh = V3d(34, 0, -20) },
+        { t = 0.70, hold = true, crouch = 0.00, waist = V3d(32, 8, 0), neck = V3d(30, -6, 0),
+          rsh = V3d(24, 0, 158), lsh = V3d(24, 0, -158), rh = V3d(-4, 0, 28), lh = V3d(6, 0, -28) },
+        { t = 0.88, crouch = 0.10, waist = V3d(12, 2, 0), neck = V3d(8, 0, 0),
+          rsh = V3d(2, 0, 108), lsh = V3d(2, 0, -108), rh = V3d(-10, 0, 20), lh = V3d(12, 0, -20) },
+        { t = 1.06, crouch = 0.04, waist = V3d(22, -4, 0), neck = V3d(18, 4, 0),
+          rsh = V3d(14, 0, 136), lsh = V3d(14, 0, -136), rh = V3d(-8, 0, 22), lh = V3d(8, 0, -22) },
+        { t = 1.30, crouch = 0.08, waist = V3d(16, -10, 0), neck = V3d(14, 8, 0),
+          rsh = V3d(10, 0, 122), lsh = V3d(10, 0, -122), rh = V3d(-8, 0, 19), lh = V3d(8, 0, -19) },
+        { t = 1.46, hold = true, crouch = 0.30, waist = V3d(-14, -44, 6), neck = V3d(0, 34, 0),
+          rsh = V3d(-30, 0, 40), lsh = V3d(70, 0, 48), rh = V3d(-22, 0, 14), lh = V3d(24, 0, -14) },
+        { t = 1.60, crouch = 0.22, waist = V3d(-12, 58, -6), neck = V3d(10, -50, 4),
+          rsh = V3d(128, 0, -22), lsh = V3d(-44, 0, -48), rh = V3d(-32, 0, 12), lh = V3d(38, 0, -10) },
+        { t = 1.76, crouch = 0.24, waist = V3d(-8, 40, -3), neck = V3d(5, -35, 0),
+          rsh = V3d(104, 0, -10), lsh = V3d(-20, 0, -36), rh = V3d(-26, 0, 12), lh = V3d(30, 0, -10) },
+        { t = 2.15, hold = true, crouch = 0.22, waist = V3d(-6, 36, 0), neck = V3d(5, -31, 0),
+          rsh = V3d(100, 0, -12), lsh = V3d(-16, 0, -34), rh = V3d(-24, 0, 12), lh = V3d(28, 0, -10) },
+        { t = 2.45, hold = true, crouch = 0.08, waist = V3d(0, 0, 0), neck = V3d(0, 0, 0),
+          rsh = V3d(22, 0, 26), lsh = V3d(22, 0, -26), rh = V3d(-8, 0, 6), lh = V3d(10, 0, -6) },
     },
 }
-for _, f in ipairs(STAND_POSE.TimeStop.frames) do
-    if f.rh and f.rk then f.ra = spAnkle(f.rh, f.rk) end
-    if f.lh and f.lk then f.la = spAnkle(f.lh, f.lk) end
+
+-- pré-carrega o áudio pra não atrasar no primeiro uso
+task.spawn(function()
+    local snd = Instance.new("Sound")
+    snd.SoundId = STAND_POSE.TimeStop.SoundId
+    pcall(function() game:GetService("ContentProvider"):PreloadAsync({snd}) end)
+    snd:Destroy()
+end)
+
+-- mola amortecida depois de um impacto
+function STAND_POSE.tsSpring(t, at)
+    local d = t - at
+    if d < 0 then return 0 end
+    return math.exp(-d * 5.5) * math.sin(d * 2 * math.pi * 3.2)
+end
+
+function STAND_POSE.tsStep(a, b, t) -- smoothstep de a até a+b
+    return spSmooth(math.clamp((t - a) / b, 0, 1))
+end
+
+-- camadas por cima da spline: atraso entre membros, rebote, tremor na carga e balanço
+function STAND_POSE.tsPose(t)
+    local f = STAND_POSE.TimeStop.frames
+    local S, spring, step = math.sin, STAND_POSE.tsSpring, STAND_POSE.tsStep
+    local function at(lag) return spEvalFrames(f, math.max(t - lag, 0)) end
+    local B, R, L, N, G = at(0), at(0.03), at(0.05), at(0.065), at(0.02)
+    local s  = spring(t, 0.70) + spring(t, 1.60) * 0.6
+    local s2 = spring(t - 0.05, 0.70) + spring(t - 0.05, 1.60) * 0.6
+    local tr = step(0.3, 0.2, t) * (1 - step(0.56, 0.08, t)) * S(t * 78)
+    local id = step(0.9, 0.3, t) * (1 - step(2.15, 0.3, t))
+
+    local waist = B.waist + V3d(9 * s + tr * 2 + S(t * 5) * 1.5 * id, tr * 2.5, S(t * 3.1) * 3 * id)
+    return {
+        crouch = B.crouch + 0.09 * s,
+        waist = waist,
+        neck = N.neck + V3d(-11 * s2 + tr * 3, 0, S(t * 3.1 - 0.6) * 4 * id),
+        rsh = R.rsh + V3d(tr * 5 + S(t * 5 - 0.7) * 4 * id, 0, 16 * s2 + S(t * 4.2) * 4 * id),
+        lsh = L.lsh + V3d(-tr * 5 + S(t * 5 - 1.3) * 4 * id, 0, -16 * s2 - S(t * 4.2 - 0.8) * 4 * id),
+        rh = V3d(G.rh.X - waist.X, 0, G.rh.Z + S(t * 4) * 2 * id),
+        lh = V3d(G.lh.X - waist.X, 0, G.lh.Z - S(t * 4 - 1) * 2 * id),
+    }
+end
+
+-- trajetória: devolve o alpha da chegada (com passada do ponto) e o offset no espaço do boneco
+function STAND_POSE.tsMove(t, a)
+    local step = STAND_POSE.tsStep
+    local c = a - 1
+    local e = 1 + 2.2 * c ^ 3 + 1.2 * c ^ 2
+    local arc = math.sin(math.pi * a)
+    local rise  = step(0.62, 0.1, t) * (1 - step(2.1, 0.35, t))
+    local coil  = step(0.28, 0.25, t) * (1 - step(0.6, 0.08, t))
+    local lunge = step(1.5, 0.1, t) * (1 - step(2.1, 0.35, t))
+    local y = arc * 0.6 - 0.5 * coil + rise * (1.1 + math.sin((t - 0.62) * 4) * 0.18) + STAND_POSE.tsSpring(t, 0.7) * 0.45
+    return e, Vector3.new(arc * 2.4, y, coil * 0.6 - lunge * 0.9)
+end
+
+-- 🧍 animação do JOGADOR (restaurada da versão antiga). No R6 nenhuma animação é aplicada no boneco.
+STAND_POSE.PlayerAnims = {
+    TimeStop = "rbxassetid://97640991968989",
+    TimeStopVariant = "rbxassetid://102345422749885",
+    Barrage = "rbxassetid://105746954691593",
+}
+
+function STAND_POSE.playerAnim(animId, speed, looped)
+    if not hum or not hum.Parent or hum.RigType == Enum.HumanoidRigType.R6 then return nil end
+    local a = Instance.new("Animation")
+    a.AnimationId = animId
+    local track = hum:LoadAnimation(a)
+    track.Looped = (looped == true)
+    track.Priority = Enum.AnimationPriority.Action
+    track:Play()
+    track:AdjustSpeed(speed)
+    return track
 end
 
 -- Devolve true se o Stand assumiu o Time Stop (aí o boneco NÃO anima e vale o som/duração do Stand).
--- Sem Stand ativo devolve false e o boneco faz tudo como antes.
 function STAND_POSE.playTimeStop()
     local cfg = STAND_POSE.TimeStop
     local stand = currentStand
     if not (isStandActive and stand and stand.Parent) then return false end
-    if isAttacking then return true end -- Stand ocupado (barragem/faca): sem pose nova, mas o Time Stop continua sendo do Stand
+    if isAttacking then return true end
 
-    local sHum = stand:FindFirstChildOfClass("Humanoid")
     local sRoot = stand:FindFirstChild("HumanoidRootPart")
     local root = character and character:FindFirstChild("HumanoidRootPart")
     local speed = cfg.ClimaxT / math.max(cfg.FreezeTime, 0.1)
     local realTotal = cfg.total / speed
 
-    isAttacking = true -- o seguidor normal do Stand fica parado enquanto a animação roda
-    if idleTrack and idleTrack.IsPlaying then idleTrack:Stop(0.1) end
+    isAttacking = true
 
-    local poseOk = StandPose.start(stand, function(t)
-        local pose = spEvalFrames(cfg.frames, t * speed)
-        -- respiração leve por cima, pra pose segurada não ficar morta
-        local br = math.sin(t * 6)
-        pose.waist = (pose.waist or ZERO3) + V3d(br * 1.0, 0, 0)
-        pose.neck = (pose.neck or ZERO3) + V3d(-br * 0.8, 0, 0)
-        return pose
+    local poseOk = STAND_POSE.anim.play("tempo") or StandPose.start(stand, function(t)
+        return STAND_POSE.tsPose(math.min(t * speed, cfg.total))
     end)
     if not poseOk then
         isAttacking = false
@@ -2739,39 +2275,44 @@ function STAND_POSE.playTimeStop()
         return true
     end
 
-    -- Stand vai pra frente do boneco (ease-out forte: arranca rápido e assenta), e fica colado na frente até o fim
     STAND_POSE.tsToken = (STAND_POSE.tsToken or 0) + 1
     local token = STAND_POSE.tsToken
     local conn
     if sRoot and root then
         local t0 = os.clock()
         local startCF = sRoot.CFrame
+        local startRel = root.CFrame:ToObjectSpace(startCF)
         conn = RunService.RenderStepped:Connect(function()
             if STAND_POSE.tsToken ~= token or currentStand ~= stand or not (sRoot.Parent and root.Parent) then
                 conn:Disconnect()
                 return
             end
-            local a = math.clamp((os.clock() - t0) / math.max(cfg.ArriveTime, 0.05), 0, 1)
-            local e = 1 - (1 - a) ^ 4
+            local t = os.clock() - t0
+            local a = math.clamp(t / math.max(cfg.ArriveTime, 0.05), 0, 1)
+            local e, off = STAND_POSE.tsMove(t * speed, a)
             local pos = (root.CFrame * CFrame.new(0, STAND_OFFSET.Y, -cfg.FrontDistance)).Position
-            local goal
+            local goalRot = root.CFrame - root.CFrame.Position
             if cfg.FacePlayer then
-                goal = CFrame.lookAt(pos, Vector3.new(root.Position.X, pos.Y, root.Position.Z))
-            else
-                goal = CFrame.new(pos) * (root.CFrame - root.CFrame.Position)
+                local look = CFrame.lookAt(pos, Vector3.new(root.Position.X, pos.Y, root.Position.Z))
+                goalRot = look - look.Position
             end
-            sRoot.CFrame = startCF:Lerp(goal, e)
+            local rot = (startCF - startCF.Position):Lerp(goalRot, a)
+            sRoot.CFrame = CFrame.new((root.CFrame * startRel).Position:Lerp(pos, e) + root.CFrame:VectorToWorldSpace(off)) * rot
         end)
     end
 
+    -- segundo impacto: o golpe apontando
+    task.delay(1.6 / speed, function()
+        if STAND_POSE.tsToken == token and isTimeStopped then cameraShake(0.3, 1.5) end
+    end)
+
     task.delay(realTotal, function()
+        if STAND_POSE.tsToken ~= token then return end
         if conn then conn:Disconnect() end
+        STAND_POSE.anim.play(nil)
         StandPose.stop(STAND_POSE.FadeOut)
         if currentStand == stand then
-            if stand.Parent and sHum and sHum.Parent then
-                idleTrack = playAnim(sHum, ASSETS.STAND_IDLE, 1, true, Enum.AnimationPriority.Idle)
-            end
-            isAttacking = false -- o seguidor normal traz o Stand de volta pro lado do boneco
+            isAttacking = false
         end
     end)
     return true
@@ -2780,101 +2321,906 @@ end
 -- ==================== NOVA FUNÇÃO GET STAND MODEL (IGNORA APENAS ACESSÓRIOS DO SCRIPT) ====================
 local ACCESSORY_TAG = "DioAccessory"  -- Mesma tag do script de acessórios
 
--- ==================== ACESSÓRIOS DO STAND (cabeça + roupa 3D) ====================
--- Carregados UMA vez em segundo plano; cada Stand novo recebe um clone.
-local STAND_ASSETS = {
-    { Name = "Acessório de cabeça", Id = 126332439876531 },
-    { Name = "Acessório de costas", Id = 74862529634666 },
-    { Name = "Roupa 3D",            Id = 116073390598290 },
-}
-local standAssetTemplates = {}               -- [indice] = { Instance, ... } já limpos de scripts
-local standAssetsPending = #STAND_ASSETS
+-- ================= ANIMAÇÃO + EDITOR DO STAND (sistema do King Crimson, R6) =================
+-- Sem IDs: tudo é keyframe aplicado no C0. Campos ficam em STAND_POSE.anim (não gasta locals do chunk).
+;(function()
+    local UIS = game:GetService("UserInputService")
+    local Http = game:GetService("HttpService")
+    local FILE = "TheWorldR6_anim.json"
+    local PARTS_UI = {
+        {"Neck", "Cabeça", "neck"}, {"Root", "Torso", "root"}, {"LA", "Braço E", "lsh"},
+        {"RA", "Braço D", "rsh"}, {"LL", "Perna E", "lh"}, {"RL", "Perna D", "rh"},
+    }
+    local MODES = {{"idle", "Idle"}, {"walk", "Mover"}, {"muda", "Muda"}, {"faca", "Faca"}, {"tempo", "Tempo"}}
+    local LOOP = {idle = true, walk = true, muda = true} -- faca/tempo tocam 1x e seguram o último quadro
 
-for index, info in ipairs(STAND_ASSETS) do
-    task.spawn(function()
-        local ok, objects = pcall(function()
-            return game:GetObjects("rbxassetid://" .. info.Id)
-        end)
-        if ok and objects and #objects > 0 then
-            for _, obj in ipairs(objects) do
-                for _, d in ipairs(obj:GetDescendants()) do
-                    if d:IsA("LuaSourceContainer") then d:Destroy() end
-                end
-                if obj:IsA("LuaSourceContainer") then
-                    obj:Destroy()
+    -- quadro: {t = segundos até o próximo, j = {junta = {rx, ry, rz (graus), px, py, pz}}}
+    local function frame(t, pose)
+        local f = {t = t, j = {}}
+        for _, p in ipairs(PARTS_UI) do
+            local v = pose[p[1]] or {}
+            f.j[p[1]] = {v[1] or 0, v[2] or 0, v[3] or 0, v[4] or 0, v[5] or 0, v[6] or 0}
+        end
+        return f
+    end
+
+    -- braço/perna D: Z+ = frente, X+ = pra dentro | braço/perna E: Z- = frente, X+ = pra dentro
+    -- torso: X+ = inclina pra frente, Z = giro
+    local guard = {Neck = {-4, 0, 0}, RA = {32, 0, 68, -0.2, 0, 0}, LA = {32, 0, -52, 0.2, -0.2, 0}, RL = {-6, 0, 4}, LL = {-6, 0, -8}}
+    local anims = {
+        idle = {frame(1.5, {
+            Root = {2, -13, 0},
+            Neck = {25, 8, -18, 0, 0.1, -0.2},
+            RA = {32, -26, 98, -0.2, 0, 0.4},
+            LA = {-33, -28, -104, 0.05, 0, -1},
+            RL = {-15, -23, -18, 0.2, 0.45, -0.45},
+            LL = {-6, -4, 50, 0, 0.15, -0.4},
+        })},
+        walk = {frame(1, {Root = {24, 0, 0}, Neck = {-16, 0, 0}, RA = {-18, 0, -30}, LA = {-18, 0, 30}, RL = {0, 0, -28}, LL = {0, 0, -10}})},
+        muda = {
+            frame(0.07, {Root = {14, 0, 24}, Neck = {-8, 0, -20}, RA = {12, 0, 95, 0, 0, -0.5}, LA = {0, 0, -20}, RL = {0, 0, -16}, LL = {0, 0, -30}}),
+            frame(0.07, {Root = {14, 0, -24}, Neck = {-8, 0, 20}, RA = {0, 0, 20}, LA = {12, 0, -95, 0, 0, -0.5}, RL = {0, 0, -16}, LL = {0, 0, -30}}),
+        },
+        faca = {
+            frame(0.25, guard),
+            frame(0.12, {Root = {-8, 0, -30}, Neck = {0, 0, 26}, RA = {-30, 0, -60}, LA = {20, 0, -60}}),
+            frame(0.3, {Root = {16, 0, 30}, Neck = {-6, 0, -26}, RA = {8, 0, 105}, LA = {-20, 0, 20}}),
+        },
+        tempo = {
+            frame(0.8, guard),
+            frame(0.7, {Root = {26, 0, 0}, Neck = {-14, 0, 0}, RA = {-10, 0, -35}, LA = {-10, 0, 35}}),
+            frame(1.4, {Root = {-20, 0, 0}, Neck = {-18, 0, 0}, RA = {-148, 0, 14}, LA = {-148, 0, -14}, RL = {-14, 0, 0}, LL = {-14, 0, 0}}),
+            frame(1, {Root = {16, 0, 40}, Neck = {-6, 0, -34}, RA = {-14, 0, 112}, LA = {40, 0, -45}}),
+        },
+    }
+    -- ligado = o jogo usa a animação do editor; desligado = pose procedural original (idle/mover sempre ligados)
+    local enabled = {muda = false, faca = false, tempo = false}
+
+    local function validList(list)
+        if type(list) ~= "table" or #list == 0 then return false end
+        for _, f in ipairs(list) do
+            if type(f) ~= "table" or type(f.t) ~= "number" or f.t <= 0 or type(f.j) ~= "table" then return false end
+            for _, p in ipairs(PARTS_UI) do
+                local v = f.j[p[1]]
+                if type(v) ~= "table" then return false end
+                for i = 1, 6 do
+                    if type(v[i]) ~= "number" then return false end
                 end
             end
-            standAssetTemplates[index] = objects
-        else
-            warn("❌ Não consegui carregar " .. info.Name .. " (id " .. info.Id .. "): " .. tostring(objects))
         end
-        standAssetsPending -= 1
+        return true
+    end
+
+    -- aceita o arquivo inteiro ou só parte dele (ex.: o "idle" exportado do King Crimson)
+    local function decode(text)
+        local ok, data = pcall(Http.JSONDecode, Http, text)
+        if not ok or type(data) ~= "table" then return false end
+        local got = false
+        for _, m in ipairs(MODES) do
+            if validList(data[m[1]]) then anims[m[1]] = data[m[1]]; got = true end
+        end
+        if got and type(data.enabled) == "table" then
+            for k in pairs(enabled) do enabled[k] = data.enabled[k] == true end
+        end
+        return got
+    end
+    local function encode()
+        local data = {enabled = enabled, idleRev = 2}
+        for _, m in ipairs(MODES) do data[m[1]] = anims[m[1]] end
+        return Http:JSONEncode(data)
+    end
+    local newIdle = anims.idle
+    pcall(function()
+        if readfile and isfile and isfile(FILE) then
+            local text = readfile(FILE)
+            decode(text)
+            -- arquivo salvo antes desta pose não sobrescreve o idle novo
+            local ok, data = pcall(Http.JSONDecode, Http, text)
+            if not (ok and type(data) == "table" and data.idleRev == 2) then anims.idle = newIdle end
+        end
     end)
-end
 
-local function standAddAccessory(model, sHum, accessory)
-    for _, d in ipairs(accessory:GetDescendants()) do
-        if d:IsA("BasePart") and d.Transparency > 0 then
-            d:SetAttribute("StandBaseTransparency", d.Transparency)
+    local joints, boundModel
+    local mode, index, part, kind = "idle", 1, "Neck", 1 -- kind 1 = rotação, 4 = posição
+    local open, playing = false, false
+    local clock, action, actionClock = 0, nil, 0
+    local api = {walking = false}
+    STAND_POSE.anim = api
+
+    function api.bind(model)
+        local J = spJoints(model)
+        joints, boundModel = {}, model
+        for _, p in ipairs(PARTS_UI) do
+            local m = J[p[3]]
+            if m then
+                if not SP_BASE_C0[m] then SP_BASE_C0[m] = spGetC0(m) end -- mesma base do StandPose
+                joints[p[1]] = {m = m, base = SP_BASE_C0[m]}
+            end
         end
     end
-    local ok, err = pcall(function() sHum:AddAccessory(accessory) end)
-    if not ok then
-        warn("❌ AddAccessory falhou (" .. accessory.Name .. "): " .. tostring(err))
-        accessory:Destroy()
-    end
-end
 
-local function attachStandAssets(model)
-    local sHum = model:FindFirstChildOfClass("Humanoid")
-    if not sHum then return end
-
-    -- espera o carregamento inicial (máx. 8s) sem travar quem chamou além disso
-    local deadline = os.clock() + 8
-    while standAssetsPending > 0 and os.clock() < deadline do
-        task.wait(0.1)
+    -- true = a ação vai tocar a animação do editor (não precisa da pose procedural)
+    function api.play(name)
+        if name and enabled[name] then
+            StandPose.stopNow()
+            action, actionClock = name, 0
+            return true
+        end
+        action = nil
+        return false
     end
 
-    for index, info in ipairs(STAND_ASSETS) do
-        local templates = standAssetTemplates[index]
-        if templates then
-            local attached = 0
-            for _, template in ipairs(templates) do
-                local obj = template:Clone()
-                if obj:IsA("Accessory") then
-                    standAddAccessory(model, sHum, obj)
-                    attached += 1
-                elseif obj:IsA("Shirt") or obj:IsA("Pants") or obj:IsA("ShirtGraphic") then
-                    for _, old in ipairs(model:GetChildren()) do
-                        if old.ClassName == obj.ClassName then old:Destroy() end
+    -- movimento vivo somado por cima do idle/mover
+    -- respiração assimétrica + troca de peso + membros atrasados + deriva com noise
+    local function sway()
+        local t = os.clock()
+        local k = api.walking and 0.45 or 1
+        local function breath(delay)
+            local p = t * 1.7 - delay
+            return math.sin(p + 0.35 * math.sin(p))
+        end
+        local function shift(delay) return math.sin(t * 0.8 - delay) end
+        local function drift(seed, speed) return 2 * math.noise(t * speed, seed) end
+        local function joint(rx, ry, rz, px, py, pz)
+            return {rx * k, ry * k, rz * k, (px or 0) * k, (py or 0) * k, (pz or 0) * k}
+        end
+        return {
+            Root = joint(2.2 * breath(0) + drift(3.1, 0.3), 3 * shift(0), 3.5 * math.sin(t * 0.45) + 2 * drift(5.3, 0.2),
+                0.09 * shift(0), 0.07 * breath(1.2), 0.06 * math.sin(t * 0.55)),
+            Neck = joint(2.5 * breath(0.9) + 2 * drift(7.7, 0.35), -2.5 * shift(0.6), 10 * drift(1.7, 0.25) - 2.5 * math.sin(t * 0.45 - 0.7)),
+            RA = joint(-4.5 * breath(0.4) + 3 * drift(11.2, 0.4), 3 * drift(13.4, 0.3), 5 * shift(0.9) + 3 * drift(2.2, 0.45), 0, 0.05 * breath(0.25)),
+            LA = joint(-4.5 * breath(0.7) + 3 * drift(17.6, 0.4), 3 * drift(19.8, 0.3), -5 * shift(1.3) + 3 * drift(4.4, 0.45), 0, 0.05 * breath(0.55)),
+            RL = joint(1.5 * drift(23.3, 0.3), -3 * shift(0.3), 3 * shift(0.7) + 2 * drift(29.1, 0.35)),
+            LL = joint(1.5 * drift(31.7, 0.3), -3 * shift(0.5), -3 * shift(1.1) + 2 * drift(37.9, 0.35)),
+        }
+    end
+
+    -- molas soltas: o corpo atrasa, passa do ponto e volta (inércia)
+    local spring = {f = {0, 0}, s = {0, 0}, u = {0, 0}, turn = {0, 0}}
+    local lastLook
+    local function push(sp, target, dt)
+        sp[2] += ((target - sp[1]) * 55 - sp[2] * 8) * dt
+        sp[1] += sp[2] * dt
+        return sp[1]
+    end
+
+    local function addMotion(extra, dt)
+        local root = character:FindFirstChild("HumanoidRootPart")
+        if not root then return end
+        local v = root.CFrame:VectorToObjectSpace(root.AssemblyLinearVelocity)
+        local look = root.CFrame.LookVector
+        local rate = lastLook and math.atan2(lastLook:Cross(look).Y, lastLook:Dot(look)) / dt or 0
+        lastLook = look
+
+        local f = push(spring.f, math.clamp(-v.Z / 16, -1.5, 1.5), dt)
+        local s = push(spring.s, math.clamp(v.X / 16, -1.5, 1.5), dt)
+        local u = push(spring.u, math.clamp(v.Y / 50, -1, 1), dt)
+        local turn = push(spring.turn, math.clamp(rate / 6, -1, 1), dt)
+        local m = math.min(Vector3.new(v.X, 0, v.Z).Magnitude / 16, 1.5)
+        local t = os.clock()
+        local wave, wave2 = math.sin(t * 6.5) * m, math.sin(t * 6.5 - 1.3) * m
+
+        local function add(name, rx, ry, rz, py)
+            local e = extra[name]
+            e[1] += rx; e[2] += ry; e[3] += rz; e[5] += py or 0
+        end
+        add("Root", 16 * f - 6 * u + 1.5 * wave2, -11 * s + 7 * turn + 2 * wave, -6 * turn, 0.1 * wave)
+        add("Neck", -9 * f + 4 * u - 1.5 * wave2, 6 * s - 4 * turn, 8 * turn)
+        add("RA", -9 * m + 10 * s + 30 * u + 4 * wave, 0, -28 * f + 3 * wave2)
+        add("LA", -9 * m - 10 * s + 30 * u + 4 * wave2, 0, 28 * f - 3 * wave)
+        add("RL", 12 * s, 0, -22 * f + 6 * wave2)
+        add("LL", -12 * s, 0, 22 * f + 6 * wave)
+    end
+
+    local function apply(a, b, alpha, extra, smooth)
+        for name, va in pairs(a.j) do
+            local j, vb = joints[name], b.j[name]
+            if j and vb then
+                local v = {}
+                for i = 1, 6 do v[i] = va[i] + (vb[i] - va[i]) * alpha + (extra and extra[name][i] or 0) end
+                local goal = CFrame.new(v[4], v[5], v[6]) * j.base
+                    * CFrame.Angles(math.rad(v[1]), math.rad(v[2]), math.rad(v[3]))
+                spSetC0(j.m, smooth and spGetC0(j.m):Lerp(goal, smooth) or goal)
+            end
+        end
+    end
+
+    local function sample(list, time, loop, extra, smooth)
+        local total = 0
+        for _, f in ipairs(list) do total += f.t end
+        if loop then
+            time %= total
+        elseif time >= total then
+            apply(list[#list], list[#list], 0, extra, smooth)
+            return
+        end
+        for i, f in ipairs(list) do
+            if time <= f.t then
+                local a = time / f.t
+                local nextF = list[i + 1] or (loop and list[1] or f)
+                apply(f, nextF, a * a * (3 - 2 * a), extra, smooth)
+                return
+            end
+            time -= f.t
+        end
+    end
+
+    RunService.RenderStepped:Connect(function(dt)
+        if not joints or not boundModel.Parent or StandPose.bound or boundModel:GetAttribute("Windup") then return end
+        dt = math.clamp(dt, 1 / 240, 1 / 30)
+        clock += dt
+        actionClock += dt
+        local smooth = 1 - math.exp(-14 * dt)
+        if open and not action then
+            local list = anims[mode]
+            index = math.clamp(index, 1, #list)
+            if playing then
+                sample(list, clock, true)
+            else
+                apply(list[index], list[index], 0)
+            end
+            return
+        end
+        if action then
+            sample(anims[action], actionClock, LOOP[action], nil, 1 - math.exp(-40 * dt))
+            return
+        end
+        local extra = sway()
+        addMotion(extra, dt)
+        sample(anims[api.walking and "walk" or "idle"], clock, true, extra, smooth)
+    end)
+
+    -- ---------- interface ----------
+    local DARK, MID, SEL = Color3.fromRGB(18, 15, 10), Color3.fromRGB(48, 40, 24), Color3.fromRGB(190, 145, 20)
+    local gui = Instance.new("ScreenGui")
+    gui.Name, gui.ResetOnSpawn, gui.DisplayOrder = "TheWorldEditor", false, 50
+    local pg = player:WaitForChild("PlayerGui")
+    local old = pg:FindFirstChild(gui.Name)
+    if old then old:Destroy() end
+    gui.Parent = pg
+
+    local function make(class, parent, x, y, w, h, text)
+        local o = Instance.new(class)
+        o.Position, o.Size = UDim2.fromOffset(x, y), UDim2.fromOffset(w, h)
+        o.BackgroundColor3, o.BorderSizePixel = MID, 0
+        if class ~= "Frame" then
+            o.Text, o.TextColor3 = text or "", Color3.new(1, 1, 1)
+            o.Font, o.TextSize = Enum.Font.GothamBold, 12
+        end
+        Instance.new("UICorner", o).CornerRadius = UDim.new(0, 6)
+        o.Parent = parent
+        return o
+    end
+
+    local opener = make("TextButton", gui, 0, 0, 70, 34, "Editor")
+    opener.Position = UDim2.new(0, 10, 0.5, -17)
+    local panel = make("Frame", gui, 0, 0, 300, 362)
+    panel.Position, panel.AnchorPoint = UDim2.new(0, 10, 0.5, 0), Vector2.new(0, 0.5)
+    panel.BackgroundColor3, panel.BackgroundTransparency = DARK, 0.1
+    panel.Active, panel.Visible = true, false
+    local fit = Instance.new("UIScale", panel)
+
+    local function button(x, y, w, text, fn)
+        local b = make("TextButton", panel, x, y, w, 28, text)
+        b.Activated:Connect(fn)
+        return b
+    end
+
+    local refresh
+    local tabs = {}
+    for i, m in ipairs(MODES) do
+        tabs[m[1]] = button(6 + (i - 1) * 51, 6, 48, m[2], function()
+            mode, index, clock, playing = m[1], 1, 0, false
+            refresh()
+        end)
+    end
+    button(262, 6, 32, "X", function()
+        open, playing = false, false
+        panel.Visible, opener.Visible = false, true
+    end)
+
+    local partBtns = {}
+    for i, p in ipairs(PARTS_UI) do
+        local col, row = (i - 1) % 3, (i - 1) // 3
+        partBtns[p[1]] = button(6 + col * 97, 38 + row * 32, 94, p[2], function() part = p[1]; refresh() end)
+    end
+
+    local kindBtn = button(6, 104, 142, "", function() kind = kind == 1 and 4 or 1; refresh() end)
+    button(152, 104, 142, "Zerar parte", function()
+        playing = false
+        local v = anims[mode][index].j[part]
+        for i = 1, 6 do v[i] = 0 end
+        refresh()
+    end)
+
+    local sliders, dragging = {}, nil
+    local function range() return kind == 1 and 180 or 3 end
+    local function setValue(axis, value)
+        playing = false
+        local r = range()
+        value = math.clamp(value, -r, r)
+        value = kind == 1 and math.floor(value + 0.5) or math.floor(value * 20 + 0.5) / 20
+        anims[mode][index].j[part][kind + axis - 1] = value
+        refresh()
+    end
+    local function fromInput(axis, input)
+        local bar = sliders[axis].bar
+        local a = (input.Position.X - bar.AbsolutePosition.X) / bar.AbsoluteSize.X
+        setValue(axis, (math.clamp(a, 0, 1) * 2 - 1) * range())
+    end
+    for axis, name in ipairs({"X", "Y", "Z"}) do
+        local y = 136 + (axis - 1) * 30
+        local function step(d)
+            setValue(axis, anims[mode][index].j[part][kind + axis - 1] + d * (kind == 1 and 1 or 0.05))
+        end
+        button(6, y, 28, "-", function() step(-1) end)
+        local bar = make("TextButton", panel, 38, y, 224, 28)
+        bar.AutoButtonColor = false
+        local fill = make("Frame", bar, 0, 0, 4, 28)
+        fill.BackgroundColor3 = SEL
+        local label = make("TextLabel", bar, 0, 0, 224, 28)
+        label.BackgroundTransparency, label.ZIndex = 1, 2
+        button(266, y, 28, "+", function() step(1) end)
+        sliders[axis] = {bar = bar, fill = fill, label = label, name = name}
+        bar.InputBegan:Connect(function(input)
+            if input.UserInputType == Enum.UserInputType.Touch or input.UserInputType == Enum.UserInputType.MouseButton1 then
+                dragging = {axis = axis, input = input}
+                fromInput(axis, input)
+            end
+        end)
+    end
+    UIS.InputChanged:Connect(function(input)
+        if not dragging then return end
+        local mine = input == dragging.input or (dragging.input.UserInputType == Enum.UserInputType.MouseButton1
+            and input.UserInputType == Enum.UserInputType.MouseMovement)
+        if mine then fromInput(dragging.axis, input) end
+    end)
+    UIS.InputEnded:Connect(function(input)
+        if dragging and (input == dragging.input or input.UserInputType == Enum.UserInputType.MouseButton1) then
+            dragging = nil
+        end
+    end)
+
+    local function go(d)
+        playing = false
+        index = (index - 1 + d) % #anims[mode] + 1
+        refresh()
+    end
+    button(6, 228, 32, "<", function() go(-1) end)
+    local frameLabel = make("TextLabel", panel, 42, 228, 96, 28)
+    button(142, 228, 32, ">", function() go(1) end)
+    button(178, 228, 56, "+ Novo", function() -- copia o quadro atual
+        playing = false
+        local copy = Http:JSONDecode(Http:JSONEncode(anims[mode][index]))
+        table.insert(anims[mode], index + 1, copy)
+        index += 1
+        refresh()
+    end)
+    button(238, 228, 56, "Apagar", function()
+        playing = false
+        if #anims[mode] > 1 then
+            table.remove(anims[mode], index)
+            index = math.min(index, #anims[mode])
+            refresh()
+        end
+    end)
+
+    local function addTime(d)
+        local f = anims[mode][index]
+        f.t = math.clamp(math.floor((f.t + d) * 100 + 0.5) / 100, 0.02, 5)
+        refresh()
+    end
+    button(6, 260, 32, "-", function() addTime(-(anims[mode][index].t <= 0.2 and 0.01 or 0.05)) end)
+    local timeLabel = make("TextLabel", panel, 42, 260, 216, 28)
+    button(262, 260, 32, "+", function() addTime(anims[mode][index].t < 0.2 and 0.01 or 0.05) end)
+
+    local box = make("TextBox", panel, 6, 38, 288, 214)
+    box.ClearTextOnFocus, box.MultiLine, box.TextWrapped = false, true, true
+    box.TextEditable, box.ClipsDescendants, box.Visible, box.ZIndex = true, true, false, 10
+    box.PlaceholderText = "Cole aqui a animação e toque em Importar de novo"
+    box.TextSize, box.BackgroundColor3 = 10, Color3.new(0, 0, 0)
+
+    local function flashText(b, text, back)
+        b.Text = text
+        task.delay(1.2, function() b.Text = back end)
+    end
+    local playBtn = button(6, 294, 69, "Play", function() playing = not playing; clock = 0; refresh() end)
+    local saveBtn, copyBtn, importBtn
+    saveBtn = button(79, 294, 69, "Salvar", function()
+        local ok = pcall(function() writefile(FILE, encode()) end)
+        flashText(saveBtn, ok and "Salvo!" or "Use Copiar", "Salvar")
+    end)
+    copyBtn = button(152, 294, 69, "Copiar", function()
+        if box.Visible then box.Visible = false return end
+        local text = encode()
+        if pcall(function() setclipboard(text) end) then
+            flashText(copyBtn, "Copiado!", "Copiar")
+        else
+            box.Text, box.Visible = text, true
+        end
+    end)
+    importBtn = button(225, 294, 69, "Importar", function()
+        if not box.Visible then
+            box.Text, box.Visible = "", true
+            return
+        end
+        local ok = decode(box.Text)
+        box.Visible = false
+        index, playing = 1, false
+        refresh()
+        flashText(importBtn, ok and "OK!" or "Inválido", "Importar")
+    end)
+
+    local useBtn = button(6, 328, 288, "", function()
+        if enabled[mode] ~= nil then enabled[mode] = not enabled[mode] end
+        refresh()
+    end)
+
+    refresh = function()
+        index = math.clamp(index, 1, #anims[mode])
+        local f = anims[mode][index]
+        for name, b in pairs(tabs) do b.BackgroundColor3 = name == mode and SEL or MID end
+        for name, b in pairs(partBtns) do b.BackgroundColor3 = name == part and SEL or MID end
+        kindBtn.Text = kind == 1 and "Girar (graus)" or "Mover (studs)"
+        for axis, s in ipairs(sliders) do
+            local v = f.j[part][kind + axis - 1]
+            local a = math.clamp(v / range() * 0.5 + 0.5, 0, 1)
+            s.fill.Position = UDim2.new(a, -2, 0, 0)
+            s.label.Text = s.name .. ": " .. (kind == 1 and tostring(v) or string.format("%.2f", v))
+        end
+        frameLabel.Text = "Quadro " .. index .. "/" .. #anims[mode]
+        timeLabel.Text = string.format("Duração até o próximo: %.2fs", f.t)
+        playBtn.Text = playing and "Parar" or "Play"
+        if enabled[mode] == nil then
+            useBtn.Text = "No jogo: sempre usa o editor"
+        else
+            useBtn.Text = enabled[mode] and "No jogo: MINHA animação" or "No jogo: pose original (toque pra usar a minha)"
+        end
+    end
+
+    opener.Activated:Connect(function()
+        if not currentStand or not joints then
+            flashText(opener, "Show 1º", "Editor")
+            return
+        end
+        open = true
+        local view = workspace.CurrentCamera.ViewportSize
+        fit.Scale = math.min(1, (view.Y - 70) / 362)
+        panel.Visible, opener.Visible = true, false
+        refresh()
+    end)
+end)()
+
+-- ================= STUN DO ALVO (copiado do King Crimson) =================
+;(function()
+    local V = Vector3.new
+    local function rand(a, b) return a + math.random() * (b - a) end
+    do
+        local STUN = {spring = 150, damp = 9.5, maxAng = 1.5, maxShift = 1.2, maxVel = 28, recover = 0.4, hitMul = 1}
+        local ROLES = {"torso", "head", "hips", "armR", "armL", "elbowR", "elbowL", "wristR", "wristL", "legR", "legL", "kneeR", "kneeL"}
+        local POSE = { -- pose de stun (rad): vai entrando enquanto o alvo toma o barrage
+            torso = V(0.22, 0, 0), head = V(0.3, 0, 0.12), hips = V(-0.08, 0, 0),
+            armR = V(0.5, 0, 0.55), armL = V(0.5, 0, -0.55),
+            elbowR = V(0.9, 0, 0), elbowL = V(0.9, 0, 0),
+            wristR = V(0.2, 0, 0.3), wristL = V(0.2, 0, -0.3),
+            legR = V(0.04, 0, 0.06), legL = V(0.04, 0, -0.06),
+            kneeR = V(-0.12, 0, 0), kneeL = V(-0.12, 0, 0),
+        }
+        local TREMOR = {torso = 0.035, head = 0.09, hips = 0.02, armR = 0.1, armL = 0.1, elbowR = 0.12, elbowL = 0.12,
+            wristR = 0.2, wristL = 0.2, legR = 0.04, legL = 0.04, kneeR = 0.06, kneeL = 0.06}
+        local PHASE = {}
+        for i, n in ipairs(ROLES) do PHASE[n] = i * 1.3 end
+        -- nome da peca (Part1 do Motor6D) -> papeis que ela segue.
+        -- root = e a raiz da cadeia (recebe o tranco T); plant = ignora a rotacao do pai (pe fica no chao)
+        local R6 = {
+            ["Torso"] = {roles = {torso = 0.7}, root = true, pivot = V(0, -1, 0)},
+            ["Head"] = {roles = {head = 1}},
+            ["Right Arm"] = {roles = {armR = 1}}, ["Left Arm"] = {roles = {armL = 1}},
+            ["Right Leg"] = {roles = {legR = 1}, plant = true}, ["Left Leg"] = {roles = {legL = 1}, plant = true},
+        }
+        local R15 = {
+            LowerTorso = {roles = {hips = 0.5}, root = true},
+            UpperTorso = {roles = {torso = 1}},
+            Head = {roles = {head = 1}},
+            RightUpperArm = {roles = {armR = 1}}, LeftUpperArm = {roles = {armL = 1}},
+            RightLowerArm = {roles = {elbowR = 1}}, LeftLowerArm = {roles = {elbowL = 1}},
+            RightHand = {roles = {wristR = 1}}, LeftHand = {roles = {wristL = 1}},
+            RightUpperLeg = {roles = {legR = 1}, plant = true}, LeftUpperLeg = {roles = {legL = 1}, plant = true},
+            RightLowerLeg = {roles = {kneeR = 1}}, LeftLowerLeg = {roles = {kneeL = 1}},
+        }
+
+        -- clone que ignora Archivable=false (jogos marcam o char de player assim) e restaura depois
+        local function safeClone(m)
+            local changed = {}
+            pcall(function()
+                if not m.Archivable then changed[#changed + 1] = m m.Archivable = true end
+                for _, d in ipairs(m:GetDescendants()) do
+                    if not d.Archivable then changed[#changed + 1] = d d.Archivable = true end
+                end
+            end)
+            local ok, c = pcall(function() return m:Clone() end)
+            for _, d in ipairs(changed) do pcall(function() d.Archivable = false end) end
+            return ok and c or nil
+        end
+
+        -- fallback: monta o boneco pelo HumanoidDescription do player (aparencia do perfil)
+        local descCache = {}
+        local function descClone(plr, realModel)
+            local rig = realModel:FindFirstChild("UpperTorso") and Enum.HumanoidRigType.R15 or Enum.HumanoidRigType.R6
+            local desc = descCache[plr.UserId]
+            if not desc then
+                local ok, d = pcall(function() return Players:GetHumanoidDescriptionFromUserId(plr.UserId) end)
+                if not (ok and d) then warn("[TheWorld] stun: GetHumanoidDescriptionFromUserId falhou: " .. tostring(d)) return nil end
+                desc = d
+                descCache[plr.UserId] = d
+            end
+            local ok, m = pcall(function() return Players:CreateHumanoidModelFromDescription(desc, rig) end)
+            if not (ok and m) then warn("[TheWorld] stun: CreateHumanoidModelFromDescription falhou: " .. tostring(m)) return nil end
+            return m
+        end
+
+        STAND_POSE.newStun = function(realModel)
+            local realHrp = realModel and realModel:FindFirstChild("HumanoidRootPart")
+            if not realHrp then return nil end
+            local model, hrp, cloned = realModel, realHrp, false
+
+            -- PLAYER: o cliente dono do personagem replica CFrame/animacao por cima do que voce escreve
+            -- (NPC nao tem isso). Entao a pose vai num clone ANCORADO so no seu cliente e o real fica invisivel.
+            local USE_CLONE_FOR_ALL = true -- false = so player usa clone
+            if USE_CLONE_FOR_ALL or Players:GetPlayerFromCharacter(realModel) then
+                local c = safeClone(realModel)
+                local plr = Players:GetPlayerFromCharacter(realModel)
+                if not (c and c:FindFirstChild("HumanoidRootPart")) then
+                    if c then c:Destroy() end
+                    warn("[TheWorld] stun: Clone() do alvo falhou" .. (plr and ", tentando HumanoidDescription" or ""))
+                    c = plr and descClone(plr, realModel) or nil
+                end
+                local cH = c and c:FindFirstChild("HumanoidRootPart")
+                if not cH then warn("[TheWorld] stun: sem clone, caindo no personagem real (nao pega em player)") end
+                if cH then
+                    for _, d in ipairs(c:GetDescendants()) do
+                        if d:IsA("Script") or d:IsA("LocalScript") or d:IsA("Highlight") or d:IsA("ParticleEmitter") then
+                            d:Destroy()
+                        elseif d:IsA("BasePart") then
+                            d.Anchored, d.CanCollide, d.CanTouch, d.CanQuery = true, false, false, false
+                        end
                     end
-                    obj.Parent = model
-                    attached += 1
-                else
-                    -- container (Model/Folder/...): pega os Accessory de dentro
-                    local found = {}
-                    for _, d in ipairs(obj:GetDescendants()) do
-                        if d:IsA("Accessory") then table.insert(found, d) end
+                    local cHum = c:FindFirstChildOfClass("Humanoid")
+                    if cHum then
+                        for _, tr in ipairs(cHum:GetPlayingAnimationTracks()) do pcall(tr.Stop, tr, 0) end
+                        pcall(function()
+                            cHum.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None
+                            cHum.RequiresNeck, cHum.BreakJointsOnDeath = false, false
+                            cHum.PlatformStand = true
+                        end)
                     end
-                    for _, acc in ipairs(found) do
-                        standAddAccessory(model, sHum, acc)
-                        attached += 1
-                    end
-                    obj:Destroy()
+                    c:SetAttribute("StandFX", true) -- findTarget ignora
+                    c.Name = realModel.Name .. "_TWStun"
+                    cH.CFrame = realHrp.CFrame
+                    c.Parent = workspace
+                    model, hrp, cloned = c, cH, true
                 end
             end
-            if attached == 0 then
-                warn("⚠️ " .. info.Name .. " (id " .. info.Id .. "): o asset não trouxe nenhum Accessory/Shirt/Pants reconhecível.")
+            local function abort() if cloned then model:Destroy() end end
+
+            local map = model:FindFirstChild("UpperTorso") and R15 or R6
+
+            -- IMPORTANTE: em jogador de verdade o Animator dele fica reescrevendo o Motor6D.Transform
+            -- todo frame (mesmo com a track travada em Speed 0), entao so trocar C0 nao segura a pose.
+            -- A solucao e a mesma que o resto do script ja usa pros rigs do Stand: tira o Motor6D do
+            -- caminho (so no seu cliente) e desenha a pose direto via Part.CFrame.
+            local nodes, order, saved = {}, {}, {}
+            local function mine(part)
+                if not part then return nil end
+                if part:IsDescendantOf(model) then return part end
+                return model:FindFirstChild(part.Name, true)
             end
+            -- Roblox novo (Avatar Joint Upgrade): Motor6D virou AnimationConstraint (Attachment0/1 no lugar de Part0/Part1+C0/C1)
+            local function jointInfo(m)
+                if m:IsA("Motor6D") then
+                    return m.Part0, m.Part1, m.C0, m.C1
+                elseif m:IsA("AnimationConstraint") then
+                    local a0, a1 = m.Attachment0, m.Attachment1
+                    if a0 and a1 and a0.Parent and a1.Parent and a0.Parent:IsA("BasePart") and a1.Parent:IsA("BasePart") then
+                        return a0.Parent, a1.Parent, a0.CFrame, a1.CFrame
+                    end
+                end
+                return nil
+            end
+            for _, m in ipairs(model:GetDescendants()) do
+                if m:IsA("Motor6D") or m:IsA("AnimationConstraint") then
+                    local j0, j1, jc0, jc1 = jointInfo(m)
+                    local p0, p1 = mine(j0), mine(j1)
+                    if p0 and p1 then
+                        local isMotor = m:IsA("Motor6D")
+                        saved[#saved + 1] = {name = m.Name, parent = m.Parent, part0 = p0, part1 = p1, c0 = jc0, c1 = jc1, inst = (not isMotor) and m or nil}
+                        local d = map[p1.Name]
+                        nodes[p1] = {part0 = p0, c0 = jc0, c1inv = jc1:Inverse(), d = d}
+                        if isMotor or cloned then m:Destroy() else m.Enabled = false end
+                    end
+                end
+            end
+            if #saved == 0 then warn("[TheWorld] stun: nenhum Motor6D/AnimationConstraint achado") abort() return nil end
+
+            -- ordena da raiz pra fora: cada parte so entra depois que o pai dela ja foi resolvido
+            local resolved = {[hrp] = true}
+            local pending = {}
+            for part1 in pairs(nodes) do pending[#pending + 1] = part1 end
+            while #pending > 0 do
+                local progressed = false
+                for i = #pending, 1, -1 do
+                    local part1 = pending[i]
+                    if resolved[nodes[part1].part0] then
+                        order[#order + 1] = part1
+                        resolved[part1] = true
+                        table.remove(pending, i)
+                        progressed = true
+                    end
+                end
+                if not progressed then break end -- parte orfa (nao deveria acontecer num rig normal)
+            end
+
+            local function restoreMotors()
+                for _, sv in ipairs(saved) do
+                    if sv.inst then
+                        if sv.inst.Parent then sv.inst.Enabled = true end
+                        continue
+                    end
+                    local m = Instance.new("Motor6D")
+                    m.Name, m.Part0, m.Part1, m.C0, m.C1 = sv.name, sv.part0, sv.part1, sv.c0, sv.c1
+                    m.Parent = sv.parent
+                end
+            end
+            if #order == 0 then warn("[TheWorld] stun: ordem vazia (raiz nao bate)") if not cloned then restoreMotors() end abort() return nil end
+
+            local lockCF = hrp.CFrame
+
+            -- acessorios/roupas (Handle) sao BasePart ancoradas e nao seguem mais o corpo (as welds nao movem peca ancorada):
+            -- acha cada peca solta ligada por weld a uma parte do rig e guarda o offset pra reposicionar todo frame
+            local followers = {}
+            if cloned then
+                local links = {}
+                for _, d in ipairs(model:GetDescendants()) do
+                    if (d:IsA("Weld") or d:IsA("ManualWeld") or d:IsA("Snap") or d:IsA("WeldConstraint")) and d.Part0 and d.Part1 then
+                        links[#links + 1] = {mine(d.Part0), mine(d.Part1)}
+                    end
+                end
+                local known = {[hrp] = true}
+                for part1 in pairs(nodes) do known[part1] = true end
+                local progressed = true
+                while progressed do
+                    progressed = false
+                    for _, l in ipairs(links) do
+                        local a, b = l[1], l[2]
+                        if a and b and (known[a] == true) ~= (known[b] == true) then
+                            local base, f = known[a] and a or b, known[a] and b or a
+                            followers[#followers + 1] = {part = f, base = base, off = base.CFrame:ToObjectSpace(f.CFrame)}
+                            known[f] = true
+                            progressed = true
+                        end
+                    end
+                end
+            end
+
+            local origT = {}
+            local function hideReal(h)
+                if not cloned or not realModel.Parent then return end
+                for _, d in ipairs(realModel:GetDescendants()) do
+                    if d:IsA("BasePart") or d:IsA("Decal") then
+                        d.LocalTransparencyModifier = h and 1 or 0
+                        if h then
+                            if origT[d] == nil then origT[d] = d.Transparency end
+                            d.Transparency = 1
+                        elseif origT[d] ~= nil then
+                            d.Transparency = origT[d]
+                            origT[d] = nil
+                        end
+                    end
+                end
+            end
+            hideReal(true)
+            local rehideAt = 0
+
+            local S = {root = hrp, applied = V(0, 0, 0)}
+            local offset = V(0, 0, 0)
+            local R = {}
+            for _, n in ipairs(ROLES) do R[n] = {a = V(0, 0, 0), v = V(0, 0, 0)} end
+            local T = {p = V(0, 0, 0), v = V(0, 0, 0)}
+            local level, clock, flash = 0, 0, 0
+            local frozen, released, releasedAt = false, false, 0
+            local FLY_DUR, FLY_DIST = 0.85, 110
+            local dbgFrames, dbgHit = 0, false
+            local flying, flyT0, flyStart, flyDir, flySpin = false, 0, V(0, 0, 0), V(0, 0, 1), V(0, 1, 0)
+
+            local hl = Instance.new("Highlight")
+            hl.Name, hl.FillColor, hl.FillTransparency, hl.OutlineTransparency = "StandFX_Hit", Color3.new(1, 1, 1), 1, 1
+            hl.DepthMode = Enum.HighlightDepthMode.Occluded
+            hl.Parent = model
+
+            local function kick(r, dv)
+                local v = r.v + dv
+                if v.Magnitude > STUN.maxVel then v = v.Unit * STUN.maxVel end
+                r.v = v
+            end
+
+            local conn
+            local function finish()
+                if conn then conn:Disconnect() conn = nil end
+                if cloned then
+                    hideReal(false)
+                    model:Destroy()
+                else
+                    restoreMotors()
+                end
+                hl:Destroy()
+            end
+
+            conn = RunService.RenderStepped:Connect(function(dt)
+                dt = math.min(dt, 1 / 30)
+                if not (realModel.Parent and realHrp.Parent and model.Parent and hrp.Parent) then
+                    warn("[TheWorld] stun: encerrou (real=" .. tostring(realModel.Parent ~= nil) .. " realHrp=" .. tostring(realHrp.Parent ~= nil)
+                        .. " clone=" .. tostring(model.Parent ~= nil) .. " cloneHrp=" .. tostring(hrp.Parent ~= nil) .. ")")
+                    finish() return
+                end
+                dbgFrames += 1
+                if cloned then
+                    if flying then
+                        local k = math.clamp((os.clock() - flyT0) / FLY_DUR, 0, 1)
+                        local e = 1 - (1 - k) ^ 3
+                        local arc = math.sin(k * math.pi) * 9
+                        hrp.CFrame = CFrame.new(flyStart + flyDir * FLY_DIST * e + V(0, arc, 0)) * CFrame.fromAxisAngle(flySpin, k * 22)
+                        if k >= 1 then finish() return end
+                    else
+                        S.applied = offset * level -- empurrão/levantada do rework; volta sozinho no release
+                        hrp.CFrame = lockCF + S.applied
+                    end
+                    if clock >= rehideAt then rehideAt = clock + 0.5 hideReal(true) end
+                end
+                clock += dt
+                if released and not flying then
+                    level = math.max(level - dt / STUN.recover, 0)
+                elseif frozen or flying then
+                    level = math.min(level + dt * 6, 1)
+                end
+
+                local calm = 0
+                for _, r in pairs(R) do
+                    r.v += (-STUN.spring * r.a - STUN.damp * r.v) * dt
+                    r.a += r.v * dt
+                    calm += r.v.Magnitude + r.a.Magnitude
+                end
+                T.v += (-STUN.spring * T.p - STUN.damp * T.v) * dt
+                T.p += T.v * dt
+                if T.p.Magnitude > STUN.maxShift then T.p = T.p.Unit * STUN.maxShift end
+                calm += T.v.Magnitude + T.p.Magnitude
+
+                flash = math.max(flash - dt * 7, 0)
+                hl.FillTransparency = 1 - 0.5 * flash
+
+                if released and not flying and level <= 0 and (calm < 0.04 or clock - releasedAt > 1.2) then
+                    finish()
+                    return
+                end
+
+                local lim = STUN.maxAng
+                local rootCF = hrp.CFrame * CFrame.new(T.p)
+                for _, part1 in ipairs(order) do
+                    local n = nodes[part1]
+                    if part1.Parent then
+                        local ax, ay, az = 0, 0, 0
+                        if n.d then
+                            for role, w in pairs(n.d.roles) do
+                                local a, pose = R[role].a, POSE[role]
+                                local nm, ph = (TREMOR[role] or 0) * level, PHASE[role]
+                                ax += w * (a.X + pose.X * level + nm * math.sin(clock * 38 + ph))
+                                ay += w * (a.Y + pose.Y * level + nm * 0.6 * math.sin(clock * 31 + ph * 1.7))
+                                az += w * (a.Z + pose.Z * level + nm * math.sin(clock * 44 + ph * 2.3))
+                            end
+                        end
+                        if n.d and n.d.plant then ay = 0 end
+                        local piv = (n.d and n.d.pivot) or n.c0.Position
+                        local joint = CFrame.new(piv) * CFrame.Angles(math.clamp(ax, -lim, lim), math.clamp(ay, -lim, lim), math.clamp(az, -lim, lim))
+                            * CFrame.new(-piv) * n.c0 * n.c1inv
+                        -- pernas plantadas: ignora a rotacao/tranco do pai, so segue a raiz (hrp) parada
+                        local parentCF = (n.d and n.d.plant) and hrp.CFrame or ((n.d and n.d.root) and rootCF or n.part0.CFrame)
+                        part1.CFrame = parentCF * joint
+                    end
+                end
+                for _, f in ipairs(followers) do
+                    if f.part.Parent and f.base.Parent then f.part.CFrame = f.base.CFrame * f.off end
+                end
+            end)
+
+            -- soco que acerta worldPos vindo na direcao dirWorld: tudo e calculado no espaco do ALVO,
+            -- entao frente, costas e lados reagem certo (empurra pra longe de onde o soco vem)
+            function S.hit(worldPos, dirWorld, power)
+                if released then return end
+                if not dbgHit then dbgHit = true print("[TheWorld] stun: 1o hit recebido") end
+                power = (power or 1) * STUN.hitMul
+                frozen = true
+                flash = math.min(flash + 0.6 * math.min(power, 2), 1)
+                local cf = hrp.CFrame
+                local lp = cf:PointToObjectSpace(worldPos)
+                local ld = cf:VectorToObjectSpace(dirWorld)
+                local p = V(ld.X, 0, ld.Z)
+                p = p.Magnitude > 0.05 and p.Unit or V(0, 0, 1) -- direcao do empurrao (horizontal)
+                local h = math.clamp(lp.Y / 1.6, -1, 1)          -- -1 barriga ... +1 pescoco
+                local twist = math.clamp(-(lp.X * p.Z - lp.Z * p.X) / 1.2, -1, 1) -- lado atingido em relacao ao golpe
+                local lean = 2.5 + (h >= 0 and 8 or 10.5) * h    -- alto: arqueia, baixo: dobra sobre o soco
+                local j = rand(0.75, 1.3)
+                kick(R.torso, V(p.Z * lean, twist * 6 + rand(-2.5, 2.5), -p.X * lean) * power * j)
+                kick(R.hips, V(-p.Z * 2, rand(-2, 2), p.X * 2) * power)
+                local hw = 6 + 6 * math.max(h, 0)
+                kick(R.head, V(p.Z * hw, rand(-8, 8), -p.X * hw + rand(-3, 3)) * power * rand(0.8, 1.3))
+                for _, s in ipairs({1, -1}) do
+                    local f = s == 1 and "R" or "L"
+                    local mine = (lp.X * s > 0.3) and 1.7 or 1 -- o braco do lado atingido voa mais
+                    kick(R["arm" .. f], V(p.Z * rand(3, 9) + rand(-2, 2), rand(-3, 3), s * rand(5, 11) * mine - p.X * rand(2, 5)) * power)
+                    kick(R["elbow" .. f], V(rand(4, 12) * mine, 0, 0) * power)
+                    kick(R["wrist" .. f], V(rand(-5, 8), rand(-6, 6), s * rand(2, 8)) * power)
+                    kick(R["leg" .. f], V(-p.Z * rand(0, 2.5), 0, rand(-1.5, 1.5)) * power)
+                    kick(R["knee" .. f], V(-rand(1, 3), 0, 0) * power)
+                end
+                T.v += V(p.X, 0, p.Z) * (power * 3.2)
+            end
+
+            function S.setOffset(v)
+                if cloned then offset = v end
+            end
+
+            function S.final(worldPos, dirWorld)
+                S.hit(worldPos, dirWorld, 3)
+                local ld = hrp.CFrame:VectorToObjectSpace(dirWorld)
+                T.v += V(ld.X, 0, ld.Z) * 14
+                flash = 1
+            end
+
+            -- soco final: o clone (com a pose/tremor de stun) voa girando e deixa trail semi transparente.
+            -- retorna false se nao ha clone (ai o chamador cai no beatdownClone antigo)
+            function S.launch(dirWorld)
+                if not cloned then warn("[TheWorld] launch: sem clone, usando beatdownClone") return false end
+                if flying then return true end
+                local d = V(dirWorld.X, 0, dirWorld.Z)
+                flyDir = d.Magnitude > 0.05 and d.Unit or V(0, 0, 1)
+                local sp = V(rand(-1, 1), 1, rand(-1, 1))
+                flySpin = sp.Magnitude > 0.01 and sp.Unit or V(0, 1, 0)
+                flyStart, flyT0, flying = hrp.Position, os.clock(), true
+
+                local TRAIL_PARTS = {HumanoidRootPart = true, Head = true, Torso = true, UpperTorso = true,
+                    ["Right Arm"] = true, ["Left Arm"] = true, RightUpperArm = true, LeftUpperArm = true,
+                    ["Right Leg"] = true, ["Left Leg"] = true, RightUpperLeg = true, LeftUpperLeg = true}
+                for _, part in ipairs(model:GetChildren()) do
+                    if part:IsA("BasePart") and TRAIL_PARTS[part.Name] then
+                        local a0, a1 = Instance.new("Attachment"), Instance.new("Attachment")
+                        a0.Position, a1.Position = V(0, part.Size.Y * 0.5, 0), V(0, -part.Size.Y * 0.5, 0)
+                        a0.Parent, a1.Parent = part, part
+                        local tr = Instance.new("Trail")
+                        tr.Attachment0, tr.Attachment1 = a0, a1
+                        tr.Lifetime, tr.MinLength, tr.FaceCamera, tr.LightEmission = 0.55, 0, true, 0
+                        tr.Color = ColorSequence.new(Color3.fromRGB(165, 165, 165), Color3.fromRGB(95, 95, 95))
+                        tr.Transparency = NumberSequence.new({NumberSequenceKeypoint.new(0, 0.45), NumberSequenceKeypoint.new(1, 1)})
+                        tr.WidthScale = NumberSequence.new({NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(1, 0)})
+                        tr.Parent = part
+                    end
+                end
+                return true
+            end
+
+            function S.release()
+                if released then return end
+                released, releasedAt = true, clock
+            end
+
+            return S
         end
     end
-end
+end)()
 
 local function getStandModel()
     -- Stand NÃO copia nenhum avatar: sempre nasce de uma descrição vazia.
     local success, model = pcall(function()
         local description = Instance.new("HumanoidDescription")
-        return Players:CreateHumanoidModelFromDescription(description, Enum.HumanoidRigType.R15)
+        return Players:CreateHumanoidModelFromDescription(description, Enum.HumanoidRigType.R6)
     end)
 
     if not success or not model then
@@ -2936,14 +3282,14 @@ local function getStandModel()
     -- Configurações do Humanoid
     local sHum = model:FindFirstChildOfClass("Humanoid")
     if sHum then
-        sHum.RigType = Enum.HumanoidRigType.R15
+        sHum.RigType = Enum.HumanoidRigType.R6
         sHum.PlatformStand = true
         sHum.AutoRotate = false
         sHum.HipHeight = 0
     end
 
-    attachStandAssets(model)  -- cabeça + roupa 3D (depois da pintura dourada, para não pintar os acessórios)
     spFixRig(model)  -- correção de rig (juntas, Animator, massa/colisão)
+    STAND_POSE.anim.bind(model)
 
     -- ============================================================
     -- 🖊️ BORDA PRETA DO STAND (a mesma do TheHand)
@@ -2958,7 +3304,7 @@ local function getStandModel()
             Transparency = 0,                                -- 0 = traço sólido; 0.3 = mais suave
             DepthMode    = Enum.HighlightDepthMode.Occluded, -- Occluded: some atrás de paredes | AlwaysOnTop: aparece através de tudo
             SyncWithFade = true,  -- a borda acompanha o fade-in/fade-out do stand (não fica um "fantasma" preto)
-            RefPart      = "UpperTorso", -- parte usada como referência de transparência
+            RefPart      = "Torso", -- parte usada como referência de transparência
         }
         local cfg = STAND_OUTLINE
         if cfg.Enabled then
@@ -3025,6 +3371,12 @@ local function getStandModel()
         end)
     end
 
+    -- 👕 veste o STAND (não o seu boneco) com os acessórios/roupas do The World
+    -- (montagem igual ao King Crimson)
+    if STAND_POSE.buildLook then
+        STAND_POSE.buildLook(model)
+    end
+
     return model
 end
 
@@ -3033,10 +3385,9 @@ local function toggleStand()
 		-- === DESATIVAR STAND ===
 		isStandActive = false
 		isAttacking = false
-		activateBtn.Text = "STAND"
+		activateBtn.Text = "Show"
 
-		if idleTrack then idleTrack:Stop(0.1) end
-		if walkTrack then walkTrack:Stop(0.1) end
+		STAND_POSE.anim.play(nil)
 
 		if currentStand then
 			local root = currentStand:FindFirstChild("HumanoidRootPart")
@@ -3053,20 +3404,13 @@ local function toggleStand()
 			currentStand = nil
 		end
 
-		-- Animação do botão Barragem saindo
-		TweenService:Create(barragemBtn, TweenInfo.new(0.25, Enum.EasingStyle.Quad, Enum.EasingDirection.In), {
-			Position = ACTIVATE_POS,
-			Size = UDim2.fromOffset(0, 0)
-		}):Play()
-		task.delay(0.3, function() barragemBtn.Visible = false end)
+		HUD.show(barragemBtn, false)
 
-		updateKnifePosition(false)
-		updateIconState(standIcon, false)
 
 	else
 		-- === ATIVAR STAND (otimizado) ===
 		isStandActive = true
-		activateBtn.Text = "OFF"
+		activateBtn.Text = "Rest"
 
 		-- Som e speech bubble primeiro (não bloqueia nada)
 		showSpeechBubble(81663476180868, "right", 2.5)
@@ -3076,15 +3420,8 @@ local function toggleStand()
 		standActivateSound:Play()
 		Debris:AddItem(standActivateSound, 5)
 
-		-- Animação dos botões (Barragem e Knife) em paralelo
-		barragemBtn.Visible = true
-		TweenService:Create(barragemBtn, TweenInfo.new(0.35, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
-			Position = BARRAGEM_POS,
-			Size = UDim2.fromOffset(80, 80)
-		}):Play()
+		HUD.show(barragemBtn, true)
 
-		updateKnifePosition(true)
-		updateIconState(standIcon, true)
 
 		-- Cria o Stand com task.spawn para NÃO travar o clique
 		task.spawn(function()
@@ -3117,18 +3454,13 @@ local function toggleStand()
 						p.Transparency = 1  -- Começa invisível
 						-- Tween suave para aparecer mantendo cor original
 						TweenService:Create(p, TweenInfo.new(0.45, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
-							Transparency = p:GetAttribute("StandBaseTransparency") or 0
+							Transparency = p:GetAttribute("Shown") or 0
 						}):Play()
 					end
 				elseif p:IsA("Decal") then
 					p.Transparency = 1
 					TweenService:Create(p, TweenInfo.new(0.45), {Transparency = 0}):Play()
 				end
-			end
-
-			-- Idle animation
-			if sHum then
-				idleTrack = playAnim(sHum, ASSETS.STAND_IDLE, 1, true, Enum.AnimationPriority.Idle)
 			end
 		end)
 	end
@@ -3715,161 +4047,8 @@ local function processKnifeMovement(knife, shootDir)
 end
 
 -- ==================== SISTEMA DE COOLDOWN VISUAL JOJO ====================
-local cooldownBars = {}
-
-local function createCooldownBar(button, abilityName, duration)
-	-- Container principal da barra
-	local barContainer = Instance.new("Frame")
-	barContainer.Name = abilityName .. "_Cooldown"
-	barContainer.Size = UDim2.new(1.1, 0, 0, 10)
-	barContainer.Position = UDim2.new(-0.05, 0, -0.15, 0)
-	barContainer.AnchorPoint = Vector2.new(0, 1)
-	barContainer.BackgroundColor3 = Color3.fromRGB(10, 10, 10)
-	barContainer.BackgroundTransparency = 1
-	barContainer.ZIndex = 10
-	barContainer.Parent = button
-	
-	-- Borda dourada fina
-	local border = Instance.new("UIStroke")
-	border.Color = Color3.fromRGB(255, 215, 0)
-	border.Thickness = 1.5
-	border.Transparency = 0.3
-	border.Parent = barContainer
-	
-	-- Fundo escuro da barra
-	local background = Instance.new("Frame")
-	background.Name = "Background"
-	background.Size = UDim2.new(1, 0, 1, 0)
-	background.Position = UDim2.new(0, 0, 0, 0)
-	background.BackgroundColor3 = Color3.fromRGB(20, 20, 20)
-	background.BorderSizePixel = 0
-	background.ZIndex = 10
-	background.Parent = barContainer
-	Instance.new("UICorner", background).CornerRadius = UDim.new(0, 3)
-	
-	-- Barra de preenchimento (dourada)
-	local fill = Instance.new("Frame")
-	fill.Name = "Fill"
-	fill.Size = UDim2.new(1, 0, 1, 0)
-	fill.Position = UDim2.new(0, 0, 0, 0)
-	fill.BackgroundColor3 = Color3.fromRGB(255, 215, 0)
-	fill.BorderSizePixel = 0
-	fill.ZIndex = 11
-	fill.Parent = barContainer
-	Instance.new("UICorner", fill).CornerRadius = UDim.new(0, 3)
-	
-	-- Gradiente dourado
-	local gradient = Instance.new("UIGradient")
-	gradient.Color = ColorSequence.new{
-		ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 215, 0)),
-		ColorSequenceKeypoint.new(0.5, Color3.fromRGB(255, 180, 0)),
-		ColorSequenceKeypoint.new(1, Color3.fromRGB(255, 100, 0))
-	}
-	gradient.Parent = fill
-	
-	-- Texto de contagem
-	local countText = Instance.new("TextLabel")
-	countText.Name = "Count"
-	countText.Size = UDim2.new(1, 0, 1, 0)
-	countText.Position = UDim2.new(0, 0, 0, 0)
-	countText.BackgroundTransparency = 1
-	countText.Text = string.format("%.1f", duration)
-	countText.TextColor3 = Color3.fromRGB(255, 255, 255)
-	countText.TextStrokeTransparency = 0
-	countText.TextStrokeColor3 = Color3.fromRGB(0, 0, 0)
-	countText.Font = Enum.Font.Bangers
-	countText.TextSize = 8
-	countText.ZIndex = 12
-	countText.Parent = barContainer
-	
-	-- Animações de entrada
-	barContainer.Size = UDim2.new(1.1, 0, 0, 0)
-	barContainer.BackgroundTransparency = 1
-	
-	TweenService:Create(barContainer, TweenInfo.new(0.2, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
-		Size = UDim2.new(1.1, 0, 0, 10),
-		BackgroundTransparency = 0
-	}):Play()
-	
-	-- Brilho pulsante na borda
-	spawn(function()
-		while barContainer and barContainer.Parent do
-			TweenService:Create(border, TweenInfo.new(0.5, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut), {
-				Transparency = 0.6
-			}):Play()
-			task.wait(0.5)
-			TweenService:Create(border, TweenInfo.new(0.5, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut), {
-				Transparency = 0.2
-			}):Play()
-			task.wait(0.5)
-		end
-	end)
-	
-	return barContainer, fill, countText, gradient
-end
-
 local function showCooldownOnButton(button, abilityName)
-	-- Remove barra antiga se existir
-	if cooldownBars[abilityName] and cooldownBars[abilityName].Parent then
-		cooldownBars[abilityName]:Destroy()
-	end
-	
-	local duration = COOLDOWNS[abilityName]
-	local barContainer, fill, countText, gradient = createCooldownBar(button, abilityName, duration)
-	cooldownBars[abilityName] = barContainer
-	
-	local startTime = tick()
-	local endTime = startTime + duration
-	
-	local updateConnection
-	updateConnection = RunService.RenderStepped:Connect(function()
-		if not barContainer or not barContainer.Parent then
-			updateConnection:Disconnect()
-			return
-		end
-		
-		local remaining = endTime - tick()
-		if remaining <= 0 then
-			-- Anima saída
-			TweenService:Create(barContainer, TweenInfo.new(0.15, Enum.EasingStyle.Quad, Enum.EasingDirection.In), {
-				Size = UDim2.new(1.1, 0, 0, 1),
-				BackgroundTransparency = 1
-			}):Play()
-			
-			task.delay(0.2, function()
-				if barContainer and barContainer.Parent then
-					barContainer:Destroy()
-				end
-			end)
-			
-			updateConnection:Disconnect()
-			return
-		end
-		
-		local progress = remaining / duration
-		fill.Size = UDim2.new(progress, 0, 1, 0)
-		countText.Text = string.format("%.1f", remaining)
-		
-		-- Muda cor da barra baseado no tempo restante
-		if progress < 0.3 then
-			gradient.Color = ColorSequence.new{
-				ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 50, 50)),
-				ColorSequenceKeypoint.new(0.5, Color3.fromRGB(255, 100, 50)),
-				ColorSequenceKeypoint.new(1, Color3.fromRGB(200, 30, 30))
-			}
-			countText.TextColor3 = Color3.fromRGB(255, 100, 100)
-		end
-	end)
-	
-	-- Empilha as barras se já existir alguma
-	local existingBars = 0
-	for _, child in ipairs(button:GetChildren()) do
-		if child:IsA("Frame") and child.Name:find("_Cooldown") and child ~= barContainer then
-			existingBars = existingBars + 1
-		end
-	end
-	
-	barContainer.Position = UDim2.new(-0.05, 0, -0.15 - (existingBars * 0.12), 0)
+	HUD.cooldown(button, COOLDOWNS[abilityName])
 end
 
 -- ==================== SISTEMA ANTI-SPAM (BLOQUEIO IMEDIATO) ====================
@@ -3945,7 +4124,7 @@ local TimeFreeze = {
     PropList = {},
     PartProps = {"Transparency", "Color", "Size"},
     -- nomes de coisas criadas por este script (e seus filhos) que nunca congelam
-    IgnoreNames = {DioKnife = true, DioKnifeProp = true, RoadRoller = true, JojoSpeechBubble = true, TzeWindParticles = true, TS_Effect = true, TS_Bloom = true, CineFX = true},
+    IgnoreNames = {DioKnife = true, DioKnifeProp = true, RoadRoller = true, JojoSpeechBubble = true, TS_Effect = true, TS_Bloom = true, CineFX = true},
     Created = setmetatable({}, {__mode = "k"}), -- tudo que nasceu entre o clique e o congelamento (efeitos/sons do script)
     PreConn = nil,
     Sounds = {},
@@ -4499,7 +4678,7 @@ local function toggleTime()
         -- ========== DESATIVAR TIME STOP ==========
         isTimeStopped = false
         TimeFreeze.Session = (TimeFreeze.Session or 0) + 1 -- invalida o timer de duração pendente
-        tsBtn.Text = "STOP"
+        tsBtn.Text = "Za Warudo"
         TimeFreeze.Stop() -- solta o mundo em lotes (antes de liberar as facas)
         pcall(CINE.timeStopEnd) -- 🎬 poeira congelada volta a se mover
         
@@ -4546,11 +4725,7 @@ showCooldownOnButton(tsBtn, "TimeStop")
             task.delay(0.5, function() if bloom then bloom:Destroy() end end)
         end
                 
-        TweenService:Create(roadBtn, TweenInfo.new(0.3, Enum.EasingStyle.Quad, Enum.EasingDirection.In), {
-            Position = TS_POS,
-            Size = UDim2.fromOffset(0, 0)
-        }):Play()
-        task.delay(0.3, function() roadBtn.Visible = false end)
+        HUD.show(roadBtn, false)
         
         local s = Instance.new("Sound", workspace) s.SoundId = ASSETS.TS_END_SFX s:Play() Debris:AddItem(s, 3)
         frozenParts = {}
@@ -4561,14 +4736,13 @@ showCooldownOnButton(tsBtn, "TimeStop")
             task.delay(0.6, function() if not isTimeStopped then TweenService:Create(cc, TweenInfo.new(0.4), {TintColor = Color3.fromRGB(255, 140, 0), Saturation = 1.2, Contrast = 0.8, Brightness = 0.3}):Play() end end)
             task.delay(0.9, function() if not isTimeStopped then TweenService:Create(cc, TweenInfo.new(0.6), {Saturation = 0, Contrast = 0, Brightness = 0, TintColor = Color3.fromRGB(255,255,255)}):Play() Debris:AddItem(cc, 0.7) end end)
         end
-        updateIconState(tsIcon, false)
         
     else
         -- ========== ATIVAR TIME STOP ==========
         if not canUseStrict("TimeStop") then return end
         
         isTimeStopped = true
-        tsBtn.Text = "RESUME"
+        tsBtn.Text = "Resume"
         TimeFreeze.Begin() -- anota o que o próprio script cria até o congelamento
         
         -- ========== BLOQUEIA CANCELAMENTO DURANTE 1.5 SEGUNDOS ==========
@@ -4591,28 +4765,18 @@ showCooldownOnButton(tsBtn, "TimeStop")
             end
         end
         
-        roadBtn.Visible = true
-        TweenService:Create(roadBtn, TweenInfo.new(0.4, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
-            Position = ROAD_POS,
-            Size = UDim2.fromOffset(70, 70)
-        }):Play()
+        HUD.show(roadBtn, true)
         
         local root = character:FindFirstChild("HumanoidRootPart")
         local TSCFG = STAND_POSE.TimeStop
         local standDoesIt = STAND_POSE.playTimeStop() -- com Stand ativo: o Stand vai pra frente e faz a animação (feita à mão); sem Stand: o boneco
-        local s = Instance.new("Sound", workspace)
-        s.SoundId = standDoesIt and TSCFG.SoundId or ASSETS.TS_START_SFX -- som novo só com o Stand; sem Stand continua o atual
-        s.Volume = 2
-        s:Play()
-        Debris:AddItem(s, standDoesIt and 15 or 5)
         -- a camada grave do CINE reaproveita o som atual: com Stand ela não toca (o som atual saiu de cena)
         if CINE.Sound.LayerOrig == nil then CINE.Sound.LayerOrig = CINE.Sound.Layer end
         CINE.Sound.Layer = CINE.Sound.LayerOrig and not standDoesIt
 
-        local tsAnimId = (math.random(1, 2) == 1) and ASSETS.ANIM_DIO or ASSETS.ANIM_DIO_VARIANT -- 50% normal / 50% Variant
-        local tsTrack = nil
-        if not standDoesIt and not isPlayerR6() then -- RIG 6: sem animação no Time Stop
-            tsTrack = playAnim(hum, tsAnimId, 2, false, Enum.AnimationPriority.Action)
+        if not standDoesIt then
+            local P = STAND_POSE.PlayerAnims
+            STAND_POSE.playerAnim(math.random(1, 2) == 1 and P.TimeStop or P.TimeStopVariant, 2, false) -- 50% / 50%
         end
 
         TimeFreeze.Session = (TimeFreeze.Session or 0) + 1
@@ -4620,8 +4784,42 @@ showCooldownOnButton(tsBtn, "TimeStop")
         local freezeDelay = standDoesIt and TSCFG.FreezeTime or 1.5
         local tsDuration = standDoesIt and TSCFG.Duration or TSCFG.NormalDuration
         
-        if root then root.Anchored = true end
+        if root and not standDoesIt then root.Anchored = true end
         showSpeechBubble(106366607174396, "right", 4)
+        
+        local function playTsSound()
+            local s = Instance.new("Sound", workspace)
+            s.SoundId = standDoesIt and TSCFG.SoundId or ASSETS.TS_START_SFX -- som novo só com o Stand; sem Stand continua o atual
+            s.Volume = 2
+            s:Play()
+            if standDoesIt then
+                local t0 = os.clock()
+                task.spawn(function()
+                    if not s.IsLoaded then s.Loaded:Wait() end
+                    if s.Parent and s.IsPlaying then s.TimePosition = TSCFG.SoundStart + (os.clock() - t0) end
+                end)
+            end
+            Debris:AddItem(s, standDoesIt and 15 or 5)
+        end
+        if not standDoesIt then playTsSound() end -- sem Stand: som na hora, como antes
+
+        -- ========== CORES + ONDA DE CHOQUE: quando o The World abre os braços ==========
+        -- sem Stand continua junto do congelamento
+        task.delay(standDoesIt and TSCFG.ColorTime / TSCFG.ClimaxT * TSCFG.FreezeTime or freezeDelay, function()
+            if not (isTimeStopped and TimeFreeze.Session == session) then return end
+            task.spawn(function() pcall(CINE.timeStopStart, root) end)
+            task.spawn(EmitTimeStopVFX) -- explosão de brilho dourada
+            if standDoesIt then playTsSound() end
+            task.delay(standDoesIt and 0 or 0.1, function() cameraShake(2, 3.0) end)
+
+            local cc = Lighting:FindFirstChild("TS_Effect") or Instance.new("ColorCorrectionEffect", Lighting)
+            cc.Name = "TS_Effect"
+            cc.Saturation = 0 cc.Contrast = 0 cc.Brightness = 0 cc.TintColor = Color3.fromRGB(255, 140, 0)
+            TweenService:Create(cc, TweenInfo.new(0.4), {Saturation = 1.5, Contrast = 0.8, Brightness = 0.2}):Play()
+            task.delay(0.1, function() if isTimeStopped then TweenService:Create(cc, TweenInfo.new(0.4), {TintColor = Color3.fromRGB(0, 180, 255), Saturation = -0.8, Contrast = 0.6, Brightness = 0}):Play() end end)
+            task.delay(0.2, function() if isTimeStopped then TweenService:Create(cc, TweenInfo.new(0.4), {TintColor = Color3.fromRGB(170, 0, 255), Saturation = -1.1, Contrast = 0.7}):Play() end end)
+            task.delay(0.3, function() if isTimeStopped then TweenService:Create(cc, TweenInfo.new(0.5), {Saturation = -1.2, Contrast = 0.5, Brightness = 0, TintColor = Color3.fromRGB(180, 200, 255)}):Play() end end)
+        end)
         
         -- ========== APÓS 1.5 SEGUNDOS, LIBERA O CANCELAMENTO ==========
         task.delay(freezeDelay, function()
@@ -4648,29 +4846,16 @@ showCooldownOnButton(tsBtn, "TimeStop")
                     toggleTime() -- fim do tempo: solta o mundo (mesmo caminho do botão RESUME)
                 end
             end)
-            EmitTimeStopVFX() -- VFX dourado original (posição original)
-            task.spawn(function() pcall(CINE.timeStopStart, root) end) -- 🎬 onda de choque + poeira: no mesmo instante em que os filtros de cor (TS_Effect) começam
             
             
             cinematicZoom(1, 40)
             
-            task.delay(0.1, function()
-                cameraShake(2, 3.0)
-            end)
             
             if root then root.Anchored = false end
             
-            local cc = Lighting:FindFirstChild("TS_Effect") or Instance.new("ColorCorrectionEffect", Lighting)
-            cc.Name = "TS_Effect"
-            cc.Saturation = 0 cc.Contrast = 0 cc.Brightness = 0 cc.TintColor = Color3.fromRGB(255, 140, 0)
-            TweenService:Create(cc, TweenInfo.new(0.4), {Saturation = 1.5, Contrast = 0.8, Brightness = 0.2}):Play()
-            task.delay(0.1, function() if isTimeStopped then TweenService:Create(cc, TweenInfo.new(0.4), {TintColor = Color3.fromRGB(0, 180, 255), Saturation = -0.8, Contrast = 0.6, Brightness = 0}):Play() end end)
-            task.delay(0.2, function() if isTimeStopped then TweenService:Create(cc, TweenInfo.new(0.4), {TintColor = Color3.fromRGB(170, 0, 255), Saturation = -1.1, Contrast = 0.7}):Play() end end)
-            task.delay(0.3, function() if isTimeStopped then TweenService:Create(cc, TweenInfo.new(0.5), {Saturation = -1.2, Contrast = 0.5, Brightness = 0, TintColor = Color3.fromRGB(180, 200, 255)}):Play() end end)
             
         end)
         
-       updateIconState(tsIcon, true)
     end
 end
 
@@ -4680,7 +4865,7 @@ local function getClosestTarget(maxDist)
 	if not root then return nil end
 	
 	for _, obj in ipairs(workspace:GetDescendants()) do
-		if obj:IsA("Humanoid") and obj ~= hum and (not currentStand or obj.Parent ~= currentStand) then
+		if obj:IsA("Humanoid") and obj ~= hum and (not currentStand or obj.Parent ~= currentStand) and not obj.Parent:GetAttribute("StandFX") then
 			local targetRoot = obj.Parent:FindFirstChild("HumanoidRootPart")
 			if targetRoot then
 				local dist = (targetRoot.Position - root.Position).Magnitude
@@ -4857,7 +5042,6 @@ end)
 	Debris:AddItem(spawnSound, 5)
 
 local charRoot = character:FindFirstChild("HumanoidRootPart")
-local rideTrack = nil
 local weld = nil
 
 if charRoot then
@@ -4868,11 +5052,7 @@ if charRoot then
 	
 	charRoot.CFrame = CFrame.lookAt(charRoot.Position, targetRoot.Position) * CFrame.Angles(math.rad(90), 0, 0)
 	
-	if hum and ASSETS.ROAD_ROLLER_RIDE_ANIM ~= "" then
-		if not isPlayerR6() then -- RIG 6: sem animação (o weld continua)
-			rideTrack = playAnim(hum, ASSETS.ROAD_ROLLER_RIDE_ANIM, 1.5, true, Enum.AnimationPriority.Action)
-		end
-		
+	if hum then
 		weld = Instance.new("WeldConstraint")
 		weld.Part0 = charRoot
 		weld.Part1 = rollerRoot
@@ -4933,7 +5113,6 @@ cameraShake(1.5, 5.0)
 			
 			if charRoot and charRoot.Parent then
 				if weld then weld:Destroy() end
-				if rideTrack then rideTrack:Stop() end
 				
 				charRoot.Anchored = false
 				
@@ -5035,10 +5214,12 @@ local BARRAGEM = {
     --   |<------------- duração do som (Sound.TimeLength) ------------->|
     SoundId        = ASSETS.MUDA_SOUND,
     SoundVolume    = 1.2,
+    EaseOut        = 0.45,   -- saída suave da barragem normal (dentro dos 3.5s)
+    NormalLength   = 3.5,    -- duração da barragem NORMAL (o finisher segue o tamanho do som)
     FallbackLength = 3.9,    -- só usado se o som não carregar
     TickInterval   = 0.065,  -- intervalo entre cada "muda" (hit)
     TotalDamage    = 46,     -- dano TOTAL da barragem (igual ao original: 46 hits x 1)
-    FollowThrough  = 0.55,   -- tempo reservado pro soco final antes do som acabar
+    FollowThrough  = 1.31,   -- tempo reservado pro soco final antes do som acabar
     MinLoopTime    = 0.6,    -- barragem mínima se o som for muito curto
     FitPlayerAnim  = false,  -- true = a animação do Dio é esticada pra dar 1 passada na duração do som
     soundLength    = nil,    -- cache da duração (preenchido sozinho)
@@ -5109,315 +5290,101 @@ function BARRAGEM.createArms(stand, targetRoot)
     local cfg = BARRAGEM.Arms
     local ctrl = { stop = function() end }
     if not cfg.Enabled or not stand then return ctrl end
+    local torso = stand:FindFirstChild("Torso")
+    local right, left = stand:FindFirstChild("Right Arm"), stand:FindFirstChild("Left Arm")
+    if not (torso and right and left) then return ctrl end
 
-    local torso = stand:FindFirstChild("UpperTorso") or stand:FindFirstChild("Torso")
-    if not torso then
-        warn("[BARRAGEM] Stand sem UpperTorso, braços extras desativados")
-        return ctrl
-    end
-
-    local folder = Instance.new("Folder")
+    local folder = Instance.new("Model")
     folder.Name = "BarrageExtraArms"
+    folder:SetAttribute("StandFX", true)
+    local contorno = Instance.new("Highlight")
+    contorno.FillTransparency, contorno.OutlineTransparency = 1, 0.15
+    contorno.OutlineColor = Color3.new(0, 0, 0)
+    contorno.DepthMode = Enum.HighlightDepthMode.Occluded
+    contorno.Parent = folder
     folder.Parent = workspace
 
-    local function notify(text)
-        -- erros continuam no console; o popup de diagnóstico só aparece com Debug = true
-        print("[BARRAGEM] " .. text)
-        if not cfg.Debug then return end
-        pcall(function()
-            game:GetService("StarterGui"):SetCore("SendNotification", { Title = "BARRAGEM debug", Text = text, Duration = 5 })
-        end)
-    end
-
-    local ARM_PARTS = {
-        RightUpperArm = true, RightLowerArm = true, RightHand = true,
-        LeftUpperArm = true, LeftLowerArm = true, LeftHand = true,
-    }
-
-    -- clone completo do Stand; tudo invisível e ancorado, menos os braços e a roupa 3D
-    -- Devolve (rig, data): data.lc = handles da roupa 3D, data.sync = pares {parteDoClone, parteReal}
-    local function makeRig()
-        local ok, rig = pcall(function() return stand:Clone() end)
-        if not ok or not rig then return nil end
-        rig.Name = "ExtraArmRig"
-        local data = { lc = {}, sync = {}, minTr = 1 }
-
-        -- só fica o que for layered clothing (tem WrapLayer); chapéu/costas e roupa 2D saem do clone
-        for _, child in ipairs(rig:GetChildren()) do
-            if child:IsA("Accessory") then
-                if not (cfg.UseClothing and child:FindFirstChildWhichIsA("WrapLayer", true)) then
-                    child:Destroy()
-                end
-            elseif child:IsA("Clothing") or child:IsA("ShirtGraphic") then
-                child:Destroy()
-            end
-        end
-
-        for _, d in ipairs(rig:GetDescendants()) do
-            if d:IsA("BasePart") then
-                d.Anchored = true
-                d.CanCollide = false
-                d.CanQuery = false
-                d.CanTouch = false
-                d.CastShadow = false
-                d.Massless = true
-                d.Transparency = 1 -- braços/roupa são revelados pelo fade-in
-
-                local isArm = d.Parent == rig and ARM_PARTS[d.Name]
-                local real
-                if d.Parent == rig then
-                    real = stand:FindFirstChild(d.Name)
-                elseif d.Parent and d.Parent:IsA("Accessory") then
-                    local acc = stand:FindFirstChild(d.Parent.Name)
-                    real = acc and acc:FindFirstChild(d.Name)
-                end
-                if real and not real:IsA("BasePart") then real = nil end
-
-                if isArm and real then
-                    d.Color = real.Color        -- mesma cor/material do braço real do Stand (nunca preto)
-                    d.Material = real.Material
-                end
-                if not isArm and real then
-                    table.insert(data.sync, { d, real }) -- segue o Stand real a cada frame
-                end
-                if d.Parent and d.Parent:IsA("Accessory") then
-                    table.insert(data.lc, d)
-                end
-                if cfg.TintColor and isArm then
-                    d.Color = cfg.TintColor
-                    d.Material = Enum.Material.Neon
-                end
-            elseif d:IsA("Decal") or d:IsA("Texture") then
-                if not (d.Parent and ARM_PARTS[d.Parent.Name]) then d.Transparency = 1 end
-            elseif d:IsA("ParticleEmitter") or d:IsA("Trail") or d:IsA("Beam") or d:IsA("Light") then
-                d.Enabled = false
-            elseif d:IsA("BillboardGui") or d:IsA("SurfaceGui") then
-                d.Enabled = false
-            elseif d:IsA("Sound") then
-                d.Volume = 0
-            elseif d:IsA("Humanoid") then
-                pcall(function()
-                    d.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None
-                    d.HealthDisplayType = Enum.HumanoidHealthDisplayType.AlwaysOff
-                    d.PlatformStand = true
-                end)
-            end
-        end
-        rig.Parent = folder
-        return rig, data
-    end
-
-    local function attPos(part, name, fallback)
-        local a = part and part:FindFirstChild(name)
-        return (a and a:IsA("Attachment")) and a.Position or fallback
-    end
-
-    -- monta os braços extras (2 por rig: direito e esquerdo)
-    local rigs, rigData, arms = {}, {}, {}
+    local arms = {}
     for k = 1, cfg.Count do
-        local side = (k % 2 == 1) and "Right" or "Left"
-        local sign = side == "Right" and 1 or -1
-        local row = math.floor((k - 1) / 2)
-        local ri = math.ceil(k / 2)
-        if rigs[ri] == nil then
-            local r, dta = makeRig()
-            rigs[ri] = r or false
-            rigData[ri] = dta
-        end
-        local rig = rigs[ri]
-        if rig then
-            local pu = rig:FindFirstChild(side .. "UpperArm")
-            local pl = rig:FindFirstChild(side .. "LowerArm")
-            local ph = rig:FindFirstChild(side .. "Hand")
-            if pu and pl and ph and pu:IsA("BasePart") and pl:IsA("BasePart") and ph:IsA("BasePart") then
-                local lenU, lenL, lenH = pu.Size.Y, pl.Size.Y, ph.Size.Y
-                arms[#arms + 1] = {
-                    pu = pu, pl = pl, ph = ph,
-                    rigData = rigData[ri],
-                    armLen = lenU + lenL + lenH * 0.6,
-                    -- pontos de junta REAIS (espaço local de cada peça)
-                    uS = attPos(pu, side .. "ShoulderRigAttachment", Vector3.new(0, lenU / 2, 0)),
-                    uE = attPos(pu, side .. "ElbowRigAttachment", Vector3.new(0, -lenU / 2, 0)),
-                    lE = attPos(pl, side .. "ElbowRigAttachment", Vector3.new(0, lenL / 2, 0)),
-                    lW = attPos(pl, side .. "WristRigAttachment", Vector3.new(0, -lenL / 2, 0)),
-                    hW = attPos(ph, side .. "WristRigAttachment", Vector3.new(0, lenH / 2, 0)),
-                    -- origem no corpo (espaço do tronco): ombros, peito e costas
-                    -- Ponto de âncora no torso: lateral + altura escalonada por fileira.
-                    -- O eixo Z (frente/trás) é controlado dinamicamente no step() pelo arco.
-                    offset = Vector3.new(sign * (0.9 + (row % 2) * 0.25), 0.7 - row * 0.4, 0),
-                    period = cfg.PeriodMin + spHash(k * 5.3) * (cfg.PeriodMax - cfg.PeriodMin),
-                    phase = spHash(k * 9.1),
-                    seed = k * 13,
-                }
+        local sign = k % 2 == 1 and 1 or -1
+        local p = (sign == 1 and right or left):Clone()
+        p:ClearAllChildren()
+        p.Anchored, p.CanCollide, p.CanQuery, p.CanTouch, p.CastShadow = true, false, false, false, false
+        p.Transparency = 1
+        if cfg.TintColor then p.Color, p.Material = cfg.TintColor, Enum.Material.Neon end
+        p.Parent = folder
+        -- peças do visual soldadas no braço (acessório) vão junto
+        local pieces = {}
+        local src = sign == 1 and right or left
+        for _, w in ipairs(stand:GetDescendants()) do
+            if w:IsA("Weld") and w.Part0 == src and w.Part1 then
+                local c = w.Part1:Clone()
+                c:ClearAllChildren()
+                for _, m in ipairs(w.Part1:GetChildren()) do
+                    if m:IsA("SpecialMesh") or m:IsA("SurfaceAppearance") then m:Clone().Parent = c end
+                end
+                c.Anchored, c.CanCollide, c.CanQuery, c.CanTouch, c.CastShadow = true, false, false, false, false
+                c.Transparency = 1
+                c.Parent = folder
+                pieces[#pieces + 1] = {p = c, rel = w.C0 * w.C1:Inverse(), shown = w.Part1:GetAttribute("Shown") or 0}
             end
         end
-    end
-    if #arms == 0 then
-        warn("[BARRAGEM] não consegui montar nenhum braço extra")
-        folder:Destroy()
-        return ctrl
-    end
-
-    local t0 = os.clock()
-    local tStop = nil
-    local bindName = "BarrageExtraArms"
-    local bound = false
-    local stepError = nil
-
-    local function cleanup()
-        if bound then
-            pcall(function() RunService:UnbindFromRenderStep(bindName) end)
-            bound = false
-        end
-        folder:Destroy()
+        arms[k] = {
+            pieces = pieces,
+            part = p, sign = sign, row = math.floor((k - 1) / 2),
+            period = cfg.PeriodMin + spHash(k * 5.3) * (cfg.PeriodMax - cfg.PeriodMin),
+            phase = spHash(k * 9.1),
+        }
     end
 
-    local function step()
-        if not torso.Parent or not folder.Parent then
-            cleanup()
+    local t0, tStop, conn = os.clock(), nil, nil
+    conn = RunService.RenderStepped:Connect(function()
+        local now = os.clock()
+        local fade = tStop and 1 - math.clamp((now - tStop) / cfg.FadeOut, 0, 1) or math.clamp((now - t0) / cfg.FadeIn, 0, 1)
+        if not torso.Parent or (tStop and fade <= 0) then
+            conn:Disconnect()
+            folder:Destroy()
             return
         end
-        local now = os.clock()
-        local t = now - t0
-
-        -- ── Fade GLOBAL da barragem (aparece/some o conjunto todo) ──────────
-        local globalFade
-        if tStop then
-            globalFade = 1 - math.clamp((now - tStop) / cfg.FadeOut, 0, 1)
-            if globalFade <= 0 then cleanup(); return end
-        else
-            globalFade = math.clamp(t / cfg.FadeIn, 0, 1)
-        end
-
-        local torsoCF = torso.CFrame
-        local R       = torsoCF.Rotation
-        local forearm = math.rad(cfg.ForearmAngle)
-
-        for _, a in ipairs(arms) do
-            -- e: 0 = início do arco (atrás) → 1 = fim do arco (frente/alvo)
-            local c   = t / a.period + a.phase
-            local idx = math.floor(c)
-            local e   = spPunch(c - idx)   -- curva suave 0→1 por arco
-
-            -- ── Fade INDIVIDUAL do braço: aparece saindo, some chegando ──────
-            local armFade
-            local fi = cfg.ArmFadeIn  or 0.25
-            local fo = cfg.ArmFadeOut or 0.25
-            if e < fi then
-                armFade = e / fi
-            elseif e > (1 - fo) then
-                armFade = (1 - e) / fo
-            else
-                armFade = 1
+        for i, a in ipairs(arms) do
+            local c = (now - t0) / a.period + a.phase
+            local n, f = math.floor(c), c % 1
+            local ext = math.sin(f * math.pi)
+            local from = Vector3.new(a.sign * (0.9 + (a.row % 3) * 0.3), 1.1 - (a.row % 4) * 0.55, 0.2)
+            local to = Vector3.new((spHash(n * 3 + i) - 0.5) * 2.4, (spHash(n * 7 + i) - 0.5) * 2.6, -2.8)
+            local origin = torso.CFrame:PointToWorldSpace(from)
+            local goal = torso.CFrame:PointToWorldSpace(to)
+            local dir = (goal - origin).Unit
+            -- eixo -Y do braço aponta pro soco
+            a.part.CFrame = CFrame.lookAt(origin + dir * (0.3 + ext * 2), goal) * CFrame.Angles(math.rad(90), 0, 0)
+            local alpha = fade * (ext > 0.15 and 1 or 0)
+            a.part.Transparency = 1 - alpha
+            for _, piece in ipairs(a.pieces) do
+                piece.p.CFrame = a.part.CFrame * piece.rel
+                piece.p.Transparency = 1 - (1 - piece.shown) * alpha
             end
-            local tr = 1 - (armFade * globalFade)
-
-            -- ── Posição do OMBRO do braço: arco de TRÁS → FRENTE ─────────────
-            -- No espaço do torso do Roblox, +Z = ATRÁS e -Z = FRENTE.
-            local arcBack = cfg.ArcBack or 1.4
-            local arcLift = cfg.ArcLift or 0.5
-            local arcSide = cfg.ArcSide or 0.6
-            local tpos = (targetRoot and targetRoot.Parent) and targetRoot.Position or nil
-
-            -- até onde o ombro avança: o suficiente para o punho (braço reto) tocar o alvo
-            local reachFwd = cfg.Reach
-            if tpos then
-                local rel = torsoCF:PointToObjectSpace(tpos)
-                reachFwd = math.clamp(-rel.Z - a.armLen * 0.9, 0.3, cfg.Reach * 3)
-            end
-
-            local zArc = arcBack - e * (arcBack + reachFwd)           -- atrás (+Z) → frente (-Z)
-            local yArc = math.sin(e * math.pi) * arcLift              -- levanta no meio do arco
-            local xArc = a.offset.X * (1 + (1 - e) * arcSide)         -- aberto atrás, fecha na frente
-
-            local S = (torsoCF * CFrame.new(xArc, a.offset.Y + yArc, zArc)).Position
-
-            -- ── Direção do soco: leque no começo, converge para o alvo no fim ─
-            local yaw   = (spHash(idx * 7  + a.seed)     * 2 - 1) * cfg.FanYaw
-            local pitch = (spHash(idx * 11 + a.seed + 3) * 2 - 1) * cfg.FanPitch
-            local dir   = R:VectorToWorldSpace(
-                CFrame.Angles(math.rad(pitch), math.rad(yaw), 0).LookVector
-            )
-            if tpos then
-                local toT = tpos - S
-                if toT.Magnitude > 0.05 then
-                    dir = dir:Lerp(toT.Unit, e).Unit
-                end
-            end
-
-            -- ── Cotovelo: ForearmAngle = 0 deixa o braço reto ────────────────
-            local extendCurve = math.sin(e * math.pi)           -- 0→1→0
-            local elbow = forearm * (1 - extendCurve * 0.85)
-
-            local Rd   = CFrame.lookAt(Vector3.zero, dir)
-            local U    = (Rd * CFrame.Angles(-elbow * 0.4, 0, 0)).LookVector
-            local L    = (Rd * CFrame.Angles( elbow * 0.6, 0, 0)).LookVector
-
-            local rotU = CFrame.lookAt(Vector3.zero, U) * CFrame.Angles(math.rad(90), 0, 0)
-            local rotL = CFrame.lookAt(Vector3.zero, L) * CFrame.Angles(math.rad(90), 0, 0)
-
-            -- ── Encadeia pelas juntas reais: ombro → cotovelo → pulso ────────
-            local posU = S - rotU * a.uS
-            local E_pt = posU + rotU * a.uE
-            local posL = E_pt - rotL * a.lE
-            local W    = posL + rotL * a.lW
-            local posH = W - rotL * a.hW
-
-            a.pu.CFrame = CFrame.new(posU) * rotU
-            a.pl.CFrame = CFrame.new(posL) * rotL
-            a.ph.CFrame = CFrame.new(posH) * rotL
-            a.pu.Transparency = tr
-            a.pl.Transparency = tr
-            a.ph.Transparency = tr
-            if a.rigData and tr < a.rigData.minTr then a.rigData.minTr = tr end
-        end
-
-        -- roupa 3D: segue o Stand real e aparece junto com o braço mais visível do rig
-        for _, rd in pairs(rigData) do
-            if rd then
-                for _, pr in ipairs(rd.sync) do
-                    if pr[2].Parent then pr[1].CFrame = pr[2].CFrame end
-                end
-                for _, h in ipairs(rd.lc) do h.Transparency = rd.minTr end
-                rd.minTr = 1
-            end
-        end
-    end
-
-    -- roda DEPOIS da pose do Stand (prioridade acima do Last), pra não ficar atrasado em relação ao corpo
-    RunService:BindToRenderStep(bindName, Enum.RenderPriority.Last.Value + 1, function()
-        local ok, err = pcall(step)
-        if not ok and not stepError then
-            stepError = tostring(err)
-            notify("ERRO nos braços: " .. stepError)
         end
     end)
-    bound = true
 
-    if cfg.Debug then
-        task.delay(0.6, function()
-            if not stepError then notify("braços extras: " .. #arms .. " | rigs: " .. #rigs .. " | pasta existe: " .. tostring(folder.Parent ~= nil)) end
-        end)
+    ctrl.stop = function()
+        tStop = tStop or os.clock()
     end
-
-    ctrl.stop = function() if not tStop then tStop = os.clock() end end
-    task.delay(30, ctrl.stop) -- trava de segurança
     return ctrl
 end
 
 -- Trilhas douradas nos punhos
 local function attachBarrageTrails(stand)
     local list = {}
-    for _, name in ipairs({ "RightHand", "LeftHand" }) do
+    for _, name in ipairs({ "Right Arm", "Left Arm" }) do
         local hand = stand and stand:FindFirstChild(name)
         if hand and hand:IsA("BasePart") then
             local a0 = Instance.new("Attachment")
             a0.Name = "BarrageTrailA0"
-            a0.Position = Vector3.new(0, 0.3, 0)
+            a0.Position = Vector3.new(0, -0.5, 0)
             a0.Parent = hand
             local a1 = Instance.new("Attachment")
             a1.Name = "BarrageTrailA1"
-            a1.Position = Vector3.new(0, -0.3, 0)
+            a1.Position = Vector3.new(0, -1.1, 0)
             a1.Parent = hand
             local tr = Instance.new("Trail")
             tr.Name = "BarrageTrail"
@@ -5467,6 +5434,9 @@ end
 
 -- Anel de onda de choque virado na direção do golpe
 local BARRAGE_RING_IMAGE = "rbxassetid://111807562120064"   -- 02_shockwave_anel
+local BARRAGE_RING_SCALE  = 2.2                              -- multiplicador do tamanho final do anel
+local BARRAGE_RING_COLOR  = Color3.fromRGB(150, 150, 155)     -- cinza
+local BARRAGE_RING_ALPHA  = 0.5                               -- transparência inicial (semi-transparente)
 
 local function barrageRing(pos, dir, size, color)
     -- Placa fina invisível que só serve de "tela" pra textura do anel
@@ -5488,25 +5458,26 @@ local function barrageRing(pos, dir, size, color)
         local sg = Instance.new("SurfaceGui")
         sg.Face = face
         sg.LightInfluence = 0
-        sg.Brightness = 2.5
+        sg.Brightness = 1
         sg.AlwaysOnTop = false
         sg.Parent = r
         local img = Instance.new("ImageLabel")
         img.BackgroundTransparency = 1
         img.Size = UDim2.fromScale(1, 1)
         img.Image = BARRAGE_RING_IMAGE
-        img.ImageColor3 = color or WORLD_GOLD
-        img.ImageTransparency = 0.05
+        img.ImageColor3 = BARRAGE_RING_COLOR
+        img.ImageTransparency = BARRAGE_RING_ALPHA
         img.Parent = sg
         table.insert(labels, img)
     end
 
-    local info = TweenInfo.new(0.35, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
-    TweenService:Create(r, info, { Size = Vector3.new(size, size, 0.05) }):Play()
+    local info = TweenInfo.new(0.45, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+    local fs = size * BARRAGE_RING_SCALE
+    TweenService:Create(r, info, { Size = Vector3.new(fs, fs, 0.05) }):Play()
     for _, img in ipairs(labels) do
         TweenService:Create(img, info, { ImageTransparency = 1 }):Play()
     end
-    Debris:AddItem(r, 0.45)
+    Debris:AddItem(r, 0.55)
 end
 
 -- Flash dourado na tela (impacto do soco final)
@@ -5535,6 +5506,546 @@ end
 -- A barragem inteira dura EXATAMENTE o tempo do som (BARRAGEM.SoundId):
 -- pose, braços, câmera, dano e soco final são todos calculados em cima disso.
 -- ============================================================
+-- ================= BARRAGEM DO KING CRIMSON (animações portadas, R6) =================
+;(function()
+    local V = Vector3.new
+    local function rand(a, z) return a + math.random() * (z - a) end
+    local function smooth(x) return x * x * (3 - 2 * x) end
+    local function outCubic(x) return 1 - (1 - x) ^ 3 end
+    local function bezier(a, c, z, x) return a:Lerp(c, x):Lerp(c:Lerp(z, x), x) end
+    local CFG = {
+        arc = 0.7, touch = 0.8, finish = 1.9, glide = 0.16,
+        -- REWORK: momento do impacto (0..1 do finisher), hit-stop, pesado a cada N socos
+        hitAt = 0.40, hitStop = 0.17, heavyEvery = 7, lunge = 1.1, lift = 1.3, tempoRamp = 1.6,
+        slow = 0.085, fast = 0.045, punchDur = 0.17, punchDurDrop = 0.05, t1 = 0.25, t2 = 0.55, accel = 1.8,
+        ghosts = 12, ghostPerPunch = 3, ghostLife = 0.24, ghostSpread = 0.6,
+        reach = -3.6, forward = 3.2, hitX = 0.8, hitTorsoLift = 0.2, hitNeckLift = 0.3, hitPad = 0.15,
+        lean = 0.26, windRate = 30,
+    }
+    local ARMS = {[1] = "Right Arm", [-1] = "Left Arm"}
+    local ALL = {"Head", "Torso", "Left Arm", "Right Arm", "Left Leg", "Right Leg"}
+
+    local function fxPart(shape, size, cf, color, transparency, material)
+        local p = Instance.new("Part")
+        p.Anchored, p.CanCollide, p.CanQuery, p.CanTouch, p.CastShadow = true, false, false, false, false
+        p.Shape, p.Material, p.Color = shape, material or Enum.Material.Neon, color
+        p.Size, p.CFrame, p.Transparency = size, cf, transparency
+        p.Parent = workspace
+        return p
+    end
+    local function burst(p, goal, time)
+        TweenService:Create(p, TweenInfo.new(time, Enum.EasingStyle.Quad), goal):Play()
+        Debris:AddItem(p, time + 0.05)
+    end
+    local function smear(from, to)
+        local d = to - from
+        if d.Magnitude < 0.5 then return end
+        local cf = CFrame.lookAt(from:Lerp(to, 0.5), to) * CFrame.Angles(0, math.pi / 2, 0)
+        local p = fxPart(Enum.PartType.Cylinder, V(d.Magnitude, 0.9, 0.9), cf, WORLD_GOLD, 0.65, Enum.Material.SmoothPlastic)
+        burst(p, {Size = V(d.Magnitude * 1.15, 0.25, 0.25), Transparency = 1}, 0.11)
+    end
+    local function wind(origin, depth, speed)
+        local side = math.random() < 0.5 and -1 or 1
+        local cf = origin * CFrame.new(side * rand(2, 4.5), rand(-1.5, 3.5), -depth - rand(0, 6))
+        local len = rand(2.5, 5.5)
+        local p = fxPart(Enum.PartType.Block, V(0.13, 0.13, len), cf, Color3.fromRGB(225, 240, 255), 0.68)
+        Instance.new("SpecialMesh", p).MeshType = Enum.MeshType.Sphere
+        burst(p, {CFrame = cf * CFrame.new(0, 0, speed), Transparency = 1}, 0.26)
+    end
+
+    -- braço R6 com o punho em "fist", saindo da direção de "anchor"
+    local function armCF(anchor, fist, roll)
+        local d = (fist - anchor).Unit
+        local center = fist - d
+        return CFrame.lookAt(center, center + d) * CFrame.Angles(math.pi / 2, 0, 0) * CFrame.Angles(0, roll, 0)
+    end
+    local function guardAt(side) return V(side * 1.05, 0.1, -1.9) end
+    local function punchPath(side, hit, p)
+        local guard = guardAt(side)
+        local wd = V(side * (1.9 + CFG.arc * 0.7), -0.05, -0.9 + CFG.arc * 0.5)
+        if p < CFG.t1 then
+            return guard:Lerp(wd, smooth(p / CFG.t1)), 0
+        elseif p < CFG.t2 then
+            local k = ((p - CFG.t1) / (CFG.t2 - CFG.t1)) ^ CFG.accel
+            local curve = V(side * (2.1 + CFG.arc * 2.6), hit.Y + 0.35 + CFG.arc * 0.4, wd.Z + (hit.Z - wd.Z) * (0.5 + CFG.arc * 0.2))
+            return bezier(wd, curve, hit, k), k
+        end
+        local k = outCubic((p - CFG.t2) / (1 - CFG.t2))
+        local back = V(side * (1.4 + CFG.arc * 0.8), hit.Y - 0.5, -2.6)
+        return bezier(hit, back, guard, k), 1 - k
+    end
+
+    local function aimBand(targetRoot)
+        local m = targetRoot.Parent
+        local torso = m and (m:FindFirstChild("UpperTorso") or m:FindFirstChild("Torso"))
+        local head = m and m:FindFirstChild("Head")
+        if not (torso and head) then return nil end
+        local low = torso.Position.Y + CFG.hitTorsoLift
+        return low, math.max(head.Position.Y - head.Size.Y / 2 + CFG.hitNeckLift, low + 0.3)
+    end
+    local function hitLocalY(body, worldY, x, z)
+        local y = (worldY - body.Position.Y - body.XVector.Y * x - body.ZVector.Y * z) / math.max(body.YVector.Y, 0.5)
+        return math.clamp(y, -2.5, 3.5)
+    end
+
+    -- PREPARO: o Stand sai de trás, contorna você e arma a guarda na frente
+    local KEYS = { -- {momento 0..1, pose em graus}
+        {0.30, {Root = {24, -14, 0}, Neck = {-10, 6, -12}, RA = {-28, 0, -45}, LA = {-35, 0, 45}, RL = {-4, 0, -35}, LL = {-4, 0, 28}}},
+        {0.72, {Root = {14, 0, 0}, Neck = {-9, 0, 0}, RA = {-22, 0, 65}, LA = {-22, 0, -65}, RL = {-10, 0, -22}, LL = {-10, 0, -26}}},
+        {1.00, {Root = {8, 0, 20}, Neck = {-4, 0, -18}, RA = {-30, 0, 10}, LA = {-15, 0, -100}, RL = {-10, 0, -26}, LL = {-10, 0, -30}}},
+    }
+    local JOINT = {Root = "root", Neck = "neck", RA = "rsh", LA = "lsh", RL = "rh", LL = "lh"}
+    local function deg(p) return CFrame.Angles(math.rad(p[1]), math.rad(p[2]), math.rad(p[3])) end
+
+    function STAND_POSE.kcWindup(model, root, target)
+        local sRoot = model and model:FindFirstChild("HumanoidRootPart")
+        if not sRoot then return end
+        StandPose.stopNow()
+        local J, joints, from = spJoints(model), {}, {}
+        for name, key in pairs(JOINT) do
+            local m = J[key]
+            if m then
+                if not SP_BASE_C0[m] then SP_BASE_C0[m] = spGetC0(m) end
+                joints[name], from[name] = m, spGetC0(m)
+            end
+        end
+        model:SetAttribute("Windup", true) -- pausa o idle
+        local d = (target.Position - root.Position).Magnitude
+        local windTime = 0.3 + 0.5 * math.clamp((d - 6) / 24, 0, 1)
+        local t0, rel, startRot = os.clock(), nil, nil
+        while root.Parent and model.Parent and target.Parent do
+            local k = math.clamp((os.clock() - t0) / windTime, 0, 1)
+            local dir = V(target.Position.X - root.Position.X, 0, target.Position.Z - root.Position.Z)
+            if dir.Magnitude < 0.1 then dir = V(0, 0, -1) end
+            local origin = CFrame.lookAt(root.Position, root.Position + dir)
+            local forward = CFG.forward + math.max(dir.Magnitude - 5 - CFG.forward, 0)
+            if not rel then
+                local start = origin:ToObjectSpace(sRoot.CFrame)
+                rel, startRot = start.Position, start.Rotation
+            end
+            local side = rel.X > 0 and 1 or -1
+            local goal = V(0, 0.25, -forward)
+            local e = smooth(k)
+            local u = 1 - e
+            local pos = rel * u^3 + V(side * 6, 1.6, 2.5) * (3 * u^2 * e)
+                + V(side * 5, 0.6, goal.Z - 0.5) * (3 * u * e^2) + goal * e^3
+            local turn = -side * math.sin(math.pi * k) * 0.9
+            local rot = startRot:Lerp(CFrame.Angles(0, turn, side * math.sin(math.pi * k) * 0.25), smooth(math.clamp(k / 0.25, 0, 1)))
+            sRoot.CFrame = origin * CFrame.new(pos) * rot
+
+            local prevT, prev = 0, nil
+            for _, key in ipairs(KEYS) do
+                if k <= key[1] then
+                    local a = smooth(math.clamp((k - prevT) / (key[1] - prevT), 0, 1))
+                    for name, m in pairs(joints) do
+                        local base = SP_BASE_C0[m]
+                        local begin = prev and base * deg(prev[name]) or from[name]
+                        spSetC0(m, begin:Lerp(base * deg(key[2][name]), a))
+                    end
+                    break
+                end
+                prevT, prev = key[1], key[2]
+            end
+            if k >= 1 then break end
+            RunService.RenderStepped:Wait()
+        end
+        model:SetAttribute("Windup", nil)
+    end
+
+    function STAND_POSE.kcBarrage(stand, root, target, stun)
+        local rigs, conn, noclip = {}, nil, nil
+        local folder = Instance.new("Folder")
+        folder.Name = "TWBarrage"
+        folder.Parent = workspace
+
+        local pasta = Instance.new("Model")
+        pasta.Name = "FantasmasTW"
+        pasta:SetAttribute("StandFX", true)
+        local contorno = Instance.new("Highlight")
+        contorno.FillTransparency, contorno.OutlineTransparency = 1, 0.15
+        contorno.OutlineColor = Color3.new(0, 0, 0)
+        contorno.DepthMode = Enum.HighlightDepthMode.Occluded
+        contorno.Parent = pasta
+        pasta.Parent = folder
+
+        local function newRig(main)
+            local model = stand:Clone()
+            model.Name = "StandFX"
+            model:SetAttribute("StandFX", true)
+            local rig = {model = model, limbs = {}, solid = {}}
+            -- guarda as peças soldadas em cada membro antes de ancorar tudo
+            local welded = {}
+            for _, d in ipairs(model:GetDescendants()) do
+                if d:IsA("Weld") and d.Part0 and d.Part1 and d.Part0.Parent == model then
+                    local list = welded[d.Part0.Name] or {}
+                    welded[d.Part0.Name] = list
+                    list[#list + 1] = {p = d.Part1, rel = d.C0 * d.C1:Inverse()}
+                    d:Destroy()
+                end
+            end
+            for _, d in ipairs(model:GetDescendants()) do
+                if d:IsA("Motor6D") or d:IsA("AnimationConstraint") or d:IsA("Trail") or (d:IsA("Highlight") and not main) then
+                    d:Destroy()
+                elseif d:IsA("BasePart") then
+                    d.Anchored, d.CanCollide, d.CanQuery, d.CanTouch, d.CastShadow = true, false, false, false, false
+                    rig.solid[#rig.solid + 1] = d
+                end
+            end
+            for _, name in ipairs(ALL) do
+                local part = model:FindFirstChild(name)
+                if part then
+                    local limb = {part = part, fx = {part}, trails = {}, pieces = welded[name] or {}}
+                    for _, piece in ipairs(limb.pieces) do limb.fx[#limb.fx + 1] = piece.p end
+                    for _, c in ipairs(part:GetChildren()) do
+                        if c:IsA("Decal") then limb.fx[#limb.fx + 1] = c end
+                    end
+                    if name == "Right Arm" or name == "Left Arm" then
+                        for _, axis in ipairs({V(0.48, 0, 0), V(0, 0, 0.48)}) do
+                            local a0, a1 = Instance.new("Attachment"), Instance.new("Attachment")
+                            a0.Position, a1.Position = V(0, -0.75, 0) + axis, V(0, -0.75, 0) - axis
+                            a0.Parent, a1.Parent = part, part
+                            local tr = Instance.new("Trail")
+                            tr.Attachment0, tr.Attachment1 = a0, a1
+                            tr.Color = ColorSequence.new(WORLD_GOLD_HOT, WORLD_GOLD)
+                            tr.Transparency = NumberSequence.new(0.55, 1)
+                            tr.WidthScale = NumberSequence.new(1, 0.4)
+                            tr.Lifetime, tr.MinLength, tr.LightEmission = 0.09, 0.02, 0.15
+                            tr.Enabled = false
+                            tr.Parent = part
+                            limb.trails[#limb.trails + 1] = tr
+                        end
+                    end
+                    rig.limbs[name] = limb
+                end
+            end
+            model.Parent = main and folder or pasta
+            rigs[#rigs + 1] = rig
+            return rig
+        end
+
+        local function move(rig, name, cf)
+            local l = rig.limbs[name]
+            if not l then return end
+            l.part.CFrame = cf
+            for _, piece in ipairs(l.pieces) do piece.p.CFrame = cf * piece.rel end
+        end
+        local function show(rig, name, alpha, trail, clear)
+            local l = rig.limbs[name]
+            if not l then return end
+            for _, d in ipairs(l.fx) do d.Transparency = 1 - (1 - (d:GetAttribute("Shown") or 0)) * alpha end
+            for _, tr in ipairs(l.trails) do
+                if clear then tr:Clear() end
+                tr.Enabled = trail == true
+            end
+        end
+        local function hideStand(hidden)
+            for _, d in ipairs(stand:GetDescendants()) do
+                if d:IsA("BasePart") or d:IsA("Decal") then
+                    d.LocalTransparencyModifier = hidden and 1 or 0
+                elseif d:IsA("Highlight") then
+                    d.Enabled = not hidden
+                end
+            end
+        end
+
+        local main = newRig(true)
+        local ghosts = {}
+        for i = 1, CFG.ghosts do
+            ghosts[i] = {rig = newRig(false), start = -1, side = (i % 2 == 0) and 1 or -1, hit = Vector3.zero, shift = Vector3.zero}
+        end
+        hideStand(true)
+        noclip = RunService.Stepped:Connect(function()
+            for _, rig in ipairs(rigs) do
+                for _, p in ipairs(rig.solid) do p.CanCollide = false end
+            end
+        end)
+
+        local arms = {
+            [1]  = {start = -10, dur = 0.28, hit = Vector3.zero, landed = true},
+            [-1] = {start = -10, dur = 0.28, hit = Vector3.zero, landed = true},
+        }
+        local yaw, yawV, pitch, pitchV, push, pushV, shift, shiftV = 0, 0, 0, 0, 0, 0, 0, 0
+        local t, nextPunch, turn, gi, windAcc = 0, 0, 1, 0, 0
+        local finStart, hitDone, stopped = nil, false, false
+        local finisher = math.random(2) == 1 and 1 or -1
+        local lastBody
+        local stop, punches = 0, 0
+        local last = {bx = 0, roll = 0, crouch = 0, lunge = 0, twist = 0, lean = 0}
+
+        local ctl = {}
+        function ctl.stop()
+            if stopped then return end
+            stopped = true
+            if conn then conn:Disconnect() end
+            noclip:Disconnect()
+            folder:Destroy()
+            if stand.Parent then hideStand(false) end
+        end
+        -- saída suave: para de socar, some os fantasmas e funde a pose na do Stand real
+        local easeStart, easeDur
+        function ctl.ease(d)
+            easeStart, easeDur = easeStart or t, d
+        end
+
+        -- soco final: trava até o frame do impacto
+        function ctl.finisher()
+            finStart = finStart or t
+            -- volta só depois do hit-stop: o launch sai no instante em que o frame destrava
+            while (not hitDone or stop > 0) and not stopped do RunService.RenderStepped:Wait() end
+        end
+        -- espera o follow-through terminar mesmo se o som for curto
+        function ctl.settle()
+            while finStart and not stopped and t - finStart < CFG.finish do RunService.RenderStepped:Wait() end
+        end
+
+        conn = RunService.RenderStepped:Connect(function(dt)
+            if not (root.Parent and stand.Parent) then ctl.stop() return end
+            dt = math.min(dt, 1 / 30)
+            if stop > 0 then stop -= dt return end -- hit-stop: tudo congela
+            t += dt
+            local aimRoot = (stun and stun.root and stun.root.Parent) and stun.root or target
+            local aim = aimRoot.Parent and aimRoot.Position
+            if aim and stun and stun.applied then aim -= stun.applied end -- ignora o empurrão que nós mesmos demos
+            local dir = aim and V(aim.X - root.Position.X, 0, aim.Z - root.Position.Z)
+                or V(root.CFrame.LookVector.X, 0, root.CFrame.LookVector.Z)
+            if dir.Magnitude < 0.1 then dir = V(0, 0, -1) end
+            local origin = CFrame.lookAt(root.Position, root.Position + dir)
+            local forward, reach = CFG.forward, CFG.reach
+            if aim then
+                forward += math.max(dir.Magnitude - 5 - forward, 0) * smooth(math.clamp(t / CFG.glide, 0, 1))
+                reach = math.clamp(-(dir.Magnitude - forward) + CFG.touch, -7.5, -2.5)
+            end
+
+            local finishing = finStart ~= nil
+            local e = finishing and math.clamp((t - finStart) / CFG.finish, 0, 1) or 0
+            local ramp = math.clamp(t / CFG.tempoRamp, 0, 1)
+            local rampIn = math.clamp(t / 0.4, 0, 1)
+            local bandLow, bandHigh
+            if target.Parent then bandLow, bandHigh = aimBand(target) end
+            local refBody = lastBody or (origin * CFrame.new(0, 0.25, -forward))
+
+            local k = easeStart and smooth(math.clamp((t - easeStart) / easeDur, 0, 1)) or 0
+
+            if not finishing and not easeStart and t >= nextPunch then
+                punches += 1
+                local heavy = punches % CFG.heavyEvery == 0
+                nextPunch = t + (CFG.slow + (CFG.fast - CFG.slow) * ramp) * (heavy and 2 or 1)
+                local a = arms[turn]
+                a.start, a.landed = t, false
+                a.dur = heavy and 0.2 or (CFG.punchDur - CFG.punchDurDrop * ramp)
+                a.kind = heavy and 2 or (punches % 3 == 0 and 1 or 0) -- 0 direto, 1 gancho, 2 uppercut
+                local hx, hz = rand(-CFG.hitX, CFG.hitX) + turn * 0.25, reach - rand(0, 0.7)
+                local wy = bandLow and (heavy and bandHigh or rand(bandLow, bandHigh))
+                local hy = wy and hitLocalY(refBody, wy, hx, hz) or rand(-0.7, 1.2)
+                a.hit = V(hx, hy, hz)
+                for _ = 1, CFG.ghostPerPunch do
+                    gi = gi % #ghosts + 1
+                    local g = ghosts[gi]
+                    g.start, g.fresh, g.landed = t, true, false
+                    local gx, gz = rand(-1.6, 1.6), reach - rand(-0.4, 0.8)
+                    local gy = bandLow and hitLocalY(refBody, rand(bandLow - CFG.hitPad, bandHigh + CFG.hitPad), gx, gz) or rand(-1.3, 1.8)
+                    g.hit = V(gx, gy, gz)
+                    g.shift = V(g.side * rand(0.4, 1.7), rand(-0.25, 0.25), rand(-0.2, 0.8))
+                end
+                turn = -turn
+            end
+
+            yawV += (-170 * yaw - 11 * yawV) * dt;       yaw += yawV * dt
+            pitchV += (-150 * pitch - 10 * pitchV) * dt; pitch += pitchV * dt
+            pushV += (-130 * push - 14 * pushV) * dt;    push += pushV * dt
+            shiftV += (-90 * shift - 6 * shiftV) * dt;   shift += shiftV * dt
+
+            local sway = math.sin(t * 2.2)
+            local f = finisher
+            local twist, bx, roll, crouch, lunge, lean
+            if not finishing then
+                local on = rampIn * (1 - k)
+                bx = math.sin(t * 5) * 0.32 * on                      -- balanço em 8
+                roll = -math.cos(t * 5) * 0.1 * on
+                crouch = (0.15 + math.abs(math.sin(t * 10)) * 0.1) * on
+                lunge = smooth(math.clamp(t / 2.6, 0, 1)) * CFG.lunge * (1 - k)
+                twist = math.sin(t * 10) * 0.12 * on
+                lean = CFG.lean * on
+                last.bx, last.roll, last.crouch, last.lunge, last.twist, last.lean = bx, roll, crouch, lunge, twist, lean
+            else
+                bx, roll, crouch, lunge, twist, lean = 0, 0, 0, last.lunge, 0, CFG.lean
+                if e < 0.34 then            -- windup torcido e agachado
+                    local q = smooth(math.clamp((e - 0.08) / 0.26, 0, 1))
+                    twist, crouch, lean = -1.45 * q * f, 0.7 * q, CFG.lean - 0.5 * q
+                    lunge, roll = last.lunge * (1 - q) - 1.3 * q, -0.18 * q * f
+                elseif e < CFG.hitAt then   -- investida
+                    local q = ((e - 0.34) / (CFG.hitAt - 0.34)) ^ 2
+                    twist, crouch, lean = (-1.45 + 2.75 * q) * f, 0.7 + 0.2 * q, -0.24 + 0.85 * q
+                    lunge, roll = -1.3 + 3.6 * q, (-0.18 + 0.4 * q) * f
+                else                        -- follow-through com mola
+                    local x = e - CFG.hitAt
+                    local w = math.exp(-x * 5) * math.cos(x * 17)
+                    local q = smooth(math.clamp((e - 0.66) / 0.34, 0, 1))
+                    twist = (1.05 + 0.3 * w) * (1 - q) * f
+                    crouch = (0.55 + 0.3 * w) * (1 - 0.8 * q)
+                    lean = (0.45 + 0.2 * w) * (1 - q) - 0.1 * q
+                    lunge, roll = 2.3 * (1 - 0.6 * q), 0.2 * w * f
+                end
+                local b = smooth(math.clamp(e / 0.08, 0, 1)) -- funde com a pose do loop
+                bx = last.bx + (bx - last.bx) * b
+                roll = last.roll + (roll - last.roll) * b
+                crouch = last.crouch + (crouch - last.crouch) * b
+                twist = last.twist + (twist - last.twist) * b
+                lean = last.lean + (lean - last.lean) * b
+                k = math.max(k, smooth(math.clamp((e - 0.85) / 0.15, 0, 1))) -- devolve pro Stand real
+            end
+
+            if stun and stun.setOffset then
+                local lift = 0
+                if finishing and not hitDone then
+                    lift = math.sin(math.clamp((e - 0.06) / 0.45, 0, 1) * math.pi) * CFG.lift
+                end
+                local pushed = finishing and last.lunge or lunge
+                stun.setOffset(origin.LookVector * pushed + V(0, lift, 0))
+            end
+
+            local body = origin
+                * CFrame.new(bx + shift, math.sin(t * 5.2) * 0.04 + 0.25 - crouch, -forward - push - lunge)
+                * CFrame.Angles(-lean + pitch + math.sin(t * 3.1) * 0.035, yaw + twist + sway * 0.02, roll)
+            lastBody = body
+
+            local finalY = 0.2
+            if finishing and bandLow then finalY = hitLocalY(body, (bandLow + bandHigh) / 2, finisher * 0.2, reach - 2.4) end
+
+            for side, a in pairs(arms) do
+                local fist, ext = guardAt(side), 0
+                if finishing then
+                    local guard = guardAt(side)
+                    local q = smooth(math.clamp((e - 0.66) / 0.34, 0, 1))
+                    local high = V(side * 0.3, 2, reach)
+                    if side ~= finisher then
+                        if e < 0.08 then          -- uppercut que levanta o alvo
+                            local u = outCubic(e / 0.08)
+                            fist, ext = bezier(guard, V(side * 2.8, -2.4, -2), high, u), u
+                        elseif e < 0.34 then      -- mira no alvo
+                            fist, ext = high:Lerp(V(side * 0.5, 0.7, -3.6), smooth((e - 0.08) / 0.26)), 0.5
+                        else                      -- chicoteia pra trás
+                            local u = smooth(math.clamp((e - 0.34) / 0.08, 0, 1))
+                            fist = V(side * 0.5, 0.7, -3.6):Lerp(V(side * 2.6, -0.7, 1), u):Lerp(V(side * 0.2, 0.5, -1.2), q)
+                            ext = -0.3 * (1 - q)
+                        end
+                    else
+                        local back = V(side * 2.6, -0.9, 1.6)
+                        local slam = V(side * 0.1, finalY, reach - 2.4)
+                        if e >= 0.08 and e < 0.34 then
+                            local u = smooth((e - 0.08) / 0.26)
+                            fist = guard:Lerp(back, u) + V(rand(-0.07, 0.07), rand(-0.07, 0.07), 0) * u
+                            ext = -0.5 * u
+                        elseif e >= 0.34 and e < CFG.hitAt then
+                            local u = ((e - 0.34) / (CFG.hitAt - 0.34)) ^ 2
+                            fist, ext = bezier(back, V(side * 3.4, -0.6, -2), slam, u), -0.5 + 2.3 * u
+                        elseif e >= CFG.hitAt then
+                            fist, ext = slam:Lerp(V(side * 1.2, 0.2, -1.9), q), 1.8 * (1 - q)
+                        end
+                    end
+                else
+                    local p = math.clamp((t - a.start) / a.dur, 0, 1)
+                    if p > 0 and p < 1 then
+                        fist, ext = punchPath(side, a.hit, p)
+                        if a.kind == 1 and p < 0.8 then
+                            fist += V(side * math.sin(p / 0.8 * math.pi) * 1.3, 0, 0)
+                        elseif a.kind == 2 then
+                            fist -= V(0, math.sin(math.clamp(p / CFG.t2, 0, 1) * math.pi) * 2.2, 0)
+                        end
+                        if p >= CFG.t2 and not a.landed then
+                            a.landed = true
+                            local h = a.kind == 2 and 2.2 or 1
+                            yawV += side * (0.8 + ramp * 0.3) * 2.2 * h
+                            shiftV += side * 0.6 * h
+                            pitchV -= 1.2 * h
+                            pushV += 3 * h
+                            if a.kind == 2 then
+                                stop = 0.045
+                                cameraShake(0.14, 0.7)
+                                barrageRing(body * a.hit, origin.LookVector, 8, WORLD_GOLD_HOT)
+                            end
+                            barrageRing(body * (a.hit + V(0, 0, -0.2)), origin.LookVector, 3 + ramp, WORLD_GOLD)
+                            if stun then stun.hit(body * a.hit, origin.LookVector, (1.25 + ramp * 0.35) * h) end
+                            smear(body * V(side * 1.3, 0.55, -0.4), body * a.hit)
+                        end
+                    else
+                        fist = guardAt(side) + V(math.sin(t * 6 + side) * 0.1, math.sin(t * 12 + side) * 0.07, 0)
+                    end
+                end
+                local shoulder = V(side * (1.5 - 0.25 * ext), 0.55 + 0.1 * ext, 0.25 - 0.9 * ext)
+                move(main, ARMS[side], armCF(body * shoulder, body * fist, side * (-0.35 + 1.25 * ext)))
+                show(main, ARMS[side], 1, ext > 0.15)
+            end
+
+            if finishing and e >= CFG.hitAt and not hitDone then
+                hitDone = true
+                stop = CFG.hitStop
+                yawV, pitchV, pushV = 0, 2.5, -4
+                local hitPos = body * V(finisher * 0.2, finalY, reach - 2.4)
+                smear(body * V(finisher * 1.3, 0.55, -0.4), hitPos)
+                barrageRing(hitPos, origin.LookVector, 16, WORLD_GOLD_HOT)
+                for _ = 1, 40 do wind(origin, forward, -13) end
+                task.spawn(CINE.impactFrames, hitPos)
+            end
+
+            move(main, "Torso", body)
+            show(main, "Torso", 1)
+            move(main, "Head", body * CFrame.new(0, 1.5, 0) * CFrame.Angles(-pitch * 0.9 + lean * 0.6 + math.rad(2), -yaw - twist * 0.8 + sway * 0.02, 0))
+            show(main, "Head", 1)
+            for side, name in pairs({[-1] = "Left Leg", [1] = "Right Leg"}) do
+                local load = side * shift
+                local swing = 0.35 - yaw * side * 0.6 + push * 0.2 + load * 0.35 - crouch * 0.7
+                    + (finishing and 0 or side * math.sin(t * 10) * 0.14 * rampIn)
+                local hip = -(yaw + twist + sway * 0.02) * 0.5
+                local off = side == -1 and V(-0.28, 1.06, -0.68) or V(0, -0.28, 0.24)
+                move(main, name, body * CFrame.new(side * (0.5 + crouch * 0.25), -1 + math.max(0, -load) * 0.3 + crouch * 0.5, 0)
+                    * CFrame.Angles(-swing, hip, side * 0.08) * CFrame.new(off * 0.4) * CFrame.new(0, -1, 0))
+                show(main, name, 1)
+            end
+            local hrp = main.model:FindFirstChild("HumanoidRootPart")
+            if hrp then hrp.CFrame = body end
+
+            if k > 0 then
+                for _, name in ipairs(ALL) do
+                    local l, real = main.limbs[name], stand:FindFirstChild(name)
+                    if l and real then move(main, name, l.part.CFrame:Lerp(real.CFrame, k)) end
+                end
+            end
+
+            for _, g in ipairs(ghosts) do
+                local name = ARMS[g.side]
+                local p = (t - g.start) / CFG.ghostLife
+                for _, other in ipairs(ALL) do
+                    if other ~= name then show(g.rig, other, 0) end
+                end
+                if g.start >= 0 and p < 1 and not finishing then
+                    if stun and not g.landed and p >= 0.3 then
+                        g.landed = true
+                        stun.hit(body * g.hit, origin.LookVector, 0.35)
+                    end
+                    local q = math.min(CFG.t1 + 0.7 * p, 1)
+                    local fist = punchPath(g.side, g.hit, q) + g.shift * CFG.ghostSpread
+                    local shoulder = V(g.side * 1.5, 0.55, 0.2) + g.shift
+                    move(g.rig, name, armCF(body * shoulder, body * fist, g.side * p))
+                    show(g.rig, name, 1 - k, k < 0.5, g.fresh)
+                    g.fresh = false
+                else
+                    show(g.rig, name, 0, false, true)
+                end
+            end
+
+            if not finishing and not easeStart then
+                windAcc += dt * CFG.windRate
+                while windAcc >= 1 do
+                    windAcc -= 1
+                    wind(origin, forward, 7)
+                end
+            end
+        end)
+        return ctl
+    end
+end)()
+
 local function performBarragem()
 	if not canUseStrict("Barragem") then return end
 lockAbility("Barragem")  -- Bloqueia imediatamente
@@ -5560,32 +6071,7 @@ lockAbility("Barragem")  -- Bloqueia imediatamente
 	-- ══════════════════════════════════════════════════════════════════
 	-- 🏃 ANIMAÇÃO DE IDA: Stand avança até o alvo antes de começar a barragem
 	-- ══════════════════════════════════════════════════════════════════
-	do
-		local sRootNow = currentStand and currentStand:FindFirstChild("HumanoidRootPart")
-		if sRootNow and sRootNow.Parent then
-			local tp = targetRoot.Position
-			local rp = root.Position
-			local flat = Vector3.new(tp.X - rp.X, 0, tp.Z - rp.Z)
-			if flat.Magnitude > 0.05 then flat = flat.Unit else flat = root.CFrame.LookVector end
-
-			-- Posição final de chegada (mesma fórmula do followConn)
-			local arrivePos = tp - flat * 3.4 + Vector3.new(0, 1.5, 0)
-			local arriveCF  = CFrame.lookAt(arrivePos, Vector3.new(tp.X, tp.Y + 1.5, tp.Z))
-
-			-- Distância: se já estiver perto, dash bem rápido; se longe, um pouco mais lento
-			local dist = (sRootNow.CFrame.Position - arrivePos).Magnitude
-			local dashTime = math.clamp(dist * 0.028, 0.10, 0.28)
-
-			-- Dash com Back easing: o Stand "puxa" levemente para trás antes de avançar
-			TweenService:Create(sRootNow, TweenInfo.new(
-				dashTime,
-				Enum.EasingStyle.Back,
-				Enum.EasingDirection.Out
-			), { CFrame = arriveCF }):Play()
-
-			task.wait(dashTime)
-		end
-	end
+	STAND_POSE.kcWindup(currentStand, root, targetRoot)
 	-- ══════════════════════════════════════════════════════════════════
 
 	-- 🔊 Carrega o som e lê a duração REAL (a barragem inteira dura isso)
@@ -5605,8 +6091,10 @@ lockAbility("Barragem")  -- Bloqueia imediatamente
 		return
 	end
 
-	cameraShake(totalTime, 0.5)
-	showSpeechBubble(82682258182370, "left", totalTime, stand:FindFirstChild("Head"))
+	local normalTime = BARRAGEM.NormalLength
+	mudaSound.Looped = totalTime < normalTime -- som curto: repete até fechar o tempo
+	cameraShake(normalTime, 0.5)
+	showSpeechBubble(82682258182370, "left", normalTime, stand:FindFirstChild("Head"))
 
 	local sRoot = stand:FindFirstChild("HumanoidRootPart")
 	local sHum = stand:FindFirstChildOfClass("Humanoid")
@@ -5614,14 +6102,8 @@ lockAbility("Barragem")  -- Bloqueia imediatamente
 	-- Corrige o rig antes de animar
 	spFixRig(stand)
 
-	if idleTrack and idleTrack.IsPlaying then idleTrack:Stop() end
-
-	-- Animação do Dio (jogador)
-	local playerBarrageTrack
-	if hum and not isPlayerR6() then -- RIG 6: sem animação do jogador na Barragem
-		playerBarrageTrack = playAnim(hum, ASSETS.PLAYER_BARRAGE, 1, not BARRAGEM.FitPlayerAnim, Enum.AnimationPriority.Action)
-	end
-	-- (opcional) estica a animação do Dio pra dar 1 passada exata na duração do som
+	-- animação do jogador (Dio)
+	local playerBarrageTrack = STAND_POSE.playerAnim(STAND_POSE.PlayerAnims.Barrage, 1, not BARRAGEM.FitPlayerAnim)
 	if playerBarrageTrack and BARRAGEM.FitPlayerAnim then
 		task.spawn(function()
 			local waited = 0
@@ -5632,22 +6114,22 @@ lockAbility("Barragem")  -- Bloqueia imediatamente
 		end)
 	end
 
-	-- Animação do Stand: pose procedural (fallback para a animação antiga se o rig não tiver juntas)
+	-- Stand: sua animação do editor (se ligada) ou a pose procedural
 	local state = { finishT0 = nil }
-	local poseOk = StandPose.start(stand, spMakeBarrageEval(state))
-	local barrageTrack
-	if not poseOk and sHum then
-		barrageTrack = playAnim(sHum, ASSETS.BARRAGE_ANIM, 2.5, true, Enum.AnimationPriority.Action)
-	end
+	local custom = STAND_POSE.anim.play("muda")
+	local stun = STAND_POSE.newStun(targetRoot.Parent)
+	local kc = not custom and STAND_POSE.kcBarrage(stand, root, targetRoot, stun) or nil
 
 	-- ▶️ Som e relógio da barragem começam JUNTOS
 	mudaSound:Play()
 	local tStart = os.clock()
-	local tEnd = tStart + totalTime                                   -- fim do som = fim da barragem
-	local windup = SP_FINISHER_HIT_T                                  -- enrolar o corpo antes do soco final
+	local tEnd = tStart + totalTime                                   -- fim do som = fim do finisher
+	local tNormalEnd = tStart + normalTime                           -- fim da barragem normal
+	local tEase = tNormalEnd - BARRAGEM.EaseOut                      -- começa a desacelerar
+	local windup = 0.76                                               -- enrolar o corpo antes do soco final
 	local loopTime = math.max(totalTime - windup - BARRAGEM.FollowThrough, BARRAGEM.MinLoopTime)
 	local tLoopEnd = tStart + loopTime
-	local dmgPerHit = BARRAGEM.TotalDamage / math.max(1, math.floor(loopTime / BARRAGEM.TickInterval))
+	local dmgPerHit = BARRAGEM.TotalDamage / math.max(1, math.floor(normalTime / BARRAGEM.TickInterval))
 
 	-- Stand cola no alvo, de frente, tremendo de tanta velocidade
 	-- standDist  = distância horizontal do Stand até o alvo (studs)
@@ -5664,7 +6146,8 @@ lockAbility("Barragem")  -- Bloqueia imediatamente
 			local lv = root.CFrame.LookVector
 			flat = Vector3.new(lv.X, 0, lv.Z).Unit
 		end
-		local shake = Vector3.new(math.random() - 0.5, (math.random() - 0.5) * 0.6, math.random() - 0.5) * 0.22
+		local calm = state.easing and math.clamp(1 - (os.clock() - state.easing) / 0.3, 0, 1) or 1
+		local shake = Vector3.new(math.random() - 0.5, (math.random() - 0.5) * 0.6, math.random() - 0.5) * 0.22 * calm
 		-- ✅ Altura baseada no alvo + standLift → Stand fica no torso/pescoço, não na cintura
 		local pos = tp - flat * standDist + Vector3.new(0, standLift, 0) + shake
 		local aimY = tp.Y + standLift   -- olha para a mesma altura que está posicionado
@@ -5673,23 +6156,39 @@ lockAbility("Barragem")  -- Bloqueia imediatamente
 	end)
 
 	-- VFX contínuos: trilhas, faíscas e MUITOS BRAÇOS
-	local trails = attachBarrageTrails(stand)
+	local trails = custom and attachBarrageTrails(stand) or {}
 	local sparkAtt, sparks = createBarrageSparks(targetRoot)
-	local arms = BARRAGEM.createArms(stand, targetRoot)
+	local arms = custom and BARRAGEM.createArms(stand, targetRoot) or nil
 
 	local camCtl = nil -- 🎬 câmera da barragem (ideia 4)
-	do local okc, c = pcall(CINE.barrageCamStart, totalTime); if okc then camCtl = c end end
+	do local okc, c = pcall(CINE.barrageCamStart, normalTime); if okc then camCtl = c end end
 	local finisherFired = false -- 1 finisher por barrage
 	local interrupted = false   -- alvo sumiu no meio (o som é cortado no fim)
 	local i = 0
-	while os.clock() < tLoopEnd do
+	while os.clock() < (finisherFired and tLoopEnd or tNormalEnd) do
 		if not (targetRoot and targetRoot.Parent and targetHum and targetHum.Parent) then
 			interrupted = true
 			break
 		end
 		i += 1
 
-		targetHum:TakeDamage(dmgPerHit)
+		if not finisherFired and not state.easing and os.clock() >= tEase then
+			state.easing = os.clock()
+			local d = math.max(tNormalEnd - os.clock() - 0.05, 0.1)
+			if kc then kc.ease(d) end
+			if arms then arms.stop() end
+			if custom then STAND_POSE.anim.play(nil) end
+			TweenService:Create(mudaSound, TweenInfo.new(d, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut), {Volume = 0}):Play()
+		end
+
+		targetHum:TakeDamage(math.min(dmgPerHit, math.max(targetHum.Health - 1, 0))) -- não mata antes do soco final
+
+		if stun and not kc then
+			local at = stun.root
+			if at and at.Parent then
+				stun.hit(at.Position + Vector3.new(math.random() * 1.6 - 0.8, math.random() * 2.2 - 0.6, 0), at.Position - root.Position, 0.9)
+			end
+		end
 
 		-- ========== VFX DE SANGUE ==========
 		if i % 3 == 0 then
@@ -5709,9 +6208,9 @@ lockAbility("Barragem")  -- Bloqueia imediatamente
 			showComboCounter()
 		end
 
-		if targetHum.Health <= FINISHER_HEALTH_THRESHOLD and not isFinisherActive and not finisherFired then
+		if targetHum.Health <= FINISHER_HEALTH_THRESHOLD and not isFinisherActive and not finisherFired and not state.easing and os.clock() < tLoopEnd then
 			finisherFired = true
-			startFinisher(targetRoot)
+			mudaSound.Looped = false
 		end
 
 		-- Dio vira de frente pro alvo
@@ -5733,38 +6232,58 @@ lockAbility("Barragem")  -- Bloqueia imediatamente
 	-- só o braço principal do Stand aparece no impacto final.
 	if arms then arms.stop() end
 
-	if targetRoot and targetRoot.Parent and root and root.Parent then
-		if poseOk then state.finishT0 = os.clock() - StandPose.t0 end
+	-- vida baixa só no fim da barragem também ganha finisher
+	if not finisherFired and not interrupted and targetHum.Parent and targetHum.Health <= FINISHER_HEALTH_THRESHOLD then
+		finisherFired = true
+		mudaSound.Looped = false
+	end
+
+	if finisherFired and targetRoot and targetRoot.Parent and root and root.Parent then
+		if custom then
+			-- soco final com a animação do King Crimson
+			STAND_POSE.anim.play(nil)
+			kc = STAND_POSE.kcBarrage(stand, root, targetRoot, stun)
+		end
 		if camCtl then camCtl.stop() end -- 🎬 FOV volta ao normal antes do soco final
-		standDist = 2.8 -- avança um pouco no golpe final
-		task.wait(windup)
+		if kc then kc.finisher() end
+		if targetRoot and targetRoot.Parent then startFinisher(targetRoot) end -- fling no frame do soco
 
 		if targetRoot and targetRoot.Parent then
 			local dv = targetRoot.Position - root.Position
 			local hitDir = dv.Magnitude > 0.01 and dv.Unit or root.CFrame.LookVector
 
+			if stun then
+				stun.final(targetRoot.Position + Vector3.new(0, 0.6, 0), hitDir)
+				task.delay(0.35, function() stun.launch(hitDir) end)
+			end
 			barrageRing(targetRoot.Position, hitDir, 18, WORLD_GOLD_HOT)
 			barrageRing(targetRoot.Position, hitDir, 11, WORLD_GOLD)
 			if sparks then sparks:Emit(28) end
 			barrageScreenFlash()
-			cameraShake(0.4, 1.6)
+			cameraShake(0.7, 2.6)
 			if camCtl then camCtl.finish() end
 			cinematicZoom(0.5, 60)
-			pcall(CINE.finalImpact, targetRoot, {targetRoot.Parent, stand, character}) -- 🎬 pausa 0.08s + slow-mo (ideia 4)
-
-			local att = Instance.new("Attachment", (targetRoot and targetRoot.Parent) and targetRoot or workspace)
-			local vel = Instance.new("LinearVelocity", att)
-			vel.MaxForce = math.huge
-			vel.VectorVelocity = hitDir * 650 + Vector3.new(0, 220, 0)
-			local rot = Instance.new("AngularVelocity", att)
-			rot.MaxTorque = math.huge
-			rot.AngularVelocity = Vector3.new(800, 1200, 800)
-			pcall(CINE.rampKnockback, vel, rot, vel.VectorVelocity, rot.AngularVelocity) -- 🎬 knockback em câmera lenta que acelera
-			Debris:AddItem(att, 0.8)
+			-- o lançamento visual espera o fling: senão teu root persegue um alvo que só voou na tua tela
+			task.delay(0.35, function()
+				endFinisher()
+				if not (targetRoot and targetRoot.Parent) then return end
+				pcall(CINE.finalImpact, targetRoot, {targetRoot.Parent, stand, character}) -- 🎬 pausa 0.08s + slow-mo (ideia 4)
+	
+				local att = Instance.new("Attachment", (targetRoot and targetRoot.Parent) and targetRoot or workspace)
+				local vel = Instance.new("LinearVelocity", att)
+				vel.MaxForce = math.huge
+				vel.VectorVelocity = hitDir * 650 + Vector3.new(0, 220, 0)
+				local rot = Instance.new("AngularVelocity", att)
+				rot.MaxTorque = math.huge
+				rot.AngularVelocity = Vector3.new(800, 1200, 800)
+				pcall(CINE.rampKnockback, vel, rot, vel.VectorVelocity, rot.AngularVelocity) -- 🎬 knockback em câmera lenta que acelera
+				Debris:AddItem(att, 0.8)
+				if targetHum.Parent and targetHum.Health <= 1 then targetHum.Health = 0 end
+			end)
 		end
 
 		-- follow-through: espera o RESTO do som (a barragem termina junto com o áudio)
-		task.wait(math.max(tEnd - os.clock(), 0.15))
+		task.wait(math.max(tEnd - os.clock(), 0.45)) -- cobre o lançamento atrasado
 	end
 
 	task.delay(3, function()
@@ -5774,6 +6293,16 @@ lockAbility("Barragem")  -- Bloqueia imediatamente
 	end)
 
 	-- ========== LIMPEZA ==========
+	if interrupted and kc and not state.easing then
+		state.easing = os.clock()
+		kc.ease(0.3)
+		task.wait(0.32)
+	end
+	if kc and finisherFired and not interrupted then kc.settle() end
+	if kc then kc.stop() end
+	if stun then stun.release() end
+	if playerBarrageTrack then playerBarrageTrack:Stop() end
+	STAND_POSE.anim.play(nil)
 	StandPose.stop(STAND_POSE.FadeOut)
 	if followConn then followConn:Disconnect() end
 	if arms then arms.stop() end
@@ -5782,10 +6311,18 @@ lockAbility("Barragem")  -- Bloqueia imediatamente
 	if sparks then sparks.Enabled = false end
 	if sparkAtt then Debris:AddItem(sparkAtt, 1) end
 
-	if barrageTrack then barrageTrack:Stop() end
-	if playerBarrageTrack then playerBarrageTrack:Stop() end
-	if interrupted and mudaSound.Parent then mudaSound:Stop() end
-	if sHum then idleTrack = playAnim(sHum, ASSETS.STAND_IDLE, 1, true, Enum.AnimationPriority.Idle) end
+	if interrupted and mudaSound.Parent then
+		-- alvo sumiu no meio: mesma saída suave
+		TweenService:Create(mudaSound, TweenInfo.new(0.3), {Volume = 0}):Play()
+		task.delay(0.3, function()
+			if mudaSound.Parent then mudaSound:Stop() end
+		end)
+	elseif not finisherFired and mudaSound.Parent then
+		-- o volume já desceu durante a saída suave
+		task.delay(0.1, function()
+			if mudaSound.Parent then mudaSound:Stop() end
+		end)
+	end
 
 mudaComboCount = 0
 if comboDisplay then
@@ -5870,22 +6407,29 @@ local function performKnifeThrow()
         }):Play()
     end
     
+    -- posição de arremesso calculada a partir de onde o boneco está AGORA
+    local function knifeGoal()
+        if target and target.Parent then
+            local d = target.Position - charRoot.Position
+            if d.Magnitude > 0.1 then
+                return CFrame.lookAt(charRoot.Position + d.Unit * 3.8, target.Position)
+            end
+        end
+        return charRoot.CFrame * CFrame.new(0, 0, -3.8)
+    end
+
     -- ==================== LOOK AT PARA O STAND (QUANDO COM STAND) ====================
     if isStandAttacking then
-        local goalCF
-        if target then
-            local basePos = charRoot.Position + (target.Position - charRoot.Position).Unit * 3.8
-            goalCF = CFrame.lookAt(basePos, target.Position)
-        else
-            goalCF = charRoot.CFrame * CFrame.new(0, 0, -3.8)
-        end
-        
-        local tweenLook = TweenService:Create(attackerRoot, 
-            TweenInfo.new(0.25, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), 
-            {CFrame = goalCF}
-        )
-        tweenLook:Play()
-        tweenLook.Completed:Wait()
+        local t0, fromOff = os.clock(), attackerRoot.Position - charRoot.Position
+        local fromRot = attackerRoot.CFrame.Rotation
+        repeat
+            local a = math.clamp((os.clock() - t0) / 0.25, 0, 1)
+            local e = 1 - (1 - a) ^ 4
+            local goal = knifeGoal()
+            attackerRoot.CFrame = CFrame.new(charRoot.Position + fromOff:Lerp(goal.Position - charRoot.Position, e))
+                * fromRot:Lerp(goal.Rotation, e)
+            if a < 1 then RunService.RenderStepped:Wait() end
+        until a >= 1 or not attackerRoot.Parent or not charRoot.Parent
     end
     
     -- ==================== ANIMAÇÃO PROCEDURAL (SEM ID) ====================
@@ -5903,13 +6447,25 @@ local function performKnifeThrow()
         end
         cfg = useLeft and KNIFE_ANIM.StandL or KNIFE_ANIM.Stand
     end
-    if isStandAttacking and idleTrack and idleTrack.IsPlaying then
-        idleTrack:Stop(0.1)
-    end
-    local poseOk = StandPose.start(attackerModel, function(t)
+    local poseOk = (isStandAttacking and STAND_POSE.anim.play("faca")) or StandPose.start(attackerModel, function(t)
+        if isStandAttacking then return STAND_POSE.knifePose(cfg.frames, t, cfg.leftFirst and -1 or 1) end
         return spEvalFrames(cfg.frames, t)
     end, { player = not isStandAttacking })
     local poseStart = os.clock()
+
+    local moveConn
+    if isStandAttacking then
+        local side = cfg.leftFirst and -1 or 1
+        moveConn = RunService.RenderStepped:Connect(function()
+            local t = os.clock() - poseStart
+            if not attackerRoot.Parent or t > cfg.total then
+                if attackerRoot.Parent then attackerRoot.CFrame = knifeGoal() end
+                moveConn:Disconnect()
+                return
+            end
+            attackerRoot.CFrame = knifeGoal() * STAND_POSE.knifeMove(t, side)
+        end)
+    end
 
     -- facas visíveis na mão durante a preparação (somem na hora da soltura)
     local props = {}
@@ -5923,7 +6479,7 @@ local function performKnifeThrow()
             prop.CanQuery = false
             prop.CanTouch = false
             prop.Massless = true
-            prop.CFrame = hand.CFrame * CFrame.new(0, -0.45, 0) * knifeAlign(Vector3.new(0, -1, 0))
+            prop.CFrame = hand.CFrame * CFrame.new(0, hand.Size.Y > 1.5 and -1 or -0.45, 0) * knifeAlign(Vector3.new(0, -1, 0))
             prop.Parent = workspace
             applyKnifeMesh(prop)
             local pw = Instance.new("WeldConstraint")
@@ -5943,7 +6499,7 @@ local function performKnifeThrow()
         if not attackerModel.Parent then break end
 
         if props[i] then props[i]:Destroy() props[i] = nil end
-        if i == 1 then pcall(cameraShake, 0.18, isStandAttacking and 0.8 or 0.55) end
+        if i == 1 or isStandAttacking then pcall(cameraShake, 0.18, isStandAttacking and 0.8 or 0.55) end
 
         if not soundPlayed then
             soundPlayed = true
@@ -6002,11 +6558,9 @@ local function performKnifeThrow()
     -- Finalização: deixa a pose terminar e volta pro estado normal
     local remaining = cfg.total - (os.clock() - poseStart)
     if remaining > 0 then task.wait(remaining) end
+    if moveConn then moveConn:Disconnect() end
+    STAND_POSE.anim.play(nil)
     if poseOk then StandPose.stop(STAND_POSE.FadeOut) end
-
-    if isStandAttacking and attackerHum and attackerHum.Parent then
-        idleTrack = playAnim(attackerHum, ASSETS.STAND_IDLE, 1, true, Enum.AnimationPriority.Idle)
-    end
 
     lastUsed["Knife"] = tick()
     showCooldownOnButton(knifeBtn, "Knife")
@@ -6034,7 +6588,6 @@ Players.PlayerAdded:Connect(function(plr)
 end)
 
 -- ==================== SISTEMA DE ANIMAÇÃO DO STAND (CORRIGIDO E ROBUSTO) ====================
-local lastStandState = "Idle"  -- "Idle" ou "Walk"
 
 RunService.RenderStepped:Connect((function()
 -- ============================================================
@@ -6056,9 +6609,9 @@ local FLOAT = {
     SwayFreq     = 0.21,
     MovingDamp   = 0.45,   -- fração do balanço mantida em movimento rápido
     YawFollow    = 5.5,
-    LeanPitch    = 0.016,  -- rad por stud/s de velocidade frontal
+    LeanPitch    = 0.007,  -- rad por stud/s de velocidade frontal
     LeanRoll     = 0.020,  -- rad por stud/s de velocidade lateral
-    LeanMax      = 0.38,
+    LeanMax      = 0.22,
     LeanSmooth   = 9,
     IdleTilt     = 0.05,
 }
@@ -6117,11 +6670,20 @@ local function floatStep(root, sRoot, dt)
     local idleZ = math.sin(t * 0.8 + 2.0) * FLOAT.IdleTilt * calm
 
     sRoot.CFrame = CFrame.new(st.pos) * st.rot * CFrame.Angles(st.pitch + idleX, 0, st.roll + idleZ)
+
+    -- cabeça: compensa a inclinação do corpo pelo C1 do Neck (as poses escrevem no C0, não briga)
+    local neck = FLOAT.neck
+    if not neck or not neck:IsDescendantOf(sRoot.Parent) then
+        neck = sRoot.Parent:FindFirstChild("Neck", true)
+        FLOAT.neck, FLOAT.neckC1 = neck, neck and neck:IsA("Motor6D") and neck.C1 or nil
+    end
+    FLOAT.up = -(st.pitch + idleX) -- aplicado pela mola de transição (fim do arquivo)
 end
 
 return function(dt)
 	if not isStandActive or not currentStand or isAttacking then
 		st.init = false
+		FLOAT.up = 0
 		return
 	end
 	
@@ -6138,49 +6700,8 @@ return function(dt)
 		sRoot.CFrame = sRoot.CFrame:Lerp(root.CFrame * CFrame.new(STAND_OFFSET), 0.12)
 	end
 	
-	-- ====================== DETECÇÃO DE MOVIMENTO MELHORADA ======================
-	local velocity = root.Velocity
-	local horizSpeed = Vector3.new(velocity.X, 0, velocity.Z).Magnitude
-	
-	local shouldWalk = horizSpeed > 3.5   -- Threshold mais confiável
-	
-	if isAttacking then
-		-- Durante ataque, força idle (ou deixa a animação de ataque assumir)
-		if walkTrack and walkTrack.IsPlaying then
-			walkTrack:Stop(0.2)
-		end
-		if (not idleTrack or not idleTrack.IsPlaying) and sHum then
-			idleTrack = playAnim(sHum, ASSETS.STAND_IDLE, 1, true, Enum.AnimationPriority.Idle)
-		end
-		lastStandState = "Idle"
-		return
-	end
-	
-	-- ====================== CONTROLE DE ANIMAÇÕES ======================
-	if shouldWalk then
-		if lastStandState ~= "Walk" then
-			lastStandState = "Walk"
-			
-			if idleTrack and idleTrack.IsPlaying then
-				idleTrack:Stop(0.15)
-			end
-			
-			if walkTrack then walkTrack:Stop(0) end
-			walkTrack = playAnim(sHum, ASSETS.STAND_WALK, 1.5, true, Enum.AnimationPriority.Movement)
-		end
-	else
-		-- Parado
-		if lastStandState ~= "Idle" then
-			lastStandState = "Idle"
-			
-			if walkTrack and walkTrack.IsPlaying then
-				walkTrack:Stop(0.2)
-			end
-			
-			if idleTrack then idleTrack:Stop(0) end
-			idleTrack = playAnim(sHum, ASSETS.STAND_IDLE, 1, true, Enum.AnimationPriority.Idle)
-		end
-	end
+	-- sem animação de andar: o Stand fica no idle mesmo se movendo
+	STAND_POSE.anim.walking = false
 end
 end)())
 
@@ -6191,74 +6712,19 @@ knifeBtn.MouseButton1Click:Connect(performKnifeThrow)
 roadBtn.MouseButton1Click:Connect(performRoadRoller)
 
 task.spawn(function()
-	local sequence = {COLORS.Yellow, COLORS.Black, COLORS.Green, COLORS.Black, COLORS.Purple, COLORS.Black}
+	local sequence = {HUD.GOLD, HUD.GREEN, HUD.PURPLE}
 	local i = 1
-	while true do
+	while tsStroke.Parent do
 		TweenService:Create(tsStroke, TweenInfo.new(0.7), {Color = sequence[i]}):Play()
-		i = i % #sequence + 1 
+		i = i % #sequence + 1
 		task.wait(0.7)
 	end
 end)
 
--- ==================== EFEITO VISUAL DE BLOQUEIO NOS BOTÕES ====================
-local function applyClickEffect(b, baseSize, abilityName)
-    b.MouseButton1Down:Connect(function()
-        if abilityName and isAbilityLocked[abilityName] then
-            -- Se bloqueado, treme o botão e não diminui
-            TweenService:Create(b, TweenInfo.new(0.05, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
-                Position = b.Position + UDim2.new(0.02, 0, 0, 0)
-            }):Play()
-            task.wait(0.05)
-            TweenService:Create(b, TweenInfo.new(0.05, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
-                Position = b.Position - UDim2.new(0.02, 0, 0, 0)
-            }):Play()
-            return
-        end
-        
-        TweenService:Create(b, TweenInfo.new(0.1), {
-            Size = UDim2.fromOffset(baseSize - 8, baseSize - 8)
-        }):Play()
-    end)
-    
-    b.MouseButton1Up:Connect(function()
-        TweenService:Create(b, TweenInfo.new(0.1), {
-            Size = UDim2.fromOffset(baseSize, baseSize)
-        }):Play()
-    end)
+HUD.press(activateBtn)
+for abilityName, button in pairs({Barragem = barragemBtn, Knife = knifeBtn, TimeStop = tsBtn, RoadRoller = roadBtn}) do
+	HUD.press(button, function() return isAbilityLocked[abilityName] end)
 end
-
-applyClickEffect(tsBtn, 80, "TimeStop")
-applyClickEffect(roadBtn, 70, "RoadRoller")
-applyClickEffect(activateBtn, 95, nil)  -- Activate não tem cooldown
-applyClickEffect(barragemBtn, 80, "Barragem")
-knifeBtn.MouseButton1Down:Connect(function()
-    if isAbilityLocked["Knife"] then
-        -- Treme se bloqueado
-        TweenService:Create(knifeBtn, TweenInfo.new(0.05, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
-            Position = knifeBtn.Position + UDim2.new(0.02, 0, 0, 0)
-        }):Play()
-        task.wait(0.05)
-        TweenService:Create(knifeBtn, TweenInfo.new(0.05, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
-            Position = knifeBtn.Position - UDim2.new(0.02, 0, 0, 0)
-        }):Play()
-        return
-    end
-    
-    local currentSize = knifeBtn.Size.X.Offset
-    TweenService:Create(knifeBtn, TweenInfo.new(0.1), {
-        Size = UDim2.fromOffset(currentSize - 8, currentSize - 8)
-    }):Play()
-end)
-
-knifeBtn.MouseButton1Up:Connect(function()
-    local isActive = isStandActive
-    local targetSize = isActive and 70 or 80
-    TweenService:Create(knifeBtn, TweenInfo.new(0.1), {
-        Size = UDim2.fromOffset(targetSize, targetSize)
-    }):Play()
-end)
-
-updateKnifePosition(false)
 
 player.CharacterAdded:Connect(function(newChar) 
 	character = newChar 
@@ -6269,108 +6735,207 @@ player.CharacterAdded:Connect(function(newChar)
 end)
 
 -- ═══════════════════════════════════════════
--- 🎒 SISTEMA DE ACESSÓRIOS (AQUI! ⬅️)
+-- 🎒 SISTEMA DE ACESSÓRIOS
+--   IDS_CATALOGO                 -> vai no SEU boneco
+--   STAND_POSE.PARTS / CLOTHES   -> vai no STAND, via STAND_POSE.buildLook(model)
+-- (tudo dentro de STAND_POSE pra não gastar locals do chunk)
 -- ═══════════════════════════════════════════
 local IDS_CATALOGO = {
     113152323622992, 98776148420540, 14908061685,
 }
 
+STAND_POSE.cache = {}
+
+-- Veste `alvo` (personagem ou stand) com os IDs. Espera terminar (ou maxWait) -> chamar dentro de task.spawn/thread.
+STAND_POSE.dress = function(alvo, ids, maxWait)
+    local pending = #ids
+    for _, id in ipairs(ids) do
+        task.spawn(function()
+            pcall(function()
+                local base = STAND_POSE.cache[id]
+                if not base then
+                    local ok, objects = pcall(function()
+                        return game:GetObjects("rbxassetid://" .. id)
+                    end)
+                    if not (ok and objects and objects[1]) then
+                        warn("[TheWorld] falha ao carregar asset " .. tostring(id))
+                        return
+                    end
+                    base = objects[1]
+                    for _, v in ipairs(base:GetDescendants()) do
+                        if v:IsA("LuaSourceContainer") then v:Destroy() end
+                    end
+                    STAND_POSE.cache[id] = base
+                end
+
+                local asset = base:Clone()
+                asset:SetAttribute(ACCESSORY_TAG, true)
+
+                for _, d in ipairs(asset:GetDescendants()) do
+                    if d:IsA("BasePart") then d.CanCollide, d.Massless = false, true end
+                end
+                if asset:IsA("BasePart") then asset.CanCollide, asset.Massless = false, true end
+
+                -- 👕 ROUPA (Shirt, Pants, T-Shirt)
+                if asset:IsA("Shirt") or asset:IsA("Pants") or asset:IsA("ShirtGraphic") then
+                    for _, oldCloth in ipairs(alvo:GetChildren()) do
+                        if oldCloth.ClassName == asset.ClassName then
+                            oldCloth:Destroy()
+                        end
+                    end
+                    asset.Parent = alvo
+                    return
+                end
+
+                -- 🎒 ACESSÓRIO
+                local handle = asset:IsA("BasePart") and asset or asset:FindFirstChild("Handle", true)
+                if not handle then asset:Destroy() return end
+
+                asset.Parent = alvo
+
+                local attachmentItem = handle:FindFirstChildWhichIsA("Attachment")
+                local partAlvo, attachmentCorpo = nil, nil
+                if attachmentItem then
+                    for _, parte in ipairs(alvo:GetChildren()) do
+                        if parte:IsA("BasePart") then
+                            local found = parte:FindFirstChild(attachmentItem.Name)
+                            if found then
+                                partAlvo, attachmentCorpo = parte, found
+                                break
+                            end
+                        end
+                    end
+                end
+                if not partAlvo then
+                    partAlvo = alvo:FindFirstChild("UpperTorso") or alvo:FindFirstChild("Torso")
+                end
+
+                if partAlvo then
+                    local weld = Instance.new("Weld")
+                    weld.Name = "AutoWeld_" .. id
+                    weld.Part0 = partAlvo
+                    weld.Part1 = handle
+                    if attachmentItem and attachmentCorpo then
+                        weld.C0 = attachmentCorpo.CFrame
+                        weld.C1 = attachmentItem.CFrame
+                    else
+                        weld.C0 = CFrame.new(0, 0, 0.6) * CFrame.Angles(0, math.rad(180), 0)
+                    end
+                    weld.Parent = handle
+                end
+            end)
+            pending -= 1
+        end)
+    end
+    local t0 = os.clock()
+    while pending > 0 and os.clock() - t0 < (maxWait or 6) do task.wait() end
+end
+
+-- ================= VISUAL DO STAND (mesmo método do King Crimson) =================
+STAND_POSE.CLOTHES = {
+    Shirt = 14315350034,
+    Pants = 14315360712,
+}
+STAND_POSE.PARTS = {
+    {Id = 112223598269143, Limb = "Head",      Offset = CFrame.new()},
+    {Id = 87088095981833,  Limb = "Torso",     Offset = CFrame.new()},
+    {Id = 99227827704149,  Limb = "Left Arm",  Offset = CFrame.new()},
+    {Id = 127945879344676, Limb = "Right Arm", Offset = CFrame.new()},
+}
+
+STAND_POSE.loadAsset = function(id)
+    if not STAND_POSE.cache[id] then
+        local ok, objs = pcall(function() return game:GetObjects("rbxassetid://" .. id) end)
+        if not ok or not objs or not objs[1] then
+            warn("[TheWorld] não carregou o asset " .. id)
+            return nil
+        end
+        for _, d in ipairs(objs[1]:GetDescendants()) do
+            if d:IsA("LuaSourceContainer") then d:Destroy() end
+        end
+        STAND_POSE.cache[id] = objs[1]
+    end
+    return STAND_POSE.cache[id]:Clone()
+end
+
+-- Handle solto dentro do model + Weld próprio no membro certo (sem Accessory, sem AccessoryWeld)
+STAND_POSE.attachPart = function(model, spec)
+    local asset = STAND_POSE.loadAsset(spec.Id)
+    if not asset then return end
+    local limb = model:FindFirstChild(spec.Limb)
+    local handle = asset:IsA("BasePart") and asset or asset:FindFirstChild("Handle", true)
+    if not limb or not handle then
+        warn("[TheWorld] asset sem Handle: " .. spec.Id)
+        asset:Destroy()
+        return
+    end
+
+    local itemAtt = handle:FindFirstChildWhichIsA("Attachment")
+    local bodyAtt
+    if itemAtt then
+        for _, d in ipairs(model:GetDescendants()) do
+            if d:IsA("Attachment") and d.Name == itemAtt.Name then bodyAtt = d break end
+        end
+    end
+
+    local oldWeld = handle:FindFirstChild("AccessoryWeld")
+    if oldWeld then oldWeld:Destroy() end
+
+    local weld = Instance.new("Weld")
+    weld.Part0, weld.Part1 = limb, handle
+    if bodyAtt then
+        local world = bodyAtt.Parent.CFrame * bodyAtt.CFrame
+        weld.C0 = limb.CFrame:ToObjectSpace(world) * spec.Offset
+        weld.C1 = itemAtt.CFrame
+    else
+        weld.C0 = spec.Offset
+    end
+    handle:SetAttribute("Shown", handle.Transparency)
+    handle.Transparency = 1
+    handle.Anchored, handle.CanCollide, handle.Massless, handle.CastShadow = false, false, true, false
+    handle.Parent = model
+    weld.Parent = handle
+    if asset ~= handle then asset:Destroy() end
+end
+
+STAND_POSE.buildLook = function(model)
+    for class, id in pairs(STAND_POSE.CLOTHES) do
+        local cloth = STAND_POSE.loadAsset(id)
+        if cloth and cloth:IsA(class) then
+            for _, old in ipairs(model:GetChildren()) do
+                if old:IsA(class) then old:Destroy() end
+            end
+            cloth.Parent = model
+        else
+            warn("[TheWorld] roupa não carregou: " .. class)
+        end
+    end
+
+    local head = model:FindFirstChild("Head")
+    local face = head and head:FindFirstChildOfClass("Decal")
+    if face then face:Destroy() end
+
+    for _, spec in ipairs(STAND_POSE.PARTS) do
+        local ok, err = pcall(STAND_POSE.attachPart, model, spec)
+        if not ok then warn(err) end
+    end
+end
+
+-- Seu boneco (só os 3 IDs originais; o The World vai só no stand)
 local function AnexarTudo()
     local character = player.Character or player.CharacterAdded:Wait()
-    
-    -- Limpa os itens antigos que o script colocou
     for _, child in ipairs(character:GetChildren()) do
         if child:GetAttribute(ACCESSORY_TAG) then
             child:Destroy()
         end
     end
-    
-    for _, id in pairs(IDS_CATALOGO) do
-        task.spawn(function()
-            local sucesso, objects = pcall(function()
-                return game:GetObjects("rbxassetid://" .. id)
-            end)
-
-            if sucesso and objects and objects[1] then
-                local asset = objects[1]:Clone()
-                
-                -- Limpa scripts maliciosos do asset
-                for _, v in pairs(asset:GetDescendants()) do
-                    if v:IsA("LuaSourceContainer") then v:Destroy() end
-                end
-
-                asset:SetAttribute(ACCESSORY_TAG, true)
-
-                -- 👕 SE FOR ROUPA (Shirt, Pants, T-Shirt)
-                if asset:IsA("Shirt") or asset:IsA("Pants") or asset:IsA("ShirtGraphic") then
-                    -- Remove a roupa padrão do personagem para a nova aparecer
-                    for _, oldCloth in ipairs(character:GetChildren()) do
-                        if oldCloth.ClassName == asset.ClassName then
-                            oldCloth:Destroy()
-                        end
-                    end
-                    -- Aplica a roupa nova no personagem
-                    asset.Parent = character
-
-                -- 🎒 SE FOR ACESSÓRIO (Chapéus, espadas, etc)
-                else
-                    local handle = asset:IsA("BasePart") and asset or asset:FindFirstChild("Handle", true)
-
-                    if handle then
-                        handle.CanCollide = false
-                        handle.Massless = true
-                        
-                        asset.Parent = character
-
-                        local attachmentItem = handle:FindFirstChildWhichIsA("Attachment")
-                        local partAlvo = nil
-                        local attachmentCorpo = nil
-
-                        if attachmentItem then
-                            for _, parte in pairs(character:GetChildren()) do
-                                if parte:IsA("BasePart") then
-                                    local found = parte:FindFirstChild(attachmentItem.Name)
-                                    if found then
-                                        partAlvo = parte
-                                        attachmentCorpo = found
-                                        break
-                                    end
-                                end
-                            end
-                        end
-
-                        if not partAlvo then
-                            partAlvo = character:FindFirstChild("UpperTorso") or character:FindFirstChild("Torso")
-                        end
-
-                        if partAlvo then
-                            local weld = Instance.new("Weld")
-                            weld.Name = "AutoWeld_" .. id
-                            weld.Part0 = partAlvo
-                            weld.Part1 = handle
-                            
-                            if attachmentItem and attachmentCorpo then
-                                weld.C0 = attachmentCorpo.CFrame
-                                weld.C1 = attachmentItem.CFrame
-                            else
-                                weld.C0 = CFrame.new(0, 0, 0.6) * CFrame.Angles(0, math.rad(180), 0)
-                            end
-                            
-                            weld.Parent = handle
-                        end
-                    end
-                end
-                
-                objects[1]:Destroy()
-            end
-        end)
-    end
+    STAND_POSE.dress(character, IDS_CATALOGO)
 end
 
-AnexarTudo()
+task.spawn(AnexarTudo)
 
 player.CharacterAdded:Connect(function()
-    task.wait(2) 
+    task.wait(2)
     AnexarTudo()
 end)
 
@@ -6622,3 +7187,122 @@ if not hasShownNotification then
 end
 
 -- ============================================================
+
+-- ================= INVISÍVEL NO STOP TIME =================
+-- Os outros recebem você DEPTH studs abaixo do chão; na sua tela você continua no lugar.
+;(function()
+    local RS = game:GetService("RunService")
+    local plr = game:GetService("Players").LocalPlayer
+    local DEPTH = 14 -- aumente se aparecer alguma parte no chão fino
+    local BIND = "TW_InvisRestore"
+    local realCF, fakeCF, hidden
+
+    local function restore()
+        -- só desfaz se ninguém teleportou o boneco depois da troca
+        if hidden and hidden.Parent and (hidden.CFrame.Position - fakeCF.Position).Magnitude < 4 then
+            hidden.CFrame = realCF
+        end
+        hidden = nil
+    end
+
+    pcall(function() RS:UnbindFromRenderStep(BIND) end)
+    RS:BindToRenderStep(BIND, Enum.RenderPriority.First.Value, restore)
+    pcall(function() RS.Stepped:Connect(restore) end) -- garante a volta antes da física
+
+    RS.Heartbeat:Connect(function()
+        if not isTimeStopped or isTimeStopLocked or isFinisherActive then return end
+        local char = plr.Character
+        local root = char and char:FindFirstChild("HumanoidRootPart")
+        local hum = char and char:FindFirstChildOfClass("Humanoid")
+        if not root or not hum or hum.Health <= 0 or root.Anchored then return end
+
+        restore()
+        local y = math.max(root.Position.Y - DEPTH, workspace.FallenPartsDestroyHeight + 10)
+        realCF = root.CFrame
+        fakeCF = realCF + Vector3.new(0, y - root.Position.Y, 0)
+        hidden = root
+        root.CFrame = fakeCF
+    end)
+end)()
+
+-- ================= TRANSIÇÃO FLUIDA DO THE WORLD =================
+-- Mola em cima de qualquer pose/animação: nada corta, tudo tem arrasto e rebote.
+;(function()
+    local RS = game:GetService("RunService")
+    local BIND = "TW_Spring"
+    local kicked = false
+    local stand, joints, last, off, wasAttack, offT = nil, {}, nil, CFrame.new(), false, 0
+
+    local function axisAngle(cf)
+        local axis, ang = cf:ToAxisAngle()
+        if ang > math.pi then ang -= 2 * math.pi end
+        return axis * ang
+    end
+    local function fromVec(v)
+        local m = v.Magnitude
+        return m > 1e-5 and CFrame.fromAxisAngle(v / m, m) or CFrame.new()
+    end
+
+    local function scan(model)
+        for m, j in pairs(joints) do if m.Parent then m.C1 = j.c1 end end
+        joints, stand, last, off = {}, model, nil, CFrame.new()
+        if not model then return end
+        for _, m in ipairs(model:GetDescendants()) do
+            if m:IsA("Motor6D") then
+                joints[m] = { c1 = m.C1, vel = Vector3.zero,
+                    root = m.Name == "RootJoint" or m.Name == "Root", neck = m.Name == "Neck" }
+            end
+        end
+    end
+
+    pcall(function() RS:UnbindFromRenderStep(BIND) end)
+    RS:BindToRenderStep(BIND, Enum.RenderPriority.Last.Value + 10, function(dt)
+        if stand ~= currentStand then scan(currentStand) end
+        local sRoot = stand and stand:FindFirstChild("HumanoidRootPart")
+        if not sRoot then return end
+        dt = math.min(dt, 1 / 30)
+        local attack = isAttacking and true or false
+
+        -- troca de estado: guarda onde o corpo estava e desliza até o novo lugar
+        if attack ~= wasAttack and last then
+            off, offT = sRoot.CFrame:ToObjectSpace(last), os.clock()
+            if off.Position.Magnitude > 25 then off = CFrame.new() end
+        end
+        wasAttack = attack
+        if isFinisherActive and not kicked then -- tranco no tronco e cabeça no socão
+            for _, j in pairs(joints) do
+                if j.root or j.neck then j.vel += Vector3.new(0, 0, 14) end
+            end
+        end
+        kicked = isFinisherActive
+        local k = math.clamp((os.clock() - offT) / 0.28, 0, 1)
+        local carry = off:Lerp(CFrame.new(), 1 - (1 - k) ^ 3)
+        last = sRoot.CFrame * carry
+
+        local freq = attack and 13 or 5.5   -- Hz: ataque seco, idle pesado
+        local damp = attack and 0.62 or 0.5 -- menor que 1 = passa do ponto e volta
+        local w = 2 * math.pi * freq
+        for m, j in pairs(joints) do
+            if m.Parent then
+                local target = m.C0 * m.Transform
+                if j.neck then
+                    local p = j.c1.Position
+                    local turn = CFrame.new(p) * CFrame.Angles(FLOAT.up or 0, 0, 0) * CFrame.new(-p)
+                    target = target * j.c1:Inverse() * turn * j.c1
+                end
+                local cur = j.cur or target
+                local n = math.ceil(dt * 240)
+                for _ = 1, n do
+                    local h = dt / n
+                    local err = axisAngle(cur.Rotation:Inverse() * target.Rotation)
+                    j.vel += (err * (w * w) - j.vel * (2 * damp * w)) * h
+                    cur = CFrame.new(cur.Position:Lerp(target.Position, 1 - math.exp(-w * h))) * cur.Rotation * fromVec(j.vel * h)
+                end
+                j.cur = cur
+                local shown = j.root and (carry * cur) or cur
+                -- C0*T*C1'^-1 = shown*C1^-1
+                m.C1 = j.c1 * shown:Inverse() * (m.C0 * m.Transform)
+            end
+        end
+    end)
+end)()
